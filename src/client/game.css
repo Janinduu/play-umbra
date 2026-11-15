@@ -15,10 +15,14 @@ body {
   user-select: none;
 }
 
+/* The picture sits between the top row and the words at the bottom. */
 #stage {
+  position: fixed;
+  top: 104px;
+  left: 0;
   display: block;
   width: 100vw;
-  height: 100vh;
+  height: calc(100vh - 104px - 78px);
   touch-action: none;
 }
 
@@ -105,8 +109,8 @@ body {
 
 /* Test only: switches between the 4 and 5 block. */
 .size {
-  top: 72px;
-  height: 38px;
+  top: 66px;
+  height: 32px;
   border: 1px dashed #8c9aa1;
   background: transparent;
   color: #c9d3d6;

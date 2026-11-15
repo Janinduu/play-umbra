@@ -49,7 +49,7 @@ const hint = document.getElementById('hint') as HTMLElement;
 const bestLabel = document.getElementById('best') as HTMLElement;
 const sizeButton = document.getElementById('size') as HTMLButtonElement;
 bestLabel.textContent = String(bestKnown);
-sizeButton.textContent = 'Block: ' + size + '×' + size + '×' + size;
+sizeButton.textContent = size === 5 ? 'Test: small block' : 'Test: big block';
 sizeButton.addEventListener('click', () => {
   try {
     window.localStorage.setItem('umbra-test-size', size === 5 ? '4' : '5');
@@ -106,13 +106,14 @@ floor.rotation.x = -Math.PI / 2;
 floor.position.set(span / 2, 0, span / 2);
 
 // Wall at logic y = 0 (three z = 0), carries the front shadow.
-const frontWall = addPanel(span, span, COLORS.wall);
-frontWall.position.set(span / 2, span / 2, 0);
+const wallHeight = size + 1;
+const frontWall = addPanel(span, wallHeight, COLORS.wall);
+frontWall.position.set(span / 2, wallHeight / 2, 0);
 
 // Wall at logic x = 0 (three x = 0), carries the side shadow.
-const sideWall = addPanel(span, span, COLORS.wall);
+const sideWall = addPanel(span, wallHeight, COLORS.wall);
 sideWall.rotation.y = Math.PI / 2;
-sideWall.position.set(0, span / 2, span / 2);
+sideWall.position.set(0, wallHeight / 2, span / 2);
 
 // ----- Shadow cells on the walls -----
 
@@ -165,8 +166,31 @@ function paintCell(cell: ShadowCell | undefined, wanted: boolean, dark: boolean)
 
 // ----- The marble block -----
 
-const cubeGeometry = new THREE.BoxGeometry(0.97, 0.97, 0.97);
-const cubeMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+/** A plain face with a thin darker line round the edge, drawn by our own code. */
+function makeFaceTexture(): THREE.CanvasTexture {
+  const px = 128;
+  const c = document.createElement('canvas');
+  c.width = px;
+  c.height = px;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, px, px);
+  g.strokeStyle = 'rgba(96, 78, 58, 0.55)';
+  g.lineWidth = 5;
+  g.strokeRect(0, 0, px, px);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Full-size cubes, so there are no gaps to see through.
+const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+const cubeMaterial = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.55,
+  map: makeFaceTexture(),
+});
 const cubes = new THREE.InstancedMesh(cubeGeometry, cubeMaterial, size ** 3);
 scene.add(cubes);
 
@@ -255,39 +279,55 @@ function placeCamera(): void {
   camera.updateMatrixWorld();
 }
 
-/** Points that must stay on screen: the block and both shadow areas. */
+/** Points that must stay on screen: the corners of the floor, the walls and the block. */
 function keyPoints(): THREE.Vector3[] {
   const pts: THREE.Vector3[] = [];
-  for (const h of [0, size]) {
-    for (const a of [gap, gap + size]) {
-      for (const b of [gap, gap + size]) pts.push(new THREE.Vector3(a, h, b));
-      pts.push(new THREE.Vector3(a, h, 0), new THREE.Vector3(0, h, a));
-    }
-  }
+  for (const a of [0, span]) for (const b of [0, span]) pts.push(new THREE.Vector3(a, 0, b));
+  pts.push(
+    new THREE.Vector3(0, wallHeight, 0),
+    new THREE.Vector3(span, wallHeight, 0),
+    new THREE.Vector3(0, wallHeight, span)
+  );
+  for (const a of [gap, gap + size])
+    for (const b of [gap, gap + size]) pts.push(new THREE.Vector3(a, size, b));
   return pts;
 }
 
 function fitCamera(): void {
   lookTarget.set(gap * 0.5 + size / 2, size * 0.5, gap * 0.5 + size / 2);
-  // Start far away, measure how much of the screen the scene fills, then move in.
-  yaw = BASE_YAW;
-  distance = 60;
-  for (let pass = 0; pass < 4; pass++) {
-    placeCamera();
-    camera.updateProjectionMatrix();
-    let most = 0;
-    for (const p of keyPoints()) {
-      const n = p.clone().project(camera);
-      most = Math.max(most, Math.abs(n.x) / 0.94, Math.abs(n.y) / 0.8);
+  // Try every direction the player can turn to, and keep the distance that
+  // fits the room in all of them. Then nothing ever slides under the words.
+  const keepPitch = pitch;
+  const pts = keyPoints();
+  let need = 0;
+  for (const tryPitch of [PITCH_MIN, THREE.MathUtils.degToRad(35), PITCH_MAX]) {
+    for (let turn = 0; turn < 12; turn++) {
+      yaw = (turn / 12) * Math.PI * 2;
+      pitch = tryPitch;
+      distance = 60;
+      for (let pass = 0; pass < 4; pass++) {
+        placeCamera();
+        camera.updateProjectionMatrix();
+        let most = 0;
+        for (const p of pts) {
+          const n = p.clone().project(camera);
+          most = Math.max(most, Math.abs(n.x) / 0.97, Math.abs(n.y) / 0.97);
+        }
+        distance *= most;
+      }
+      need = Math.max(need, distance);
     }
-    distance *= most;
   }
+  distance = need;
+  pitch = keepPitch;
+  yaw = BASE_YAW;
   placeCamera();
 }
 
 function resize(): void {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  // The picture lives in the band between the top row and the words at the bottom.
+  const w = Math.max(1, canvas.clientWidth);
+  const h = Math.max(1, canvas.clientHeight);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -453,12 +493,12 @@ function showRefusal(r: Refusal): void {
 function cheer(): string {
   const left = countCubes(sculpture);
   if (!anyRemovable(puzzle, sculpture)) {
-    if (left < bestKnown) return left + ' cubes. You beat the best known!';
-    if (left === bestKnown) return left + ' cubes. That matches the best known!';
+    if (left < bestKnown) return left + ' cubes. You beat the goal!';
+    if (left === bestKnown) return left + ' cubes. Goal reached!';
     return 'Stuck at ' + left + '. Undo a few and try another way.';
   }
-  if (left <= bestKnown) return left + ' left. Record territory. Can more go?';
-  if (left <= bestKnown + 3) return left + ' left. So close to the best.';
+  if (left <= bestKnown) return left + ' left. Goal reached. Can more go?';
+  if (left <= bestKnown + 3) return left + ' left. So close to the goal.';
   if (history.length === 1) return 'Nice. Fewer cubes is better.';
   return left + ' left. Keep chipping.';
 }
