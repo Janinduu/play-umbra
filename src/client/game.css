@@ -52,3 +52,36 @@ body {
   font-size: 34px;
   line-height: 1.1;
 }
+
+.undo {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  min-width: 84px;
+  height: 46px;
+  border: 1px solid #5d5a53;
+  border-radius: 6px;
+  background: #24262b;
+  color: #ece6d8;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+}
+
+.undo:disabled {
+  opacity: 0.4;
+}
+
+.view {
+  position: fixed;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 150px;
+  height: 44px;
+  border: 1px dashed #5d5a53;
+  border-radius: 6px;
+  background: #24262b;
+  color: #b9b3a6;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+}

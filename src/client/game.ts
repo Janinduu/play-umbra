@@ -23,9 +23,18 @@ const COLORS = {
 const puzzle: Puzzle = TEST_PUZZLE;
 const size = puzzle.size;
 const sculpture: Sculpture = fullBlock(puzzle);
+/** Cells chipped so far, newest last, for Undo. */
+const history: number[] = [];
+/** How far the block stands from each wall, so its shadows are not hidden behind it. */
+let gap = size;
+/** Test only: three distances to compare on a real phone. */
+const GAP_CHOICES = [size, size / 2, 0];
+const GAP_NAMES = ['Far', 'Middle', 'Close'];
+let gapChoice = 0;
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const countLabel = document.getElementById('count') as HTMLElement;
+const undoButton = document.getElementById('undo') as HTMLButtonElement;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -51,8 +60,8 @@ function addPanel(w: number, h: number, color: number): THREE.Mesh {
   return mesh;
 }
 
-const margin = 0.6;
-const span = size + margin;
+const margin = 0.5;
+const span = size * 2 + margin;
 
 const floor = addPanel(span, span, COLORS.floor);
 floor.rotation.x = -Math.PI / 2;
@@ -78,12 +87,7 @@ function makeShadowCells(onSideWall: boolean): ShadowCell[][] {
     for (let i = 0; i < size; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: COLORS.wallShadow, transparent: true });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-      if (onSideWall) {
-        mesh.rotation.y = Math.PI / 2;
-        mesh.position.set(0.01, z + 0.5, i + 0.5);
-      } else {
-        mesh.position.set(i + 0.5, z + 0.5, 0.01);
-      }
+      if (onSideWall) mesh.rotation.y = Math.PI / 2;
       scene.add(mesh);
       row.push({ mesh, mat });
     }
@@ -94,6 +98,14 @@ function makeShadowCells(onSideWall: boolean): ShadowCell[][] {
 
 const frontCells = makeShadowCells(false);
 const sideCells = makeShadowCells(true);
+
+function placeShadowCells(): void {
+  for (let z = 0; z < size; z++)
+    for (let i = 0; i < size; i++) {
+      frontCells[z]?.[i]?.mesh.position.set(gap + i + 0.5, z + 0.5, 0.01);
+      sideCells[z]?.[i]?.mesh.position.set(0.01, z + 0.5, gap + i + 0.5);
+    }
+}
 
 function paintShadows(): void {
   const cast = castShadows(size, sculpture);
@@ -122,6 +134,9 @@ scene.add(cubes);
 
 /** instance slot -> cell index, so a tap can be traced back to a cube. */
 const slotToCell: number[] = [];
+/** The cube currently under the finger, or -1. It is shown in a warm tint. */
+let touchedCell = -1;
+const TOUCH_COLOR = new THREE.Color(0xf2c46b);
 
 function tintFor(index: number): THREE.Color {
   // Small fixed variation per cube so the block does not look like plastic.
@@ -139,35 +154,85 @@ function rebuildBlock(): void {
       for (let x = 0; x < size; x++) {
         const i = cellIndex(size, x, y, z);
         if (!sculpture[i]) continue;
-        m.makeTranslation(x + 0.5, z + 0.5, y + 0.5);
+        m.makeTranslation(gap + x + 0.5, z + 0.5, gap + y + 0.5);
         cubes.setMatrixAt(slot, m);
-        cubes.setColorAt(slot, tintFor(i));
+        cubes.setColorAt(slot, i === touchedCell ? TOUCH_COLOR : tintFor(i));
         slotToCell.push(i);
         slot++;
       }
   cubes.count = slot;
   cubes.instanceMatrix.needsUpdate = true;
   if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
+  cubes.computeBoundingSphere();
   countLabel.textContent = String(countCubes(sculpture));
+  undoButton.disabled = history.length === 0;
 }
 
-// ----- Camera: fit the whole corner on any screen shape -----
+// ----- Camera: turns around the block, and fits block plus shadows on screen -----
+
+const BASE_YAW = Math.PI / 4;
+const YAW_RANGE = THREE.MathUtils.degToRad(38);
+const PITCH_MIN = THREE.MathUtils.degToRad(18);
+const PITCH_MAX = THREE.MathUtils.degToRad(58);
+let yaw = BASE_YAW;
+let pitch = THREE.MathUtils.degToRad(30);
+let distance = 20;
+
+
+/** What the camera looks at: between the block and its shadows. */
+const lookTarget = new THREE.Vector3();
+
+function placeCamera(): void {
+  const flat = Math.cos(pitch) * distance;
+  camera.position.set(
+    lookTarget.x + Math.sin(yaw) * flat,
+    lookTarget.y + Math.sin(pitch) * distance,
+    lookTarget.z + Math.cos(yaw) * flat
+  );
+  camera.lookAt(lookTarget);
+  camera.updateMatrixWorld();
+}
+
+/** Points that must stay on screen: the block and both shadow areas. */
+function keyPoints(): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = [];
+  for (const h of [0, size]) {
+    for (const a of [gap, gap + size]) {
+      for (const b of [gap, gap + size]) pts.push(new THREE.Vector3(a, h, b));
+      pts.push(new THREE.Vector3(a, h, 0), new THREE.Vector3(0, h, a));
+    }
+  }
+  return pts;
+}
+
+function fitCamera(): void {
+  lookTarget.set(gap * 0.5 + size / 2, size * 0.5, gap * 0.5 + size / 2);
+  // Start far away, measure how much of the screen the scene fills, then move in.
+  yaw = BASE_YAW;
+  distance = 60;
+  for (let pass = 0; pass < 4; pass++) {
+    placeCamera();
+    camera.updateProjectionMatrix();
+    let most = 0;
+    for (const p of keyPoints()) {
+      const n = p.clone().project(camera);
+      most = Math.max(most, Math.abs(n.x) / 0.94, Math.abs(n.y) / 0.8);
+    }
+    distance *= most;
+  }
+  placeCamera();
+}
 
 function resize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-
-  const target = new THREE.Vector3(span * 0.42, span * 0.42, span * 0.42);
-  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const needWide = (span * 0.78) / (half * camera.aspect);
-  const needTall = (span * 0.8) / half;
-  const distance = Math.max(needWide, needTall);
-  const dir = new THREE.Vector3(1, 0.72, 1).normalize();
-  camera.position.copy(target).addScaledVector(dir, distance);
-  camera.lookAt(target);
   camera.updateProjectionMatrix();
+  const keepYaw = yaw;
+  fitCamera();
+  yaw = keepYaw;
+  placeCamera();
   draw();
 }
 
@@ -175,6 +240,97 @@ function draw(): void {
   renderer.render(scene, camera);
 }
 
+// ----- Touch: tap chips a cube, drag turns the view -----
+
+const raycaster = new THREE.Raycaster();
+const DRAG_PIXELS = 9;
+
+type Press = { id: number; x: number; y: number; yaw: number; pitch: number; dragging: boolean };
+let press: Press | null = null;
+
+function cellAt(clientX: number, clientY: number): number {
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(cubes, false)[0];
+  if (!hit || hit.instanceId === undefined) return -1;
+  return slotToCell[hit.instanceId] ?? -1;
+}
+
+function setTouched(cell: number): void {
+  if (cell === touchedCell) return;
+  touchedCell = cell;
+  rebuildBlock();
+  draw();
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (press) return;
+  canvas.setPointerCapture(e.pointerId);
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch, dragging: false };
+  setTouched(cellAt(e.clientX, e.clientY));
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  const dx = e.clientX - press.x;
+  const dy = e.clientY - press.y;
+  if (!press.dragging && Math.hypot(dx, dy) > DRAG_PIXELS) {
+    press.dragging = true;
+    setTouched(-1);
+  }
+  if (!press.dragging) return;
+  yaw = THREE.MathUtils.clamp(press.yaw - dx * 0.008, BASE_YAW - YAW_RANGE, BASE_YAW + YAW_RANGE);
+  pitch = THREE.MathUtils.clamp(press.pitch + dy * 0.006, PITCH_MIN, PITCH_MAX);
+  placeCamera();
+  draw();
+});
+
+function endPress(e: PointerEvent, chip: boolean): void {
+  if (!press || e.pointerId !== press.id) return;
+  const wasDrag = press.dragging;
+  press = null;
+  const cell = touchedCell;
+  touchedCell = -1;
+  // A chip only counts when the finger lifts on the same cube it pressed.
+  if (chip && !wasDrag && cell >= 0 && cellAt(e.clientX, e.clientY) === cell) {
+    sculpture[cell] = false;
+    history.push(cell);
+    paintShadows();
+  }
+  rebuildBlock();
+  draw();
+}
+
+canvas.addEventListener('pointerup', (e) => endPress(e, true));
+canvas.addEventListener('pointercancel', (e) => endPress(e, false));
+
+undoButton.addEventListener('click', () => {
+  const cell = history.pop();
+  if (cell === undefined) return;
+  sculpture[cell] = true;
+  paintShadows();
+  rebuildBlock();
+  draw();
+});
+
+
+
+const viewButton = document.getElementById('view') as HTMLButtonElement;
+viewButton.addEventListener('click', () => {
+  gapChoice = (gapChoice + 1) % GAP_CHOICES.length;
+  gap = GAP_CHOICES[gapChoice] ?? size;
+  viewButton.textContent = 'View: ' + (GAP_NAMES[gapChoice] ?? '');
+  placeShadowCells();
+  rebuildBlock();
+  yaw = BASE_YAW;
+  resize();
+});
+
+placeShadowCells();
 rebuildBlock();
 paintShadows();
 window.addEventListener('resize', resize);
