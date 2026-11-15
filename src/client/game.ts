@@ -39,9 +39,17 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
 const HINT_START = 'Tap a cube to chip it. Drag to turn.';
 /** A refused move being shown: which cubes shake, and until when. */
-type Refusal = { cells: Set<number>; refused: number; start: number; preview: Sculpture | null };
+type Refusal = {
+  /** Cubes that shake in place. */
+  cells: Set<number>;
+  /** Cubes that would break away, with the direction they drift in. */
+  split: Map<number, [number, number, number]>;
+  refused: number;
+  start: number;
+  preview: Sculpture | null;
+};
 let refusal: Refusal | null = null;
-const REFUSAL_MS = 520;
+const REFUSAL_MS = 900;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -145,6 +153,7 @@ const slotToCell: number[] = [];
 let touchedCell = -1;
 const TOUCH_COLOR = new THREE.Color(0xf2c46b);
 const REFUSE_COLOR = new THREE.Color(0xd9705a);
+const SPLIT_COLOR = new THREE.Color(0x9db3c8);
 
 function tintFor(index: number): THREE.Color {
   // Small fixed variation per cube so the block does not look like plastic.
@@ -162,18 +171,30 @@ function rebuildBlock(): void {
       for (let x = 0; x < size; x++) {
         const i = cellIndex(size, x, y, z);
         if (!sculpture[i]) continue;
-        let shake = 0;
-        if (refusal && !reduceMotion && refusal.cells.has(i)) {
-          const age = (performance.now() - refusal.start) / REFUSAL_MS;
-          shake = Math.sin(age * 38) * 0.07 * Math.max(0, 1 - age);
+        let dx = 0;
+        let dy = 0;
+        let dz = 0;
+        let color = i === touchedCell ? TOUCH_COLOR : tintFor(i);
+        if (refusal) {
+          const age = Math.min(1, (performance.now() - refusal.start) / REFUSAL_MS);
+          const drift = refusal.split.get(i);
+          if (drift) {
+            // The part that would break away drifts out and comes back.
+            const out = reduceMotion ? 0 : Math.sin(age * Math.PI) * 0.45;
+            dx = drift[0] * out;
+            dy = drift[1] * out;
+            dz = drift[2] * out;
+            color = SPLIT_COLOR;
+          } else if (refusal.cells.has(i) && !reduceMotion) {
+            const shake = Math.sin(age * 60) * 0.06 * (1 - age);
+            dx = shake;
+            dy = -shake;
+          }
+          if (refusal.refused === i) color = REFUSE_COLOR;
         }
-        m.makeTranslation(gap + x + 0.5 + shake, z + 0.5, gap + y + 0.5 - shake);
+        m.makeTranslation(gap + x + 0.5 + dx, z + 0.5 + dz, gap + y + 0.5 + dy);
         cubes.setMatrixAt(slot, m);
-        const refusedNow = refusal !== null && refusal.refused === i;
-        cubes.setColorAt(
-          slot,
-          refusedNow ? REFUSE_COLOR : i === touchedCell ? TOUCH_COLOR : tintFor(i)
-        );
+        cubes.setColorAt(slot, color);
         slotToCell.push(i);
         slot++;
       }
@@ -333,13 +354,47 @@ function tryChip(cell: number): void {
     // Show for a moment the light that would leak through, then put it back.
     const preview = sculpture.slice();
     preview[cell] = false;
-    showRefusal({ cells: new Set([cell]), refused: cell, start: performance.now(), preview });
-    hint.textContent = 'That cube is holding a shadow.';
+    showRefusal({
+      cells: new Set([cell]),
+      split: new Map(),
+      refused: cell,
+      start: performance.now(),
+      preview,
+    });
+    hint.textContent = 'A shadow needs that cube.';
   } else if (result === 'falls-apart') {
     const loose = looseAfterRemove(size, sculpture, cell);
-    showRefusal({ cells: new Set(loose), refused: cell, start: performance.now(), preview: null });
-    hint.textContent = 'That cube is holding other cubes up.';
+    showRefusal({
+      cells: new Set(),
+      split: driftFor(cell, loose),
+      refused: cell,
+      start: performance.now(),
+      preview: null,
+    });
+    hint.textContent = 'It would break in two. Keep it in one piece.';
   }
+}
+
+/** Direction for the breaking-away part: straight away from the tapped cube, along the floor. */
+function driftFor(cell: number, loose: number[]): Map<number, [number, number, number]> {
+  const at = (i: number): [number, number, number] => [
+    i % size,
+    Math.floor(i / size) % size,
+    Math.floor(i / (size * size)),
+  ];
+  const from = at(cell);
+  let cx = 0;
+  let cy = 0;
+  for (const i of loose) {
+    const c = at(i);
+    cx += c[0] - from[0];
+    cy += c[1] - from[1];
+  }
+  const len = Math.hypot(cx, cy);
+  const dir: [number, number, number] = len > 0.001 ? [cx / len, cy / len, 0] : [0, 0, 1];
+  const out = new Map<number, [number, number, number]>();
+  for (const i of loose) out.set(i, dir);
+  return out;
 }
 
 function showRefusal(r: Refusal): void {
