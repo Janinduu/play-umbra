@@ -29,3 +29,26 @@ body {
   color: #b9b3a6;
   pointer-events: none;
 }
+
+.counter {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #ece6d8;
+  pointer-events: none;
+}
+
+.counter-label {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a9a498;
+}
+
+#count {
+  font-size: 34px;
+  line-height: 1.1;
+}
