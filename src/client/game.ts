@@ -633,3 +633,5 @@ rebuildBlock();
 paintShadows();
 window.addEventListener('resize', resize);
 resize();
+// The first picture is drawn: lift the cover.
+document.getElementById('cover')?.classList.add('gone');

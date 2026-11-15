@@ -8,8 +8,70 @@
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
     <title>Umbra</title>
+    <style>
+      /* Written here, not in the style file, so it shows the moment the page opens. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #1d2a33;
+      }
+      .cover {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #1d2a33;
+        color: #fbf3e1;
+        font-family: Georgia, 'Times New Roman', serif;
+        transition: opacity 250ms ease-out;
+      }
+      .cover.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .cover-name {
+        font-size: 34px;
+        font-weight: bold;
+        color: #ffc93c;
+      }
+      .cover-line {
+        font-size: 16px;
+        color: #c9d3d6;
+      }
+      .cover-block {
+        width: 34px;
+        height: 34px;
+        background: #f6f1e7;
+        border-radius: 3px;
+        animation: cover-tip 1.1s ease-in-out infinite;
+      }
+      @keyframes cover-tip {
+        0%,
+        100% {
+          transform: rotate(0deg);
+        }
+        50% {
+          transform: rotate(90deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cover-block {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div class="cover" id="cover">
+      <div class="cover-block"></div>
+      <div class="cover-name">Umbra</div>
+      <div class="cover-line">Setting up the marble&hellip;</div>
+    </div>
     <canvas id="stage"></canvas>
     <div class="counter">
       <span class="counter-label">cubes left</span><span id="count">0</span>
