@@ -188,3 +188,10 @@ export const TEST_PUZZLE: Puzzle = {
   front: parseShadow(['####', '#..#', '#..#', '#..#']),
   side: parseShadow(['####', '.##.', '.##.', '.##.']),
 };
+
+/** Hand-made 5x5x5 puzzle, the biggest size we plan: a lantern and a fir tree. */
+export const TEST_PUZZLE_5: Puzzle = {
+  size: 5,
+  front: parseShadow(['.###.', '#####', '##.##', '#####', '#...#']),
+  side: parseShadow(['..#..', '.###.', '#####', '.###.', '#####']),
+};

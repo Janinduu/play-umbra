@@ -8,7 +8,11 @@ html,
 body {
   height: 100%;
   overflow: hidden;
-  background: #1b1d22;
+  background: #1d2a33;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #fbf3e1;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 #stage {
@@ -18,26 +22,12 @@ body {
   touch-action: none;
 }
 
-.hint {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 46px;
-  text-align: center;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
-  color: #ece6d8;
-  pointer-events: none;
-}
-
 .counter {
   position: fixed;
-  top: 14px;
-  left: 16px;
+  top: 12px;
+  left: 14px;
   display: flex;
   flex-direction: column;
-  font-family: Georgia, 'Times New Roman', serif;
-  color: #ece6d8;
   pointer-events: none;
 }
 
@@ -45,56 +35,107 @@ body {
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #a9a498;
+  color: #c9d3d6;
 }
 
 #count {
-  font-size: 34px;
-  line-height: 1.1;
+  font-size: 44px;
+  font-weight: bold;
+  line-height: 1.05;
+  color: #ffc93c;
+  transform-origin: left center;
+}
+
+#count.bump {
+  animation: bump 260ms ease-out;
+}
+
+@keyframes bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.counter-best {
+  font-size: 14px;
+  color: #c9d3d6;
+}
+
+.counter-best b {
+  color: #fbf3e1;
+}
+
+.undo,
+.size {
+  position: fixed;
+  right: 14px;
+  min-width: 96px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 23px;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: bold;
 }
 
 .undo {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  min-width: 84px;
-  height: 46px;
-  border: 1px solid #5d5a53;
-  border-radius: 6px;
-  background: #24262b;
-  color: #ece6d8;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
+  top: 14px;
+  border: 0;
+  background: #ff7a45;
+  color: #2a1408;
+  box-shadow: 0 4px 0 #b84a1f;
+}
+
+.undo:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #b84a1f;
 }
 
 .undo:disabled {
-  opacity: 0.4;
+  background: #55626a;
+  color: #1d2a33;
+  box-shadow: 0 4px 0 #3a454c;
 }
 
-.view {
+/* Test only: switches between the 4 and 5 block. */
+.size {
+  top: 72px;
+  height: 38px;
+  border: 1px dashed #8c9aa1;
+  background: transparent;
+  color: #c9d3d6;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+.hint {
   position: fixed;
-  bottom: 52px;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 150px;
-  height: 44px;
-  border: 1px dashed #5d5a53;
-  border-radius: 6px;
-  background: #24262b;
-  color: #b9b3a6;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 15px;
+  left: 12px;
+  right: 12px;
+  bottom: 44px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: bold;
+  color: #fbf3e1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 
 .rules {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 16px;
+  bottom: 14px;
   padding: 0 10px;
   text-align: center;
-  font-family: Georgia, 'Times New Roman', serif;
   font-size: 12.5px;
-  color: #a9a498;
+  color: #c9d3d6;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }

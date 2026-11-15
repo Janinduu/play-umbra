@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   TEST_PUZZLE,
+  TEST_PUZZLE_5,
   anyRemovable,
   castShadows,
   checkRemove,
@@ -15,15 +16,25 @@ import {
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
 
 const COLORS = {
-  background: 0x191b20,
-  wall: 0x8f8a80,
-  wallShadow: 0x24262b,
-  wallLeak: 0xf2c46b,
-  floor: 0x6f6b63,
-  marble: 0xece7dc,
+  background: 0x1d2a33,
+  wall: 0xe3d6bd,
+  wallShadow: 0x39405a,
+  wallLeak: 0xffc93c,
+  floor: 0xa9825c,
+  marble: 0xf6f1e7,
 };
 
-const puzzle: Puzzle = TEST_PUZZLE;
+/** Test only: remember which block size to show, so we can compare 4 and 5 on a phone. */
+function savedSize(): number {
+  try {
+    return window.localStorage.getItem('umbra-test-size') === '5' ? 5 : 4;
+  } catch {
+    return 4;
+  }
+}
+const puzzle: Puzzle = savedSize() === 5 ? TEST_PUZZLE_5 : TEST_PUZZLE;
+/** Fewest cubes found so far by letting the computer play at random (tools/best.ts). */
+const bestKnown = puzzle.size === 5 ? 26 : 13;
 const size = puzzle.size;
 const sculpture: Sculpture = fullBlock(puzzle);
 /** Cells chipped so far, newest last, for Undo. */
@@ -35,9 +46,21 @@ const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const countLabel = document.getElementById('count') as HTMLElement;
 const undoButton = document.getElementById('undo') as HTMLButtonElement;
 const hint = document.getElementById('hint') as HTMLElement;
+const bestLabel = document.getElementById('best') as HTMLElement;
+const sizeButton = document.getElementById('size') as HTMLButtonElement;
+bestLabel.textContent = String(bestKnown);
+sizeButton.textContent = 'Block: ' + size + '×' + size + '×' + size;
+sizeButton.addEventListener('click', () => {
+  try {
+    window.localStorage.setItem('umbra-test-size', size === 5 ? '4' : '5');
+  } catch {
+    return;
+  }
+  window.location.reload();
+});
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const HINT_START = 'Tap a cube to chip it. Drag to turn.';
+const HINT_START = 'Tap a cube to chip it off. Drag to spin.';
 /** A refused move being shown: which cubes shake, and until when. */
 type Refusal = {
   /** Cubes that shake in place. */
@@ -59,8 +82,8 @@ scene.background = new THREE.Color(COLORS.background);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x4a4640, 1.0));
-const lamp = new THREE.DirectionalLight(0xfff4e2, 2.2);
+scene.add(new THREE.HemisphereLight(0xfff6e6, 0x6a5a48, 1.25));
+const lamp = new THREE.DirectionalLight(0xfff0d8, 2.0);
 lamp.position.set(size * 1.2, size * 2.2, size * 0.7);
 scene.add(lamp);
 
@@ -180,13 +203,15 @@ function rebuildBlock(): void {
           const drift = refusal.split.get(i);
           if (drift) {
             // The part that would break away drifts out and comes back.
-            const out = reduceMotion ? 0 : Math.sin(age * Math.PI) * 0.45;
+            const ease = age * age * (3 - 2 * age);
+            const out = reduceMotion ? 0 : Math.sin(ease * Math.PI) * 0.45;
             dx = drift[0] * out;
             dy = drift[1] * out;
             dz = drift[2] * out;
             color = SPLIT_COLOR;
           } else if (refusal.cells.has(i) && !reduceMotion) {
-            const shake = Math.sin(age * 60) * 0.06 * (1 - age);
+            // Two slow swings that die away. (The old fast buzz looked like a glitch.)
+            const shake = Math.sin(age * Math.PI * 4) * 0.07 * (1 - age) * (1 - age);
             dx = shake;
             dy = -shake;
           }
@@ -209,9 +234,8 @@ function rebuildBlock(): void {
 // ----- Camera: turns around the block, and fits block plus shadows on screen -----
 
 const BASE_YAW = Math.PI / 4;
-const YAW_RANGE = THREE.MathUtils.degToRad(38);
-const PITCH_MIN = THREE.MathUtils.degToRad(18);
-const PITCH_MAX = THREE.MathUtils.degToRad(58);
+const PITCH_MIN = THREE.MathUtils.degToRad(12);
+const PITCH_MAX = THREE.MathUtils.degToRad(72);
 let yaw = BASE_YAW;
 let pitch = THREE.MathUtils.degToRad(30);
 let distance = 20;
@@ -283,7 +307,16 @@ function draw(): void {
 const raycaster = new THREE.Raycaster();
 const DRAG_PIXELS = 9;
 
-type Press = { id: number; x: number; y: number; yaw: number; pitch: number; dragging: boolean };
+type Press = {
+  id: number;
+  /** Where the finger went down, to tell a tap from a drag. */
+  x: number;
+  y: number;
+  /** Where the finger was on the last move. */
+  lastX: number;
+  lastY: number;
+  dragging: boolean;
+};
 let press: Press | null = null;
 
 function cellAt(clientX: number, clientY: number): number {
@@ -308,7 +341,14 @@ function setTouched(cell: number): void {
 canvas.addEventListener('pointerdown', (e) => {
   if (press) return;
   canvas.setPointerCapture(e.pointerId);
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch, dragging: false };
+  press = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    lastX: e.clientX,
+    lastY: e.clientY,
+    dragging: false,
+  };
   setTouched(cellAt(e.clientX, e.clientY));
 });
 
@@ -320,9 +360,15 @@ canvas.addEventListener('pointermove', (e) => {
     press.dragging = true;
     setTouched(-1);
   }
+  const stepX = e.clientX - press.lastX;
+  const stepY = e.clientY - press.lastY;
+  press.lastX = e.clientX;
+  press.lastY = e.clientY;
   if (!press.dragging) return;
-  yaw = THREE.MathUtils.clamp(press.yaw - dx * 0.008, BASE_YAW - YAW_RANGE, BASE_YAW + YAW_RANGE);
-  pitch = THREE.MathUtils.clamp(press.pitch + dy * 0.006, PITCH_MIN, PITCH_MAX);
+  // Each small finger move turns the view a little, so it never feels stuck:
+  // all the way round sideways, and it turns back at once at the top and bottom.
+  yaw -= stepX * 0.009;
+  pitch = THREE.MathUtils.clamp(pitch + stepY * 0.007, PITCH_MIN, PITCH_MAX);
   placeCamera();
   draw();
 });
@@ -345,9 +391,9 @@ function tryChip(cell: number): void {
     sculpture[cell] = false;
     history.push(cell);
     paintShadows();
-    hint.textContent = anyRemovable(puzzle, sculpture)
-      ? HINT_START
-      : 'Nothing more can go. ' + countCubes(sculpture) + ' cubes left.';
+    popCube(cell);
+    bumpCounter();
+    hint.textContent = cheer();
     return;
   }
   if (result === 'breaks-shadow') {
@@ -361,7 +407,7 @@ function tryChip(cell: number): void {
       start: performance.now(),
       preview,
     });
-    hint.textContent = 'A shadow needs that cube.';
+    hint.textContent = 'Nope. A shadow needs that one.';
   } else if (result === 'falls-apart') {
     const loose = looseAfterRemove(size, sculpture, cell);
     showRefusal({
@@ -371,7 +417,7 @@ function tryChip(cell: number): void {
       start: performance.now(),
       preview: null,
     });
-    hint.textContent = 'It would break in two. Keep it in one piece.';
+    hint.textContent = 'Nope. That would snap it in two.';
   }
 }
 
@@ -400,20 +446,130 @@ function driftFor(cell: number, loose: number[]): Map<number, [number, number, n
 function showRefusal(r: Refusal): void {
   refusal = r;
   if (r.preview) paintShadows(r.preview);
-  const tick = (): void => {
-    if (refusal !== r) return;
-    if (performance.now() - r.start >= REFUSAL_MS) {
+  kick();
+}
+
+/** The line under the block after a good chip. */
+function cheer(): string {
+  const left = countCubes(sculpture);
+  if (!anyRemovable(puzzle, sculpture)) {
+    if (left < bestKnown) return left + ' cubes. You beat the best known!';
+    if (left === bestKnown) return left + ' cubes. That matches the best known!';
+    return 'Stuck at ' + left + '. Undo a few and try another way.';
+  }
+  if (left <= bestKnown) return left + ' left. Record territory. Can more go?';
+  if (left <= bestKnown + 3) return left + ' left. So close to the best.';
+  if (history.length === 1) return 'Nice. Fewer cubes is better.';
+  return left + ' left. Keep chipping.';
+}
+
+function bumpCounter(): void {
+  countLabel.classList.remove('bump');
+  // Reading the width makes the browser start the little jump again from the top.
+  void countLabel.offsetWidth;
+  countLabel.classList.add('bump');
+}
+
+// ----- Little motions: a chipped cube pops off with a few crumbs -----
+
+type Flying = {
+  mesh: THREE.Mesh;
+  from: THREE.Vector3;
+  speed: THREE.Vector3;
+  spin: THREE.Vector3;
+  start: number;
+  life: number;
+  scale: number;
+};
+const flying: Flying[] = [];
+const crumbMaterial = new THREE.MeshStandardMaterial({ color: COLORS.marble, roughness: 0.6 });
+
+function popCube(cell: number): void {
+  if (reduceMotion) return;
+  const x = cell % size;
+  const y = Math.floor(cell / size) % size;
+  const z = Math.floor(cell / (size * size));
+  const centre = new THREE.Vector3(gap + x + 0.5, z + 0.5, gap + y + 0.5);
+  // Push away from the middle of the block, toward the player.
+  const away = centre
+    .clone()
+    .sub(new THREE.Vector3(gap + size / 2, size / 2, gap + size / 2))
+    .setY(0);
+  if (away.lengthSq() < 0.01) away.set(1, 0, 1);
+  away.normalize();
+  const now = performance.now();
+  const add = (scale: number, speed: THREE.Vector3, life: number): void => {
+    const mesh = new THREE.Mesh(cubeGeometry, crumbMaterial);
+    mesh.position.copy(centre);
+    mesh.scale.setScalar(scale);
+    scene.add(mesh);
+    flying.push({
+      mesh,
+      from: centre.clone(),
+      speed,
+      spin: new THREE.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4),
+      start: now,
+      life,
+      scale,
+    });
+  };
+  add(1, away.clone().multiplyScalar(2.2).setY(2.4), 380);
+  for (let i = 0; i < 6; i++) {
+    const dir = away
+      .clone()
+      .add(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5))
+      .multiplyScalar(2 + Math.random() * 2.5)
+      .setY(2 + Math.random() * 3);
+    add(0.1 + Math.random() * 0.1, dir, 420 + Math.random() * 200);
+  }
+  kick();
+}
+
+function moveFlying(now: number): boolean {
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const f = flying[i] as Flying;
+    const t = (now - f.start) / 1000;
+    const age = (now - f.start) / f.life;
+    if (age >= 1) {
+      scene.remove(f.mesh);
+      flying.splice(i, 1);
+      continue;
+    }
+    f.mesh.position.set(
+      f.from.x + f.speed.x * t,
+      Math.max(0.05, f.from.y + f.speed.y * t - 9 * t * t),
+      f.from.z + f.speed.z * t
+    );
+    f.mesh.rotation.set(f.spin.x * t, f.spin.y * t, f.spin.z * t);
+    f.mesh.scale.setScalar(f.scale * (1 - age * age));
+  }
+  return flying.length > 0;
+}
+
+/** One shared loop for everything that moves. It stops by itself when nothing is moving. */
+let running = false;
+function kick(): void {
+  if (running) return;
+  running = true;
+  requestAnimationFrame(frame);
+}
+
+function frame(): void {
+  const now = performance.now();
+  let busy = false;
+  if (refusal) {
+    if (now - refusal.start >= REFUSAL_MS) {
       refusal = null;
       paintShadows();
-      rebuildBlock();
-      draw();
-      return;
+    } else {
+      busy = true;
     }
     rebuildBlock();
-    draw();
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  }
+  if (moveFlying(now)) busy = true;
+  draw();
+  if (busy) requestAnimationFrame(frame);
+  else running = false;
 }
 
 canvas.addEventListener('pointerup', (e) => endPress(e, true));

@@ -11,9 +11,13 @@
   </head>
   <body>
     <canvas id="stage"></canvas>
-    <div class="counter"><span class="counter-label">cubes</span><span id="count">0</span></div>
+    <div class="counter">
+      <span class="counter-label">cubes left</span><span id="count">0</span>
+      <span class="counter-best">best known <b id="best">0</b></span>
+    </div>
+    <button class="size" id="size" type="button">Block</button>
     <button class="undo" id="undo" type="button" disabled>Undo</button>
-    <p class="hint" id="hint">Tap a cube to chip it. Drag to turn.</p>
+    <p class="hint" id="hint">Tap a cube to chip it off. Drag to spin.</p>
     <p class="rules">Keep both shadows &middot; Keep it in one piece &middot; Fewest cubes wins</p>
     <script type="module" src="game.ts" defer></script>
   </body>
