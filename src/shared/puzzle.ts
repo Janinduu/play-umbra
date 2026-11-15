@@ -119,6 +119,57 @@ export function isOnePiece(size: number, s: Sculpture): boolean {
   return reached === total;
 }
 
+/** Groups of cubes that touch face to face. */
+export function groups(size: number, s: Sculpture): number[][] {
+  const seen = new Array<boolean>(s.length).fill(false);
+  const out: number[][] = [];
+  for (let start = 0; start < s.length; start++) {
+    if (!s[start] || seen[start]) continue;
+    const group: number[] = [];
+    const stack = [start];
+    seen[start] = true;
+    while (stack.length > 0) {
+      const i = stack.pop() as number;
+      group.push(i);
+      const x = i % size;
+      const y = Math.floor(i / size) % size;
+      const z = Math.floor(i / (size * size));
+      const next: [number, number, number][] = [
+        [x + 1, y, z],
+        [x - 1, y, z],
+        [x, y + 1, z],
+        [x, y - 1, z],
+        [x, y, z + 1],
+        [x, y, z - 1],
+      ];
+      for (const [nx, ny, nz] of next) {
+        if (nx < 0 || ny < 0 || nz < 0 || nx >= size || ny >= size || nz >= size) continue;
+        const j = cellIndex(size, nx, ny, nz);
+        if (s[j] && !seen[j]) {
+          seen[j] = true;
+          stack.push(j);
+        }
+      }
+    }
+    out.push(group);
+  }
+  return out;
+}
+
+/** The cubes that would come loose if this cube were chipped: everything outside the biggest group. */
+export function looseAfterRemove(size: number, s: Sculpture, index: number): number[] {
+  const after = s.slice();
+  after[index] = false;
+  const all = groups(size, after).sort((a, b) => b.length - a.length);
+  return all.slice(1).flat();
+}
+
+/** True when at least one cube can still be chipped. */
+export function anyRemovable(p: Puzzle, s: Sculpture): boolean {
+  for (let i = 0; i < s.length; i++) if (s[i] && checkRemove(p, s, i) === 'ok') return true;
+  return false;
+}
+
 export type RemoveCheck = 'ok' | 'empty' | 'breaks-shadow' | 'falls-apart';
 
 /** What would happen if the cube at this cell were chipped off. */

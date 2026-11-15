@@ -7,6 +7,8 @@ import {
   countCubes,
   fullBlock,
   isOnePiece,
+  looseAfterRemove,
+  anyRemovable,
   shadowsWhole,
 } from './puzzle.ts';
 
@@ -53,4 +55,26 @@ test('a cube that holds two parts together cannot be chipped', () => {
   const after = s.slice();
   after[cellIndex(4, 0, 0, 1)] = false;
   assert.equal(isOnePiece(p.size, after), false);
+});
+
+test('chipping the middle of a column leaves the top cube loose', () => {
+  const s = new Array<boolean>(64).fill(false);
+  s[cellIndex(4, 0, 0, 0)] = true;
+  s[cellIndex(4, 1, 0, 0)] = true;
+  s[cellIndex(4, 0, 0, 1)] = true;
+  s[cellIndex(4, 0, 0, 2)] = true;
+  assert.deepEqual(looseAfterRemove(4, s, cellIndex(4, 0, 0, 1)), [cellIndex(4, 0, 0, 2)]);
+});
+
+test('the starting block has cubes that can be chipped', () => {
+  assert.equal(anyRemovable(TEST_PUZZLE, fullBlock(TEST_PUZZLE)), true);
+});
+
+test('greedy chipping always ends in a valid sculpture with fewer cubes', () => {
+  const s = fullBlock(TEST_PUZZLE);
+  for (let i = 0; i < s.length; i++) if (checkRemove(TEST_PUZZLE, s, i) === 'ok') s[i] = false;
+  assert.equal(shadowsWhole(TEST_PUZZLE, s), true);
+  assert.equal(isOnePiece(4, s), true);
+  assert.equal(anyRemovable(TEST_PUZZLE, s), false);
+  assert.ok(countCubes(s) < 28);
 });

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import {
   TEST_PUZZLE,
+  anyRemovable,
   castShadows,
+  checkRemove,
+  looseAfterRemove,
   cellIndex,
   countCubes,
   fullBlock,
@@ -26,15 +29,19 @@ const sculpture: Sculpture = fullBlock(puzzle);
 /** Cells chipped so far, newest last, for Undo. */
 const history: number[] = [];
 /** How far the block stands from each wall, so its shadows are not hidden behind it. */
-let gap = size;
-/** Test only: three distances to compare on a real phone. */
-const GAP_CHOICES = [size, size / 2, 0];
-const GAP_NAMES = ['Far', 'Middle', 'Close'];
-let gapChoice = 0;
+const gap = size;
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const countLabel = document.getElementById('count') as HTMLElement;
 const undoButton = document.getElementById('undo') as HTMLButtonElement;
+const hint = document.getElementById('hint') as HTMLElement;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const HINT_START = 'Tap a cube to chip it. Drag to turn.';
+/** A refused move being shown: which cubes shake, and until when. */
+type Refusal = { cells: Set<number>; refused: number; start: number; preview: Sculpture | null };
+let refusal: Refusal | null = null;
+const REFUSAL_MS = 520;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -107,8 +114,8 @@ function placeShadowCells(): void {
     }
 }
 
-function paintShadows(): void {
-  const cast = castShadows(size, sculpture);
+function paintShadows(preview?: Sculpture): void {
+  const cast = castShadows(size, preview ?? sculpture);
   for (let z = 0; z < size; z++)
     for (let i = 0; i < size; i++) {
       paintCell(frontCells[z]?.[i], !!puzzle.front[z]?.[i], !!cast.front[z]?.[i]);
@@ -137,6 +144,7 @@ const slotToCell: number[] = [];
 /** The cube currently under the finger, or -1. It is shown in a warm tint. */
 let touchedCell = -1;
 const TOUCH_COLOR = new THREE.Color(0xf2c46b);
+const REFUSE_COLOR = new THREE.Color(0xd9705a);
 
 function tintFor(index: number): THREE.Color {
   // Small fixed variation per cube so the block does not look like plastic.
@@ -154,9 +162,18 @@ function rebuildBlock(): void {
       for (let x = 0; x < size; x++) {
         const i = cellIndex(size, x, y, z);
         if (!sculpture[i]) continue;
-        m.makeTranslation(gap + x + 0.5, z + 0.5, gap + y + 0.5);
+        let shake = 0;
+        if (refusal && !reduceMotion && refusal.cells.has(i)) {
+          const age = (performance.now() - refusal.start) / REFUSAL_MS;
+          shake = Math.sin(age * 38) * 0.07 * Math.max(0, 1 - age);
+        }
+        m.makeTranslation(gap + x + 0.5 + shake, z + 0.5, gap + y + 0.5 - shake);
         cubes.setMatrixAt(slot, m);
-        cubes.setColorAt(slot, i === touchedCell ? TOUCH_COLOR : tintFor(i));
+        const refusedNow = refusal !== null && refusal.refused === i;
+        cubes.setColorAt(
+          slot,
+          refusedNow ? REFUSE_COLOR : i === touchedCell ? TOUCH_COLOR : tintFor(i)
+        );
         slotToCell.push(i);
         slot++;
       }
@@ -296,13 +313,52 @@ function endPress(e: PointerEvent, chip: boolean): void {
   const cell = touchedCell;
   touchedCell = -1;
   // A chip only counts when the finger lifts on the same cube it pressed.
-  if (chip && !wasDrag && cell >= 0 && cellAt(e.clientX, e.clientY) === cell) {
+  if (chip && !wasDrag && cell >= 0 && cellAt(e.clientX, e.clientY) === cell) tryChip(cell);
+  rebuildBlock();
+  draw();
+}
+
+function tryChip(cell: number): void {
+  const result = checkRemove(puzzle, sculpture, cell);
+  if (result === 'ok') {
     sculpture[cell] = false;
     history.push(cell);
     paintShadows();
+    hint.textContent = anyRemovable(puzzle, sculpture)
+      ? HINT_START
+      : 'Nothing more can go. ' + countCubes(sculpture) + ' cubes left.';
+    return;
   }
-  rebuildBlock();
-  draw();
+  if (result === 'breaks-shadow') {
+    // Show for a moment the light that would leak through, then put it back.
+    const preview = sculpture.slice();
+    preview[cell] = false;
+    showRefusal({ cells: new Set([cell]), refused: cell, start: performance.now(), preview });
+    hint.textContent = 'That cube is holding a shadow.';
+  } else if (result === 'falls-apart') {
+    const loose = looseAfterRemove(size, sculpture, cell);
+    showRefusal({ cells: new Set(loose), refused: cell, start: performance.now(), preview: null });
+    hint.textContent = 'That cube is holding other cubes up.';
+  }
+}
+
+function showRefusal(r: Refusal): void {
+  refusal = r;
+  if (r.preview) paintShadows(r.preview);
+  const tick = (): void => {
+    if (refusal !== r) return;
+    if (performance.now() - r.start >= REFUSAL_MS) {
+      refusal = null;
+      paintShadows();
+      rebuildBlock();
+      draw();
+      return;
+    }
+    rebuildBlock();
+    draw();
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 canvas.addEventListener('pointerup', (e) => endPress(e, true));
@@ -312,23 +368,14 @@ undoButton.addEventListener('click', () => {
   const cell = history.pop();
   if (cell === undefined) return;
   sculpture[cell] = true;
+  refusal = null;
+  hint.textContent = HINT_START;
   paintShadows();
   rebuildBlock();
   draw();
 });
 
 
-
-const viewButton = document.getElementById('view') as HTMLButtonElement;
-viewButton.addEventListener('click', () => {
-  gapChoice = (gapChoice + 1) % GAP_CHOICES.length;
-  gap = GAP_CHOICES[gapChoice] ?? size;
-  viewButton.textContent = 'View: ' + (GAP_NAMES[gapChoice] ?? '');
-  placeShadowCells();
-  rebuildBlock();
-  yaw = BASE_YAW;
-  resize();
-});
 
 placeShadowCells();
 rebuildBlock();
