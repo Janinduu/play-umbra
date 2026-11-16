@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { context, redis } from '@devvit/web/server';
+import { ANSWERS } from '../answers';
 import {
   ALLOW_TEST_DAY,
+  type BestResponse,
   type DayStats,
   type DoneRequest,
   type DoneResponse,
@@ -22,6 +24,8 @@ const resultKey = (day: number, userId: string): string => `result:${day}:${user
 const spreadKey = (day: number): string => `spread:${day}`;
 /** The goal after a player beat ours. */
 const goalKey = (day: number): string => `goal:${day}`;
+/** The cubes of the sculpture that beat ours. Holds no names. */
+const recordKey = (day: number): string => `record:${day}`;
 
 /** The server decides which day it is. The page may only choose while testing. */
 function whichDay(asked: unknown): number {
@@ -126,13 +130,43 @@ api.post('/done', async (c) => {
     });
   }
   await redis.hIncrBy(spreadKey(day), String(fresh.cubes), 1);
-  if (fresh.beatGoal) await redis.set(goalKey(day), String(fresh.cubes));
+  // A new record: the goal drops for everyone, and this sculpture becomes the day's
+  // best answer. Only the cubes are kept there, never who made it.
+  if (fresh.beatGoal && fresh.cubes < (await goalNow(day))) {
+    await redis.set(goalKey(day), String(fresh.cubes));
+    await redis.set(recordKey(day), JSON.stringify(kept));
+  }
   return c.json<DoneResponse>({
     ok: true,
     saved: true,
     result: fresh,
     stats: await statsFor(day, fresh.cubes),
   });
+});
+
+// One best sculpture for the day. Only for a player whose result is already saved,
+// so it can never be used to play that day.
+api.get('/best', async (c) => {
+  const day = whichDay(c.req.query('day'));
+  const userId = context.userId;
+  if (!userId || !(await redis.get(resultKey(day, userId)))) {
+    return c.json<BestResponse>({ ok: false }, 403);
+  }
+  const { puzzle, info } = puzzleForDay(day);
+  let kept = ANSWERS[day % ANSWERS.length] ?? [];
+  // If a player beat our goal, their sculpture is the best answer now.
+  const raw = await redis.get(recordKey(day));
+  if (raw) {
+    try {
+      const record: unknown = JSON.parse(raw);
+      const judged = judge(puzzle, record);
+      if (judged.ok && judged.cubes < info.goal) kept = record as number[];
+    } catch {
+      // Unreadable record: fall back to our own answer.
+    }
+  }
+  if (kept.length === 0) return c.json<BestResponse>({ ok: false }, 404);
+  return c.json<BestResponse>({ ok: true, kept });
 });
 
 // TEST ONLY: wipe my own result for a day so it can be played again.

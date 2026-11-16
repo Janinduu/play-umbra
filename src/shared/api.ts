@@ -35,6 +35,9 @@ export type TodayResponse = {
   stats: DayStats | null;
 };
 
+/** One best sculpture for a day. Only given to a player who has already finished that day. */
+export type BestResponse = { ok: true; kept: number[] } | { ok: false };
+
 export type DoneRequest = { day: number; kept: number[] };
 
 export type DoneResponse =

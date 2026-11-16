@@ -11,7 +11,14 @@ import {
   type Sculpture,
 } from '../shared/puzzle';
 import { FIRST_DAY_UTC, dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
-import type { DayStats, DoneRequest, DoneResponse, PlayerResult, TodayResponse } from '../shared/api';
+import type {
+  BestResponse,
+  DayStats,
+  DoneRequest,
+  DoneResponse,
+  PlayerResult,
+  TodayResponse,
+} from '../shared/api';
 import type { Medal } from '../shared/result';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
@@ -45,6 +52,8 @@ const sculpture: Sculpture = fullBlock(puzzle);
 const history: number[] = [];
 /** True once the player has tapped Done for this day. Nothing can be chipped after that. */
 let finished = false;
+/** After Done: the player's own cube count. The big number keeps showing it. */
+let myCubes: number | null = null;
 /** Good chips in a row, for the little cheers. */
 let run = 0;
 /** How far the block stands from each wall, so its shadows are not hidden behind it. */
@@ -67,7 +76,9 @@ sizeButton.addEventListener('click', () => {
   }
   window.location.reload();
 });
-document.getElementById('title')!.textContent = daily.info.frontName + ' & ' + daily.info.sideName;
+const titleLabel = document.getElementById('title') as HTMLElement;
+const TITLE = daily.info.frontName + ' & ' + daily.info.sideName;
+titleLabel.textContent = TITLE;
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -285,7 +296,7 @@ function rebuildBlock(): void {
   cubes.instanceMatrix.needsUpdate = true;
   if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
   cubes.computeBoundingSphere();
-  countLabel.textContent = String(countCubes(sculpture));
+  countLabel.textContent = String(myCubes ?? countCubes(sculpture));
   undoButton.disabled = history.length === 0;
   doneButton.disabled = history.length === 0;
 }
@@ -393,6 +404,8 @@ type Press = {
   dragging: boolean;
 };
 let press: Press | null = null;
+/** When the finger last touched the picture. The slow turn waits a moment after that. */
+let lastTouch = 0;
 
 function cellAt(clientX: number, clientY: number): number {
   const rect = canvas.getBoundingClientRect();
@@ -415,6 +428,7 @@ function setTouched(cell: number): void {
 
 canvas.addEventListener('pointerdown', (e) => {
   if (press) return;
+  lastTouch = performance.now();
   canvas.setPointerCapture(e.pointerId);
   press = {
     id: e.pointerId,
@@ -452,6 +466,7 @@ function endPress(e: PointerEvent, chip: boolean): void {
   if (!press || e.pointerId !== press.id) return;
   const wasDrag = press.dragging;
   press = null;
+  lastTouch = performance.now();
   const cell = touchedCell;
   touchedCell = -1;
   // A chip only counts when the finger lifts on the same cube it pressed.
@@ -650,15 +665,31 @@ function moveFlying(now: number): boolean {
 
 /** One shared loop for everything that moves. It stops by itself when nothing is moving. */
 let running = false;
+let lastFrame = 0;
 function kick(): void {
   if (running) return;
   running = true;
+  lastFrame = performance.now();
   requestAnimationFrame(frame);
 }
 
+/** After Done the sculpture turns slowly by itself, like a piece on a stand: once round in 50 seconds. */
+const TURN_SPEED = (Math.PI * 2) / 50;
+/** It stops while a finger is on it, and starts again this long after the finger lifts. */
+const TURN_REST_MS = 2500;
+
 function frame(): void {
   const now = performance.now();
+  const seconds = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
   let busy = false;
+  if (finished && !reduceMotion) {
+    busy = true;
+    if (!press && now - lastTouch > TURN_REST_MS) {
+      yaw += TURN_SPEED * seconds;
+      placeCamera();
+    }
+  }
   if (refusal) {
     if (now - refusal.start >= REFUSAL_MS) {
       refusal = null;
@@ -749,15 +780,30 @@ const MEDAL_TITLE: Record<Medal, string> = {
   none: 'Finished!',
 };
 
+/** The cubes the player kept, so we can switch back after looking at a best answer. */
+let myKept: number[] = [];
+
+function showCells(cells: number[]): void {
+  sculpture.fill(false);
+  for (const c of cells) sculpture[c] = true;
+  paintShadows();
+  rebuildBlock();
+  draw();
+}
+
 function showResult(result: PlayerResult, stats: DayStats, saved: boolean, fresh: boolean): void {
   finished = true;
   history.length = 0;
+  myKept = result.kept;
+  myCubes = result.cubes;
   sculpture.fill(false);
   for (const c of result.kept) sculpture[c] = true;
   confirmSheet.hidden = true;
   window.clearTimeout(hintTimer);
 
-  byId('medal').className = 'medal ' + result.medal;
+  byId('medal').className = 'trophy ' + result.medal;
+  // Only offered when there is something better to see, and only once the result is saved.
+  bestButton.hidden = !(saved && result.cubes > Math.min(bestKnown, result.goal));
   byId('result-title').textContent = result.beatGoal ? 'New record!' : MEDAL_TITLE[result.medal];
   byId('result-line').textContent = result.cubes + ' cubes left \u00b7 goal ' + result.goal;
   let beat: string;
@@ -770,11 +816,54 @@ function showResult(result: PlayerResult, stats: DayStats, saved: boolean, fresh
 
   document.body.classList.add('finished');
   resultSheet.hidden = false;
+  // The picture ends exactly where the card begins, whatever the card's height is.
+  document.body.style.setProperty('--bottom', resultSheet.offsetHeight + 'px');
   paintShadows();
   rebuildBlock();
   resize();
-  if (fresh && result.medal !== 'none') celebrate(result.medal);
+  // The paper falls once, at the moment of finishing. Coming back later is calm:
+  // the trophy still shines and the sculpture still turns.
+  if (fresh) celebrate(result.medal);
+  lastTouch = performance.now();
+  kick();
 }
+
+// ----- See a best answer (only after Done, so it can never help with today's puzzle) -----
+
+const bestButton = byId('result-best') as HTMLButtonElement;
+let bestCells: number[] | null = null;
+let showingBest = false;
+
+async function toggleBest(): Promise<void> {
+  if (showingBest) {
+    showingBest = false;
+    bestButton.textContent = 'See a best answer';
+    titleLabel.textContent = TITLE;
+    showCells(myKept);
+    return;
+  }
+  if (!bestCells) {
+    bestButton.disabled = true;
+    try {
+      const reply = await fetch('/api/best?day=' + daily.day);
+      const data = (await reply.json()) as BestResponse;
+      if (!data.ok) {
+        bestButton.textContent = 'Not ready yet';
+        return;
+      }
+      bestCells = data.kept;
+      bestButton.disabled = false;
+    } catch {
+      bestButton.disabled = false;
+      return;
+    }
+  }
+  showingBest = true;
+  bestButton.textContent = 'See mine';
+  titleLabel.textContent = 'A best answer · ' + bestCells.length + ' cubes';
+  showCells(bestCells);
+}
+bestButton.addEventListener('click', () => void toggleBest());
 
 function showCountdown(): void {
   const dayMs = 24 * 60 * 60 * 1000;
@@ -786,40 +875,92 @@ function showCountdown(): void {
   window.setTimeout(showCountdown, 30_000);
 }
 
-const MEDAL_COLOR: Record<Medal, number> = {
-  gold: 0xf2c14e,
-  silver: 0xd9dee2,
-  bronze: 0xc98a54,
-  none: 0xffffff,
+// ----- Celebration: paper pieces in many colours fall from the top, once -----
+
+const PAPER_COLORS = ['#ffc93c', '#ff7a45', '#43c0c4', '#f0577a', '#8ccf68', '#7f8ff2', '#fbf3e1'];
+/** A better trophy gets a little more paper. No trophy, no paper. */
+const PAPER_COUNT: Record<Medal, number> = { gold: 80, silver: 60, bronze: 45, none: 0 };
+
+type Paper = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Falling speed, in screen points per second. */
+  fall: number;
+  /** How far it drifts left and right, and how fast. */
+  sway: number;
+  swayAt: number;
+  swaySpeed: number;
+  turn: number;
+  turnSpeed: number;
+  /** Paper flips over as it falls, so it flashes thin and wide. */
+  flip: number;
+  flipSpeed: number;
+  color: string;
+  /** Milliseconds before this piece starts, so they do not all drop at once. */
+  wait: number;
 };
 
-/** A short shower of small medal-coloured chips over the sculpture. */
 function celebrate(medal: Medal): void {
-  if (reduceMotion) return;
-  const material = new THREE.MeshStandardMaterial({ color: MEDAL_COLOR[medal], roughness: 0.4 });
-  const now = performance.now();
-  for (let i = 0; i < 44; i++) {
-    const from = new THREE.Vector3(
-      gap + size / 2 + (Math.random() - 0.5) * size,
-      size + 0.4,
-      gap + size / 2 + (Math.random() - 0.5) * size
-    );
-    const mesh = new THREE.Mesh(cubeGeometry, material);
-    const scale = 0.1 + Math.random() * 0.14;
-    mesh.position.copy(from);
-    mesh.scale.setScalar(scale);
-    scene.add(mesh);
-    flying.push({
-      mesh,
-      from,
-      speed: new THREE.Vector3((Math.random() - 0.5) * 5, 3 + Math.random() * 5, (Math.random() - 0.5) * 5),
-      spin: new THREE.Vector3(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5),
-      start: now + Math.random() * 250,
-      life: 1100 + Math.random() * 600,
-      scale,
+  const count = PAPER_COUNT[medal];
+  if (reduceMotion || count === 0) return;
+  const paper = byId('confetti') as HTMLCanvasElement;
+  const g = paper.getContext('2d');
+  if (!g) return;
+  const ratio = Math.min(window.devicePixelRatio, 2);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  paper.width = Math.round(w * ratio);
+  paper.height = Math.round(h * ratio);
+  paper.hidden = false;
+
+  const pieces: Paper[] = [];
+  for (let i = 0; i < count; i++) {
+    pieces.push({
+      x: Math.random() * w,
+      y: -12 - Math.random() * 40,
+      w: 6 + Math.random() * 6,
+      h: 3 + Math.random() * 4,
+      fall: 120 + Math.random() * 130,
+      sway: 12 + Math.random() * 26,
+      swayAt: Math.random() * Math.PI * 2,
+      swaySpeed: 1.5 + Math.random() * 2,
+      turn: Math.random() * Math.PI * 2,
+      turnSpeed: (Math.random() - 0.5) * 6,
+      flip: Math.random() * Math.PI * 2,
+      flipSpeed: 4 + Math.random() * 6,
+      color: PAPER_COLORS[i % PAPER_COLORS.length] ?? '#ffc93c',
+      wait: Math.random() * 1400,
     });
   }
-  kick();
+
+  const began = performance.now();
+  const step = (now: number): void => {
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, w, h);
+    let falling = false;
+    for (const p of pieces) {
+      const t = (now - began - p.wait) / 1000;
+      if (t < 0) {
+        falling = true;
+        continue;
+      }
+      const y = p.y + p.fall * t + 30 * t * t;
+      if (y > h + 20) continue;
+      falling = true;
+      g.save();
+      g.translate(p.x + Math.sin(p.swayAt + t * p.swaySpeed) * p.sway, y);
+      g.rotate(p.turn + t * p.turnSpeed);
+      g.scale(1, Math.cos(p.flip + t * p.flipSpeed));
+      g.fillStyle = p.color;
+      g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      g.restore();
+    }
+    if (falling) requestAnimationFrame(step);
+    else paper.hidden = true;
+  };
+  requestAnimationFrame(step);
 }
 
 // Test only: wipe my result for this day so the day can be played again.
