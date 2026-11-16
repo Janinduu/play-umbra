@@ -94,18 +94,6 @@ body {
   fill: #bfb198;
 }
 
-/* A chipped cube jumps up a little and is gone. */
-.cube {
-  transition:
-    opacity 320ms ease-out,
-    transform 320ms ease-out;
-}
-
-.cube.gone {
-  opacity: 0;
-  transform: translate(0, -0.7px);
-}
-
 .name {
   font-size: 34px;
   line-height: 1.05;
@@ -179,11 +167,5 @@ body {
 
   .status {
     margin-top: 8px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cube {
-    transition: none;
   }
 }

@@ -41,5 +41,5 @@ test('the day number follows the UTC calendar', () => {
 test('dates and post titles follow the calendar, in UTC', () => {
   assert.equal(dateLabel(0), 'Mon 16 Nov');
   assert.equal(dateLabel(15), 'Tue 1 Dec');
-  assert.equal(postTitle(1), 'Umbra #2 · House & Tree · Tue 17 Nov');
+  assert.equal(postTitle(1), 'Umbra #2 · House & Tree');
 });

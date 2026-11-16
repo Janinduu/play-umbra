@@ -1,20 +1,21 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
-import { dateLabel, puzzleForDay, shadowNames } from '../shared/daily';
-import { cellIndex, checkRemove, fullBlock, type Sculpture } from '../shared/puzzle';
+import { puzzleForDay, shadowNames } from '../shared/daily';
+import { cellIndex, fullBlock, type Sculpture } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
 import { pageDay } from './day';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
 // It shows today's puzzle as a small model, drawn with flat shapes by our own code:
-// the block in its corner, both shadows on the walls, and a few cubes being chipped.
+// the block in its corner and both shadows on the walls.
+// This is a stand-in. The real design of this card belongs to step 6 (TASK.md 6.7).
 
 const day = pageDay();
 const { puzzle } = puzzleForDay(day);
 const size = puzzle.size;
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
-byId('day').textContent = 'Daily puzzle #' + (day + 1) + ' · ' + dateLabel(day);
+byId('day').textContent = 'Daily puzzle #' + (day + 1);
 byId('shadows').textContent = shadowNames(day);
 
 // ----- The model -----
@@ -97,13 +98,10 @@ shape(room, 'foot', [
 
 const block = document.createElementNS(SVG, 'g');
 room.appendChild(block);
-/** cell index -> its drawn cube, so a cube can be chipped in the little show. */
-const drawn = new Map<number, SVGGElement>();
 
 /** Draw the cubes of a sculpture, far ones first, so near ones cover them. */
 function drawBlock(s: Sculpture): void {
   block.replaceChildren();
-  drawn.clear();
   const cells: { i: number; x: number; y: number; z: number }[] = [];
   for (let z = 0; z < size; z++)
     for (let y = 0; y < size; y++)
@@ -137,62 +135,10 @@ function drawBlock(s: Sculpture): void {
       [x, y + 1, z + 1],
     ]);
     block.appendChild(cube);
-    drawn.set(c.i, cube);
   }
-}
-
-// ----- A little show: a few cubes are chipped, by the real rules, then the block is whole again -----
-
-/** Cubes to chip in the show: each one allowed by the rules, and close to the viewer so it is seen. */
-function showChips(): number[] {
-  const s = fullBlock(puzzle);
-  const out: number[] = [];
-  // A fixed pattern per day, so the card looks the same for everyone.
-  let seed = (day + 1) * 7919;
-  const next = (): number => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return seed / 0x7fffffff;
-  };
-  const near = (i: number): number =>
-    (i % size) + (Math.floor(i / size) % size) + Math.floor(i / (size * size));
-  for (let n = 0; n < 5; n++) {
-    const can: number[] = [];
-    s.forEach((on, i) => {
-      if (on && checkRemove(puzzle, s, i) === 'ok') can.push(i);
-    });
-    can.sort((a, b) => near(b) - near(a));
-    const pick = can[Math.floor(next() * Math.min(3, can.length))];
-    if (pick === undefined) break;
-    s[pick] = false;
-    out.push(pick);
-  }
-  return out;
-}
-
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let showTimer = 0;
-
-function runShow(): void {
-  const chips = showChips();
-  if (reduceMotion || chips.length === 0) return;
-  let at = 0;
-  const step = (): void => {
-    if (at < chips.length) {
-      drawn.get(chips[at] as number)?.classList.add('gone');
-      at++;
-      showTimer = window.setTimeout(step, at < chips.length ? 850 : 2200);
-      return;
-    }
-    // Whole again, then start over.
-    for (const cube of drawn.values()) cube.classList.remove('gone');
-    at = 0;
-    showTimer = window.setTimeout(step, 1800);
-  };
-  showTimer = window.setTimeout(step, 1400);
 }
 
 drawBlock(fullBlock(puzzle));
-runShow();
 
 // ----- The button and the line under it -----
 
@@ -210,8 +156,7 @@ async function loadStatus(): Promise<void> {
     const data = (await reply.json()) as TodayResponse;
     const status = byId('status');
     if (data.result) {
-      // Already finished: the model shows the player's own sculpture, standing still.
-      window.clearTimeout(showTimer);
+      // Already finished: the model shows the player's own sculpture.
       const mine: Sculpture = new Array<boolean>(size ** 3).fill(false);
       for (const c of data.result.kept) mine[c] = true;
       drawBlock(mine);

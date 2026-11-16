@@ -47,7 +47,11 @@ export function shadowNames(day: number): string {
   return info.frontName + ' & ' + info.sideName;
 }
 
-/** The title of a day's post, like "Umbra #2 · House & Tree · Tue 17 Nov". */
+/**
+ * The title of a day's post, like "Umbra #2 · House & Tree".
+ * No date: the game runs on one world clock, so a date would look wrong to
+ * players for whom it is already tomorrow, or still yesterday.
+ */
 export function postTitle(day: number): string {
-  return 'Umbra #' + (day + 1) + ' · ' + shadowNames(day) + ' · ' + dateLabel(day);
+  return 'Umbra #' + (day + 1) + ' · ' + shadowNames(day);
 }
