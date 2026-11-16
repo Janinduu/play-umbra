@@ -17,9 +17,9 @@ const stub = (mode, day) =>
   'if(window.__mode==="busy")return j({day:0,loggedIn:true,goal:9,result:null,stats:null,players:14,streak:0});' +
   'return j({day:0,loggedIn:true,goal:9,result:{cubes:11,medal:"silver",goal:9,beatGoal:false,kept:[1,4,5,6,8,15,16,17,26,7,3]},stats:{players:6,beat:60},players:6,streak:3});}' +
   'if(s.includes("/api/gallery"))return j({ok:true,entries:[{name:"pretend_player_417",cubes:9,medal:"gold",kept},{name:"b",cubes:10,medal:"silver",kept}]});' +
-  'return j({ok:false});};try{localStorage.setItem("umbra-test-day","' +
+  'return j({ok:false});};const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return k==="umbra-test-day"?"' +
   day +
-  '")}catch(e){}</script>';
+  '":g.call(this,k)};</script>';
 const game = fs.readFileSync(path.join(dist, 'game.html'), 'utf8');
 const splash = fs.readFileSync(path.join(dist, 'splash.html'), 'utf8');
 const pages = [];
@@ -27,9 +27,10 @@ const add = (name, html, w, h) => {
   fs.writeFileSync(path.join(out, name + '.html'), html);
   pages.push('<iframe src="' + name + '.html" style="width:' + w + 'px;height:' + h + 'px;border:0"></iframe>');
 };
-add('splash-new', splash.replace('<head>', '<head>' + stub('new', 1)), 393, 320);
-add('splash-busy', splash.replace('<head>', '<head>' + stub('busy', 4)), 393, 320);
-add('splash-done', splash.replace('<head>', '<head>' + stub('done', 0)), 393, 240);
+add('splash-new', splash.replace('<head>', '<head>' + stub('new', 2)), 360, 510);
+add('splash-busy', splash.replace('<head>', '<head>' + stub('busy', 4)), 360, 510);
+add('splash-small', splash.replace('<head>', '<head>' + stub('busy', 1)), 393, 320);
+add('splash-done', splash.replace('<head>', '<head>' + stub('done', 0)), 360, 510);
 add('game-play', game.replace('<head>', '<head>' + stub('new', 1)), 393, 621);
 add(
   'game-rivals',

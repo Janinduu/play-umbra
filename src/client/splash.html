@@ -8,13 +8,12 @@
   </head>
   <body>
     <main class="card">
-      <!-- Today's two shadows, painted on two small pieces of wall. -->
-      <div class="walls" aria-hidden="true">
-        <div class="wall" id="wall-front"></div>
-        <div class="wall" id="wall-side"></div>
+      <p class="day" id="day"></p>
+      <!-- Today's puzzle as a small model: the block in its corner, with both shadows on the walls. -->
+      <div class="stage" aria-hidden="true">
+        <svg id="room" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
       <h1 class="name">Umbra</h1>
-      <p class="day" id="day"></p>
       <p class="shadows" id="shadows"></p>
       <button class="play" id="start-button" type="button">Play</button>
       <p class="status" id="status">Chip the marble. Keep both shadows.</p>
