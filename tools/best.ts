@@ -1,33 +1,38 @@
-// Test helper: plays a puzzle at random many times and reports where it ends.
+// Test helper: runs the proper search on the two hand-made test puzzles and
+// checks the answer with the game's own rules.
 // Run: node tools/best.ts
 import {
   TEST_PUZZLE,
   TEST_PUZZLE_5,
-  checkRemove,
   countCubes,
   fullBlock,
-  type Puzzle,
+  isOnePiece,
+  shadowsWhole,
 } from '../src/shared/puzzle.ts';
+import { solve } from './solver.ts';
 
-function play(p: Puzzle): number {
-  const s = fullBlock(p);
-  for (;;) {
-    const can: number[] = [];
-    for (let i = 0; i < s.length; i++) if (s[i] && checkRemove(p, s, i) === 'ok') can.push(i);
-    if (can.length === 0) return countCubes(s);
-    s[can[Math.floor(Math.random() * can.length)] as number] = false;
-  }
-}
-
-for (const [name, p, tries] of [
-  ['4x4x4', TEST_PUZZLE, 3000],
-  ['5x5x5', TEST_PUZZLE_5, 1500],
+for (const [name, p] of [
+  ['4x4x4', TEST_PUZZLE],
+  ['5x5x5', TEST_PUZZLE_5],
 ] as const) {
-  const ends = new Map<number, number>();
-  for (let t = 0; t < tries; t++) {
-    const n = play(p);
-    ends.set(n, (ends.get(n) ?? 0) + 1);
-  }
-  const sorted = [...ends.entries()].sort((a, b) => a[0] - b[0]);
-  console.log(name, 'start', countCubes(fullBlock(p)), 'ends', JSON.stringify(sorted));
+  const t0 = Date.now();
+  const r = solve(p);
+  const s = new Array<boolean>(p.size ** 3).fill(false);
+  for (const c of r.cells) s[c] = true;
+  const valid = shadowsWhole(p, s) && isOnePiece(p.size, s) && countCubes(s) === r.best;
+  console.log(
+    name,
+    'start',
+    countCubes(fullBlock(p)),
+    'best',
+    r.best,
+    'cannot be below',
+    r.floor,
+    r.proven ? 'PROVEN' : 'not proven',
+    'positions',
+    r.nodes,
+    'valid',
+    valid,
+    Date.now() - t0 + 'ms'
+  );
 }

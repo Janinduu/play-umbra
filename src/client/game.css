@@ -143,3 +143,16 @@ body {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
+
+/* The names of today's two shadows, just above the picture. */
+.title {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 108px;
+  text-align: center;
+  font-size: 15px;
+  font-style: italic;
+  color: #c9d3d6;
+  pointer-events: none;
+}

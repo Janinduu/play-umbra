@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 import {
-  TEST_PUZZLE,
-  TEST_PUZZLE_5,
   anyRemovable,
   castShadows,
   checkRemove,
@@ -12,6 +10,7 @@ import {
   type Puzzle,
   type Sculpture,
 } from '../shared/puzzle';
+import { dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
 
@@ -24,17 +23,20 @@ const COLORS = {
   marble: 0xf6f1e7,
 };
 
-/** Test only: remember which block size to show, so we can compare 4 and 5 on a phone. */
-function savedSize(): number {
+/** Test only: lets us flip through the days. "today" means follow the real calendar. */
+function savedDay(): number {
   try {
-    return window.localStorage.getItem('umbra-test-size') === '5' ? 5 : 4;
+    const v = window.localStorage.getItem('umbra-test-day');
+    if (v !== null && /^\d+$/.test(v)) return Number(v) % dayCount();
   } catch {
-    return 4;
+    // Storage can be switched off; then we just use today.
   }
+  return dayNumberAt(Date.now());
 }
-const puzzle: Puzzle = savedSize() === 5 ? TEST_PUZZLE_5 : TEST_PUZZLE;
-/** Fewest cubes found so far by letting the computer play at random (tools/best.ts). */
-const bestKnown = puzzle.size === 5 ? 26 : 13;
+const daily = puzzleForDay(savedDay());
+const puzzle: Puzzle = daily.puzzle;
+/** Fewest cubes found ahead of time by our search (tools/solver.ts). */
+const bestKnown = daily.info.goal;
 const size = puzzle.size;
 const sculpture: Sculpture = fullBlock(puzzle);
 /** Cells chipped so far, newest last, for Undo. */
@@ -49,15 +51,17 @@ const hint = document.getElementById('hint') as HTMLElement;
 const bestLabel = document.getElementById('best') as HTMLElement;
 const sizeButton = document.getElementById('size') as HTMLButtonElement;
 bestLabel.textContent = String(bestKnown);
-sizeButton.textContent = size === 5 ? 'Test: small block' : 'Test: big block';
+sizeButton.textContent = 'Day ' + (daily.day + 1) + ' \u00b7 ' + weekdayName(daily.day) + ' \u203a';
 sizeButton.addEventListener('click', () => {
   try {
-    window.localStorage.setItem('umbra-test-size', size === 5 ? '4' : '5');
+    window.localStorage.setItem('umbra-test-day', String((daily.day + 1) % dayCount()));
   } catch {
     return;
   }
   window.location.reload();
 });
+document.getElementById('title')!.textContent = daily.info.frontName + ' & ' + daily.info.sideName;
+
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const HINT_START = 'Tap a cube to chip it off. Drag to spin.';

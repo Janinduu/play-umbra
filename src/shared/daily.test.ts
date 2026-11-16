@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAILY_PUZZLES } from './dailyPuzzles.ts';
+import { dayNumberAt, puzzleForDay, FIRST_DAY_UTC } from './daily.ts';
+import { anyRemovable, countCubes, fullBlock, isOnePiece, shadowsWhole } from './puzzle.ts';
+
+test('there are at least 120 daily puzzles', () => {
+  assert.ok(DAILY_PUZZLES.length >= 120);
+});
+
+test('every daily puzzle starts as a valid block that can be carved', () => {
+  for (let day = 0; day < DAILY_PUZZLES.length; day++) {
+    const { puzzle, info } = puzzleForDay(day);
+    const block = fullBlock(puzzle);
+    assert.equal(shadowsWhole(puzzle, block), true, 'shadows, day ' + day);
+    assert.equal(isOnePiece(puzzle.size, block), true, 'one piece, day ' + day);
+    assert.equal(countCubes(block), info.start, 'start count, day ' + day);
+    assert.equal(anyRemovable(puzzle, block), true, 'carvable, day ' + day);
+    assert.ok(info.goal < info.start, 'goal below start, day ' + day);
+  }
+});
+
+test('no pair of shadows is used twice', () => {
+  const seen = new Set<string>();
+  for (const p of DAILY_PUZZLES) {
+    const a = p.front.join('/');
+    const b = p.side.join('/');
+    const key = [a, b].sort().join(' + ');
+    assert.equal(seen.has(key), false, 'repeat: ' + p.frontName + ' + ' + p.sideName);
+    seen.add(key);
+  }
+});
+
+test('the day number follows the UTC calendar', () => {
+  assert.equal(dayNumberAt(FIRST_DAY_UTC), 0);
+  assert.equal(dayNumberAt(FIRST_DAY_UTC + 24 * 3600 * 1000 - 1), 0);
+  assert.equal(dayNumberAt(FIRST_DAY_UTC + 24 * 3600 * 1000), 1);
+  assert.equal(dayNumberAt(FIRST_DAY_UTC - 5), 0);
+});
