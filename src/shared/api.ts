@@ -33,6 +33,8 @@ export type TodayResponse = {
   /** Set when this player already finished this day. */
   result: PlayerResult | null;
   stats: DayStats | null;
+  /** Days in a row this player has finished, counting today or yesterday as the end. 0 for none. */
+  streak: number;
 };
 
 /** One best sculpture for a day. Only given to a player who has already finished that day. */
@@ -53,5 +55,5 @@ export type GalleryResponse = { ok: true; entries: GalleryEntry[] } | { ok: fals
 export type DoneRequest = { day: number; kept: number[] };
 
 export type DoneResponse =
-  | { ok: true; saved: boolean; result: PlayerResult; stats: DayStats }
+  | { ok: true; saved: boolean; result: PlayerResult; stats: DayStats; streak: number }
   | { ok: false; message: string };

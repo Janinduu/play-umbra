@@ -18,11 +18,11 @@ body {
 /* The picture sits between the top row and the words at the bottom. */
 #stage {
   position: fixed;
-  top: 104px;
+  top: 112px;
   left: 0;
   display: block;
   width: 100vw;
-  height: calc(100vh - 104px - var(--bottom, 78px));
+  height: calc(100vh - 112px - var(--bottom, 78px));
   touch-action: none;
 }
 
@@ -43,7 +43,7 @@ body {
 }
 
 #count {
-  font-size: 44px;
+  font-size: 40px;
   font-weight: bold;
   line-height: 1.05;
   color: #ffc93c;
@@ -79,51 +79,50 @@ body {
 .size {
   position: fixed;
   right: 14px;
-  min-width: 96px;
-  height: 46px;
+  height: 38px;
   padding: 0 14px;
-  border-radius: 23px;
+  border-radius: 19px;
   font-family: inherit;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: bold;
 }
 
 .undo,
 .done {
   top: 14px;
-  min-width: 82px;
+  min-width: 70px;
 }
 
 /* Done is the main button. Undo is the quiet one beside it. */
 .done {
   position: fixed;
   right: 14px;
-  height: 46px;
+  height: 38px;
   padding: 0 14px;
   border: 0;
-  border-radius: 23px;
+  border-radius: 19px;
   background: #ff7a45;
   color: #2a1408;
   font-family: inherit;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: bold;
-  box-shadow: 0 4px 0 #b84a1f;
+  box-shadow: 0 3px 0 #b84a1f;
 }
 
 .done:active {
-  transform: translateY(3px);
+  transform: translateY(2px);
   box-shadow: 0 1px 0 #b84a1f;
 }
 
 .done:disabled {
   background: #55626a;
   color: #1d2a33;
-  box-shadow: 0 4px 0 #3a454c;
+  box-shadow: 0 3px 0 #3a454c;
 }
 
 .undo {
-  right: 104px;
-  border: 2px solid #8c9aa1;
+  right: 92px;
+  border: 1.5px solid #8c9aa1;
   background: transparent;
   color: #fbf3e1;
 }
@@ -139,12 +138,13 @@ body {
 
 /* Test only: switches between the 4 and 5 block. */
 .size {
-  top: 66px;
-  height: 32px;
-  border: 1px dashed #8c9aa1;
+  top: 62px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px dashed #6f7d85;
   background: transparent;
-  color: #c9d3d6;
-  font-size: 14px;
+  color: #9aa7ad;
+  font-size: 11.5px;
   font-weight: normal;
 }
 
@@ -181,9 +181,9 @@ body {
   position: fixed;
   left: 0;
   right: 0;
-  top: 108px;
+  top: 92px;
   text-align: center;
-  font-size: 15px;
+  font-size: 13px;
   font-style: italic;
   color: #c9d3d6;
   pointer-events: none;
@@ -356,15 +356,42 @@ body.finished .next {
 }
 
 .next-time {
-  margin-top: 4px;
-  font-size: 20px;
+  margin-top: 3px;
+  font-size: 16px;
   font-weight: bold;
-  color: #fbf3e1;
+  color: #dfe6e8;
+}
+
+/* Days in a row, at the right end of the result card. */
+.streak {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-left: 12px;
+  border-left: 1px solid #3a4c58;
+}
+
+.streak[hidden] {
+  display: none;
+}
+
+.streak b {
+  font-size: 22px;
+  line-height: 1.1;
+  color: #ffc93c;
+}
+
+.streak span {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c9d3d6;
 }
 
 /* A small, quiet button on the result card. */
 .quiet {
-  flex: 1;
+  flex: 1 1 auto;
   height: 38px;
   padding: 0 14px;
   border: 1.5px solid #8c9aa1;

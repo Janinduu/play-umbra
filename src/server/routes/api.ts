@@ -15,6 +15,7 @@ import {
 import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
 import { checkRemove, fullBlock } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
+import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
 
 export const api = new Hono();
 
@@ -33,6 +34,8 @@ const recordKey = (day: number): string => `record:${day}`;
 const galleryKey = (day: number): string => `gallery:${day}`;
 /** Fewest cubes first; among equal scores, whoever finished earlier comes first. */
 const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
+/** A player's days in a row. Forgotten 30 days after they last played. */
+const streakKey = (userId: string): string => `streak:${userId}`;
 /** How many sculptures the gallery shows. */
 const GALLERY_MAX = 24;
 
@@ -95,8 +98,14 @@ api.get('/today', async (c) => {
       await redis.expire(key, KEEP_SECONDS);
     }
   }
+  let streak = 0;
+  if (userId) {
+    const kept = parseStreak(await redis.get(streakKey(userId)));
+    streak = streakOn(kept, day);
+    if (kept) await redis.expire(streakKey(userId), KEEP_SECONDS);
+  }
   const stats = result ? await statsFor(day, result.cubes) : null;
-  return c.json<TodayResponse>({ day, loggedIn: !!userId, goal, result, stats });
+  return c.json<TodayResponse>({ day, loggedIn: !!userId, goal, result, stats, streak });
 });
 
 api.post('/done', async (c) => {
@@ -135,6 +144,7 @@ api.post('/done', async (c) => {
       saved: false,
       result: fresh,
       stats: { players: 0, beat: null },
+      streak: 0,
     });
   }
 
@@ -159,12 +169,16 @@ api.post('/done', async (c) => {
       saved: true,
       result: publicResult(stored),
       stats: await statsFor(day, stored.cubes),
+      streak: streakOn(parseStreak(await redis.get(streakKey(userId))), day),
     });
   }
   await redis.hIncrBy(spreadKey(day), String(fresh.cubes), 1);
   // Into the day's gallery. The list is forgotten 30 days after the last player joined it.
   await redis.zAdd(galleryKey(day), { member: userId, score: galleryScore(fresh.cubes) });
   await redis.expire(galleryKey(day), KEEP_SECONDS);
+  // One more day in a row (or the first day of a new run).
+  const streak = streakAfter(parseStreak(await redis.get(streakKey(userId))), day);
+  await redis.set(streakKey(userId), JSON.stringify(streak), { expiration: keepUntil() });
   // A new record: the goal drops for everyone, and this sculpture becomes the day's
   // best answer. Only the cubes are kept there, never who made it.
   if (fresh.beatGoal && fresh.cubes < (await goalNow(day))) {
@@ -176,6 +190,7 @@ api.post('/done', async (c) => {
     saved: true,
     result: fresh,
     stats: await statsFor(day, fresh.cubes),
+    streak: streakOn(streak, day),
   });
 });
 

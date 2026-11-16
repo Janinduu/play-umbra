@@ -153,7 +153,7 @@ floor.rotation.x = -Math.PI / 2;
 floor.position.set(span / 2, 0, span / 2);
 
 // Wall at logic y = 0 (three z = 0), carries the front shadow.
-const wallHeight = size + 1;
+const wallHeight = size + 0.6;
 const frontWall = addPanel(span, wallHeight, COLORS.wall);
 frontWall.position.set(span / 2, wallHeight / 2, 0);
 
@@ -310,65 +310,113 @@ const PITCH_MIN = THREE.MathUtils.degToRad(12);
 const PITCH_MAX = THREE.MathUtils.degToRad(72);
 let yaw = BASE_YAW;
 let pitch = THREE.MathUtils.degToRad(30);
-let distance = 20;
-
-
 /** What the camera looks at: between the block and its shadows. */
 const lookTarget = new THREE.Vector3();
 
-function placeCamera(): void {
-  const flat = Math.cos(pitch) * distance;
+/** For one tilt: how far back the camera stands and how high it looks, so the room fills the picture. */
+type Fit = { distance: number; lookY: number };
+/** One entry per tilt, from the lowest to the highest the player can reach. */
+let fitTable: Fit[] = [];
+const FIT_STEPS = 12;
+/** The room fills this share of the picture; the rest is a thin empty edge. */
+const FIT_FILL = 0.95;
+
+function fitAt(tilt: number): Fit {
+  const first = fitTable[0];
+  if (!first) return { distance: 20, lookY: size * 0.5 };
+  const at = ((tilt - PITCH_MIN) / (PITCH_MAX - PITCH_MIN)) * FIT_STEPS;
+  const low = Math.max(0, Math.min(FIT_STEPS - 1, Math.floor(at)));
+  const a = fitTable[low] ?? first;
+  const b = fitTable[low + 1] ?? a;
+  const mix = Math.max(0, Math.min(1, at - low));
+  return {
+    distance: a.distance + (b.distance - a.distance) * mix,
+    lookY: a.lookY + (b.lookY - a.lookY) * mix,
+  };
+}
+
+function aimCamera(atYaw: number, atPitch: number, far: number, lookY: number): void {
+  const flat = Math.cos(atPitch) * far;
+  lookTarget.y = lookY;
   camera.position.set(
-    lookTarget.x + Math.sin(yaw) * flat,
-    lookTarget.y + Math.sin(pitch) * distance,
-    lookTarget.z + Math.cos(yaw) * flat
+    lookTarget.x + Math.sin(atYaw) * flat,
+    lookY + Math.sin(atPitch) * far,
+    lookTarget.z + Math.cos(atYaw) * flat
   );
   camera.lookAt(lookTarget);
   camera.updateMatrixWorld();
 }
 
 /** Points that must stay on screen: the corners of the floor, the walls and the block. */
-function keyPoints(): THREE.Vector3[] {
-  const pts: THREE.Vector3[] = [];
-  for (const a of [0, span]) for (const b of [0, span]) pts.push(new THREE.Vector3(a, 0, b));
-  pts.push(
-    new THREE.Vector3(0, wallHeight, 0),
-    new THREE.Vector3(span, wallHeight, 0),
-    new THREE.Vector3(0, wallHeight, span)
-  );
-  for (const a of [gap, gap + size])
-    for (const b of [gap, gap + size]) pts.push(new THREE.Vector3(a, size, b));
-  return pts;
+const roomPoints: THREE.Vector3[] = [];
+for (const a of [0, span]) for (const b of [0, span]) roomPoints.push(new THREE.Vector3(a, 0, b));
+roomPoints.push(
+  new THREE.Vector3(0, wallHeight, 0),
+  new THREE.Vector3(span, wallHeight, 0),
+  new THREE.Vector3(0, wallHeight, span)
+);
+for (const a of [gap, gap + size])
+  for (const b of [gap, gap + size]) roomPoints.push(new THREE.Vector3(a, size, b));
+
+/** How far the room reaches in the picture: sideways, up and down. 1 is the edge of the picture. */
+type Reach = { wide: number; top: number; bottom: number };
+const seenPoint = new THREE.Vector3();
+
+function addReach(r: Reach): void {
+  for (const p of roomPoints) {
+    seenPoint.copy(p).project(camera);
+    r.wide = Math.max(r.wide, Math.abs(seenPoint.x));
+    r.top = Math.max(r.top, seenPoint.y);
+    r.bottom = Math.min(r.bottom, seenPoint.y);
+  }
 }
 
-function fitCamera(): void {
-  lookTarget.set(gap * 0.5 + size / 2, size * 0.5, gap * 0.5 + size / 2);
-  // Try every direction the player can turn to, and keep the distance that
-  // fits the room in all of them. Then nothing ever slides under the words.
-  const keepPitch = pitch;
-  const pts = keyPoints();
-  let need = 0;
-  for (const tryPitch of [PITCH_MIN, THREE.MathUtils.degToRad(35), PITCH_MAX]) {
-    for (let turn = 0; turn < 12; turn++) {
-      yaw = (turn / 12) * Math.PI * 2;
-      pitch = tryPitch;
-      distance = 60;
-      for (let pass = 0; pass < 4; pass++) {
-        placeCamera();
-        camera.updateProjectionMatrix();
-        let most = 0;
-        for (const p of pts) {
-          const n = p.clone().project(camera);
-          most = Math.max(most, Math.abs(n.x) / 0.97, Math.abs(n.y) / 0.97);
-        }
-        distance *= most;
-      }
-      need = Math.max(need, distance);
+/** One step closer to a snug fit: sit the room in the middle, then move in or out until it fills. */
+function snug(r: Reach, tilt: number, fit: Fit): void {
+  const halfView = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  fit.lookY += (((r.top + r.bottom) / 2) * fit.distance * halfView) / Math.cos(tilt);
+  fit.distance *= Math.max(r.wide, (r.top - r.bottom) / 2) / FIT_FILL;
+}
+
+function placeCamera(): void {
+  const fit = fitAt(pitch);
+  if (finished) {
+    // After Done nothing is tapped any more, so the camera is free to fit this exact
+    // view: it drifts gently in and out as the room turns, and the room always fills
+    // the picture. During play the size stays steady, so cubes are easy to hit.
+    for (let pass = 0; pass < 4; pass++) {
+      aimCamera(yaw, pitch, fit.distance, fit.lookY);
+      const r: Reach = { wide: 0, top: -Infinity, bottom: Infinity };
+      addReach(r);
+      snug(r, pitch, fit);
     }
   }
-  distance = need;
-  pitch = keepPitch;
-  yaw = BASE_YAW;
+  aimCamera(yaw, pitch, fit.distance, fit.lookY);
+}
+
+/**
+ * Works out, for every tilt, the closest the camera can stand so the room still
+ * fits when turned all the way round. During play, turning sideways never changes
+ * the size; tilting up or down moves the camera gently in or out, so the room
+ * fills the picture and never slides under the words.
+ */
+function fitCamera(): void {
+  lookTarget.set(gap * 0.5 + size / 2, size * 0.5, gap * 0.5 + size / 2);
+  const table: Fit[] = [];
+  for (let step = 0; step <= FIT_STEPS; step++) {
+    const tilt = PITCH_MIN + ((PITCH_MAX - PITCH_MIN) * step) / FIT_STEPS;
+    const fit: Fit = { distance: 60, lookY: size * 0.5 };
+    for (let pass = 0; pass < 7; pass++) {
+      const r: Reach = { wide: 0, top: -Infinity, bottom: Infinity };
+      for (let turn = 0; turn < 24; turn++) {
+        aimCamera((turn / 24) * Math.PI * 2, tilt, fit.distance, fit.lookY);
+        addReach(r);
+      }
+      snug(r, tilt, fit);
+    }
+    table.push(fit);
+  }
+  fitTable = table;
   placeCamera();
 }
 
@@ -379,10 +427,7 @@ function resize(): void {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  const keepYaw = yaw;
   fitCamera();
-  yaw = keepYaw;
-  placeCamera();
   draw();
 }
 
@@ -685,7 +730,8 @@ function frame(): void {
   const seconds = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   let busy = false;
-  if (finished && !reduceMotion) {
+  // Only my own sculpture turns. A best answer or another player's stands still to be studied.
+  if (finished && !reduceMotion && view === 'mine') {
     busy = true;
     if (!press && now - lastTouch > TURN_REST_MS) {
       yaw += TURN_SPEED * seconds;
@@ -776,7 +822,7 @@ async function sendDone(kept: number[]): Promise<void> {
       confirmNote.textContent = 'The referee says: ' + data.message;
       return;
     }
-    showResult(data.result, data.stats, data.saved, true);
+    showResult(data.result, data.stats, data.saved, true, data.streak);
   } catch {
     confirmNote.textContent = 'Could not reach the game. Check your connection and try again.';
   } finally {
@@ -809,6 +855,9 @@ const bestButton = byId('result-best') as HTMLButtonElement;
 const galleryButton = byId('result-gallery') as HTMLButtonElement;
 const prevButton = byId('gallery-prev') as HTMLButtonElement;
 const nextButton = byId('gallery-next') as HTMLButtonElement;
+const streakBadge = byId('result-streak');
+/** Days in a row I have finished, today included. 0 when nothing is saved. */
+let myStreak = 0;
 
 function showCells(cells: number[]): void {
   sculpture.fill(false);
@@ -825,10 +874,10 @@ function renderCard(): void {
   const entry = view === 'gallery' ? gallery[galleryAt] : undefined;
   if (entry) {
     byId('medal').className = 'trophy ' + entry.medal;
-    byId('result-title').textContent = 'u/' + entry.name;
+    byId('result-title').textContent = 'By u/' + entry.name;
     byId('result-line').textContent = entry.cubes + ' cubes left';
-    byId('result-beat').textContent = 'Sculpture ' + (galleryAt + 1) + ' of ' + gallery.length;
-    titleLabel.textContent = TITLE;
+    byId('result-beat').textContent = (galleryAt + 1) + ' of ' + gallery.length + ' \u00b7 fewest cubes first';
+    titleLabel.textContent = "Other players' sculptures";
     showCells(entry.kept);
   } else {
     byId('medal').className = 'trophy ' + mine.medal;
@@ -842,20 +891,36 @@ function renderCard(): void {
   const inGallery = entry !== undefined;
   // A best answer is only offered when there is something better than mine to see.
   bestButton.hidden = inGallery || !resultSaved || mine.cubes <= Math.min(bestKnown, mine.goal);
-  bestButton.textContent = view === 'best' ? 'See mine' : 'See a best answer';
+  bestButton.textContent = view === 'best' ? 'Back to mine' : 'Best answer';
   galleryButton.hidden = !resultSaved;
-  galleryButton.textContent = inGallery ? 'Back to mine' : 'Gallery';
+  galleryButton.textContent = inGallery ? 'Back to mine' : "See others' sculptures";
+  // While a best answer is open, the only way on is back: one button, no doubt.
+  if (view === 'best') galleryButton.hidden = true;
   const arrows = inGallery && gallery.length > 1;
   prevButton.hidden = !arrows;
   nextButton.hidden = !arrows;
+  streakBadge.hidden = inGallery || myStreak < 1;
+  byId('streak-count').textContent = String(myStreak);
+  // The slow turn starts again when we are back at my own sculpture.
+  if (view === 'mine') {
+    lastTouch = performance.now();
+    kick();
+  }
 }
 
-function showResult(result: PlayerResult, stats: DayStats, saved: boolean, fresh: boolean): void {
+function showResult(
+  result: PlayerResult,
+  stats: DayStats,
+  saved: boolean,
+  fresh: boolean,
+  streak: number
+): void {
   finished = true;
   history.length = 0;
   myResult = result;
   myCubes = result.cubes;
   resultSaved = saved;
+  myStreak = saved ? Number(streak) || 0 : 0;
   view = 'mine';
   confirmSheet.hidden = true;
   window.clearTimeout(hintTimer);
@@ -927,7 +992,7 @@ async function toggleGallery(): Promise<void> {
   if (gallery.length === 0) {
     // Ask again next time: someone may have finished by then.
     galleryLoaded = false;
-    galleryButton.textContent = 'Nobody else yet';
+    galleryButton.textContent = 'Nobody else has finished yet';
     galleryButton.disabled = true;
     window.setTimeout(() => {
       galleryButton.disabled = false;
@@ -1080,7 +1145,7 @@ async function loadToday(): Promise<void> {
       bestLabel.textContent = String(bestKnown);
     }
     if (data.result) {
-      showResult(data.result, data.stats ?? { players: 0, beat: null }, true, false);
+      showResult(data.result, data.stats ?? { players: 0, beat: null }, true, false, data.streak);
     }
   } catch {
     // No connection: the puzzle can still be played. Done will say if saving fails.
