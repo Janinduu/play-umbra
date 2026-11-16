@@ -22,7 +22,7 @@ body {
   left: 0;
   display: block;
   width: 100vw;
-  height: calc(100vh - 104px - 78px);
+  height: calc(100vh - 104px - var(--bottom, 78px));
   touch-action: none;
 }
 
@@ -88,23 +88,53 @@ body {
   font-weight: bold;
 }
 
-.undo {
+.undo,
+.done {
   top: 14px;
+  min-width: 82px;
+}
+
+/* Done is the main button. Undo is the quiet one beside it. */
+.done {
+  position: fixed;
+  right: 14px;
+  height: 46px;
+  padding: 0 14px;
   border: 0;
+  border-radius: 23px;
   background: #ff7a45;
   color: #2a1408;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: bold;
   box-shadow: 0 4px 0 #b84a1f;
 }
 
-.undo:active {
+.done:active {
   transform: translateY(3px);
   box-shadow: 0 1px 0 #b84a1f;
 }
 
-.undo:disabled {
+.done:disabled {
   background: #55626a;
   color: #1d2a33;
   box-shadow: 0 4px 0 #3a454c;
+}
+
+.undo {
+  right: 104px;
+  border: 2px solid #8c9aa1;
+  background: transparent;
+  color: #fbf3e1;
+}
+
+.undo:active {
+  background: #2c3d48;
+}
+
+.undo:disabled {
+  border-color: #46545c;
+  color: #5f6d75;
 }
 
 /* Test only: switches between the 4 and 5 block. */
@@ -161,4 +191,166 @@ body {
 
 .hint.faded {
   opacity: 0;
+}
+
+/* ----- Sheets that slide up from the bottom: "Finish?" and the result ----- */
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 18px 18px 16px;
+  border-radius: 18px 18px 0 0;
+  background: #263743;
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+  animation: sheet-up 220ms ease-out;
+}
+
+.sheet[hidden] {
+  display: none;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.sheet-title {
+  font-size: 22px;
+  font-weight: bold;
+  color: #fbf3e1;
+}
+
+.sheet-title b {
+  color: #ffc93c;
+}
+
+.sheet-line {
+  margin-top: 3px;
+  font-size: 16px;
+  color: #dfe6e8;
+}
+
+.sheet-note {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #aebbc1;
+}
+
+.sheet-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.sheet-buttons button {
+  flex: 1;
+  height: 48px;
+  border-radius: 24px;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.sheet-buttons .plain {
+  border: 2px solid #8c9aa1;
+  background: transparent;
+  color: #fbf3e1;
+}
+
+.sheet-buttons .main {
+  border: 0;
+  background: #ff7a45;
+  color: #2a1408;
+  box-shadow: 0 4px 0 #b84a1f;
+}
+
+.sheet-buttons .main:disabled {
+  opacity: 0.6;
+}
+
+/* Test-only buttons: dashed, small, easy to tell apart. */
+.sheet .test {
+  display: block;
+  margin: 12px auto 0;
+  padding: 6px 12px;
+  border: 1px dashed #8c9aa1;
+  border-radius: 14px;
+  background: transparent;
+  color: #aebbc1;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* The medal: a plain disc with a ring, drawn with shapes only. */
+.medal {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 4px solid rgba(0, 0, 0, 0.18);
+  box-shadow:
+    inset 0 0 0 5px rgba(255, 255, 255, 0.28),
+    0 3px 0 rgba(0, 0, 0, 0.3);
+  animation: medal-in 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.medal.gold {
+  background: #f2c14e;
+}
+
+.medal.silver {
+  background: #d9dee2;
+}
+
+.medal.bronze {
+  background: #c98a54;
+}
+
+.medal.none {
+  display: none;
+}
+
+@keyframes medal-in {
+  from {
+    transform: scale(0.2) rotate(-40deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .medal {
+    animation: none;
+  }
+}
+
+/* After Done: the play buttons and hints go away, and the picture makes room for the result. */
+body.finished {
+  --bottom: 176px;
+}
+
+body.finished .undo,
+body.finished .done,
+body.finished .hint,
+body.finished .rules {
+  display: none;
 }

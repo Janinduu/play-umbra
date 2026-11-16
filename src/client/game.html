@@ -79,9 +79,31 @@
     </div>
     <button class="size" id="size" type="button">Block</button>
     <button class="undo" id="undo" type="button" disabled>Undo</button>
+    <button class="done" id="done" type="button" disabled>Done</button>
     <p class="title" id="title"></p>
-    <p class="hint" id="hint">Tap a cube to remove it. Drag to turn.</p>
+    <p class="hint" id="hint">Tap a cube to chip it. Drag to turn.</p>
     <p class="rules">Keep both shadows &middot; Keep it in one piece &middot; Fewest cubes wins</p>
+    <div class="sheet" id="confirm" hidden>
+      <p class="sheet-title">Finish with <b id="confirm-count">0</b> cubes?</p>
+      <p class="sheet-note" id="confirm-note"></p>
+      <div class="sheet-buttons">
+        <button class="plain" id="confirm-no" type="button">Keep chipping</button>
+        <button class="main" id="confirm-yes" type="button">Finish</button>
+      </div>
+      <button class="test" id="confirm-cheat" type="button">Test: send a fake answer</button>
+    </div>
+    <div class="sheet" id="result" hidden>
+      <div class="result-row">
+        <div class="medal" id="medal"></div>
+        <div>
+          <p class="sheet-title" id="result-title"></p>
+          <p class="sheet-line" id="result-line"></p>
+          <p class="sheet-line" id="result-beat"></p>
+        </div>
+      </div>
+      <p class="sheet-note" id="result-next"></p>
+      <button class="test" id="result-again" type="button">Test: play this day again</button>
+    </div>
     <script type="module" src="game.ts" defer></script>
   </body>
 </html>

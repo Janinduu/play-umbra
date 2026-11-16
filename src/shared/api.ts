@@ -1,3 +1,42 @@
-export type PingResponse = {
-  ok: true;
+// What the page and the server say to each other.
+
+import type { Medal } from './result';
+
+/** TEST ONLY. While true, the page may ask for any day. Must be false before we submit. */
+export const ALLOW_TEST_DAY = true;
+
+export type PlayerResult = {
+  /** Cubes left when the player tapped Done. */
+  cubes: number;
+  medal: Medal;
+  /** The goal on that day at the moment they finished. */
+  goal: number;
+  /** True when they ended below the goal our search had found. */
+  beatGoal: boolean;
+  /** The cubes they kept. */
+  kept: number[];
 };
+
+export type DayStats = {
+  /** How many players have finished this day. */
+  players: number;
+  /** Share of the other players who ended with more cubes, 0 to 100. Null when alone. */
+  beat: number | null;
+};
+
+export type TodayResponse = {
+  day: number;
+  /** False when the visitor is not logged in: they can play, but nothing is saved. */
+  loggedIn: boolean;
+  /** The goal right now (it drops if a player beats ours). */
+  goal: number;
+  /** Set when this player already finished this day. */
+  result: PlayerResult | null;
+  stats: DayStats | null;
+};
+
+export type DoneRequest = { day: number; kept: number[] };
+
+export type DoneResponse =
+  | { ok: true; saved: boolean; result: PlayerResult; stats: DayStats }
+  | { ok: false; message: string };

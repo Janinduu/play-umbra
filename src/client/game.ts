@@ -10,7 +10,9 @@ import {
   type Puzzle,
   type Sculpture,
 } from '../shared/puzzle';
-import { dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
+import { FIRST_DAY_UTC, dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
+import type { DayStats, DoneRequest, DoneResponse, PlayerResult, TodayResponse } from '../shared/api';
+import type { Medal } from '../shared/result';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
 
@@ -36,17 +38,22 @@ function savedDay(): number {
 const daily = puzzleForDay(savedDay());
 const puzzle: Puzzle = daily.puzzle;
 /** Fewest cubes found ahead of time by our search (tools/solver.ts). */
-const bestKnown = daily.info.goal;
+let bestKnown = daily.info.goal;
 const size = puzzle.size;
 const sculpture: Sculpture = fullBlock(puzzle);
 /** Cells chipped so far, newest last, for Undo. */
 const history: number[] = [];
+/** True once the player has tapped Done for this day. Nothing can be chipped after that. */
+let finished = false;
+/** Good chips in a row, for the little cheers. */
+let run = 0;
 /** How far the block stands from each wall, so its shadows are not hidden behind it. */
 const gap = size;
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const countLabel = document.getElementById('count') as HTMLElement;
 const undoButton = document.getElementById('undo') as HTMLButtonElement;
+const doneButton = document.getElementById('done') as HTMLButtonElement;
 const hint = document.getElementById('hint') as HTMLElement;
 const bestLabel = document.getElementById('best') as HTMLElement;
 const sizeButton = document.getElementById('size') as HTMLButtonElement;
@@ -64,7 +71,7 @@ document.getElementById('title')!.textContent = daily.info.frontName + ' & ' + d
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const HINT_START = 'Tap a cube to remove it. Drag to turn.';
+const HINT_START = 'Tap a cube to chip it. Drag to turn.';
 /** The line that is shown when no short message is on screen. */
 let steadyLine = HINT_START;
 let hintTimer = 0;
@@ -280,6 +287,7 @@ function rebuildBlock(): void {
   cubes.computeBoundingSphere();
   countLabel.textContent = String(countCubes(sculpture));
   undoButton.disabled = history.length === 0;
+  doneButton.disabled = history.length === 0;
 }
 
 // ----- Camera: turns around the block, and fits block plus shadows on screen -----
@@ -416,7 +424,7 @@ canvas.addEventListener('pointerdown', (e) => {
     lastY: e.clientY,
     dragging: false,
   };
-  setTouched(cellAt(e.clientX, e.clientY));
+  setTouched(finished ? -1 : cellAt(e.clientX, e.clientY));
 });
 
 canvas.addEventListener('pointermove', (e) => {
@@ -447,7 +455,9 @@ function endPress(e: PointerEvent, chip: boolean): void {
   const cell = touchedCell;
   touchedCell = -1;
   // A chip only counts when the finger lifts on the same cube it pressed.
-  if (chip && !wasDrag && cell >= 0 && cellAt(e.clientX, e.clientY) === cell) tryChip(cell);
+  if (chip && !finished && !wasDrag && cell >= 0 && cellAt(e.clientX, e.clientY) === cell) {
+    tryChip(cell);
+  }
   rebuildBlock();
   draw();
 }
@@ -474,6 +484,7 @@ function tryChip(cell: number): void {
       start: performance.now(),
       preview,
     });
+    run = 0;
     say('A shadow needs this cube.', false);
   } else if (result === 'falls-apart') {
     const loose = looseAfterRemove(size, sculpture, cell);
@@ -484,6 +495,7 @@ function tryChip(cell: number): void {
       start: performance.now(),
       preview: null,
     });
+    run = 0;
     say('It would break apart.', false);
   }
 }
@@ -516,23 +528,40 @@ function showRefusal(r: Refusal): void {
   kick();
 }
 
-/** What to say after a good chip. Mostly nothing: the big number already tells the score. */
+const CHEERS = [
+  'Nice chip!',
+  'Clean cut!',
+  'Keep chipping!',
+  'Smooth!',
+  'Sharp!',
+  'Great chip!',
+  'Lovely!',
+  'Keep going!',
+];
+let lastCheer = -1;
+
+/** A short cheer after every good chip. It fades by itself. */
 function cheer(): void {
+  run++;
   const left = countCubes(sculpture);
-  if (!anyRemovable(puzzle, sculpture)) {
-    if (left < bestKnown) say('You beat the goal!', true);
-    else if (left === bestKnown) say('Goal reached!', true);
-    else say('No more moves. Undo to try again.', true);
-    return;
-  }
-  if (left <= bestKnown) {
-    say('Goal reached!', true);
-    return;
-  }
   steadyLine = '';
-  if (left <= bestKnown + 2) say('Almost there!', false);
-  else if (history.length === 1) say('Nice! Fewer cubes is better.', false);
-  else say('', true);
+  if (!anyRemovable(puzzle, sculpture)) {
+    if (left < bestKnown) say('You beat the goal! Tap Done.', true);
+    else if (left === bestKnown) say('Goal reached! Tap Done.', true);
+    else say('No more chips. Tap Done, or Undo to try again.', true);
+    return;
+  }
+  if (left === bestKnown) say('Goal reached!', false);
+  else if (left < bestKnown) say('Below the goal!', false);
+  else if (left <= bestKnown + 2) say('Almost there!', false);
+  else if (run === 5) say('On a roll!', false);
+  else if (run === 10) say('Unstoppable!', false);
+  else {
+    let pick = Math.floor(Math.random() * CHEERS.length);
+    if (pick === lastCheer) pick = (pick + 1) % CHEERS.length;
+    lastCheer = pick;
+    say(CHEERS[pick] ?? '', false);
+  }
 }
 
 function bumpCounter(): void {
@@ -600,6 +629,7 @@ function popCube(cell: number): void {
 function moveFlying(now: number): boolean {
   for (let i = flying.length - 1; i >= 0; i--) {
     const f = flying[i] as Flying;
+    if (now < f.start) continue;
     const t = (now - f.start) / 1000;
     const age = (now - f.start) / f.life;
     if (age >= 1) {
@@ -652,6 +682,7 @@ undoButton.addEventListener('click', () => {
   if (cell === undefined) return;
   sculpture[cell] = true;
   refusal = null;
+  run = 0;
   say(history.length === 0 ? HINT_START : '', true);
   paintShadows();
   rebuildBlock();
@@ -660,6 +691,163 @@ undoButton.addEventListener('click', () => {
 
 
 
+// ----- Done: send the sculpture to the referee and show the result -----
+
+const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+const confirmSheet = byId('confirm');
+const confirmNote = byId('confirm-note');
+const confirmYes = byId('confirm-yes') as HTMLButtonElement;
+const resultSheet = byId('result');
+const CONFIRM_NOTE = "This is your result for today. You can't change it after.";
+
+function keptCells(): number[] {
+  const out: number[] = [];
+  sculpture.forEach((on, i) => {
+    if (on) out.push(i);
+  });
+  return out;
+}
+
+doneButton.addEventListener('click', () => {
+  byId('confirm-count').textContent = String(countCubes(sculpture));
+  confirmNote.textContent = CONFIRM_NOTE;
+  confirmSheet.hidden = false;
+});
+byId('confirm-no').addEventListener('click', () => {
+  confirmSheet.hidden = true;
+});
+confirmYes.addEventListener('click', () => void sendDone(keptCells()));
+// Test only: send a sculpture that breaks the rules, to see the referee refuse it.
+byId('confirm-cheat').addEventListener('click', () => void sendDone(keptCells().slice(0, 1)));
+
+async function sendDone(kept: number[]): Promise<void> {
+  confirmYes.disabled = true;
+  try {
+    const request: DoneRequest = { day: daily.day, kept };
+    const reply = await fetch('/api/done', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const data = (await reply.json()) as DoneResponse;
+    if (!data.ok) {
+      confirmNote.textContent = 'The referee says: ' + data.message;
+      return;
+    }
+    showResult(data.result, data.stats, data.saved, true);
+  } catch {
+    confirmNote.textContent = 'Could not reach the game. Check your connection and try again.';
+  } finally {
+    confirmYes.disabled = false;
+  }
+}
+
+const MEDAL_TITLE: Record<Medal, string> = {
+  gold: 'Gold!',
+  silver: 'Silver!',
+  bronze: 'Bronze!',
+  none: 'Finished!',
+};
+
+function showResult(result: PlayerResult, stats: DayStats, saved: boolean, fresh: boolean): void {
+  finished = true;
+  history.length = 0;
+  sculpture.fill(false);
+  for (const c of result.kept) sculpture[c] = true;
+  confirmSheet.hidden = true;
+  window.clearTimeout(hintTimer);
+
+  byId('medal').className = 'medal ' + result.medal;
+  byId('result-title').textContent = result.beatGoal ? 'New record!' : MEDAL_TITLE[result.medal];
+  byId('result-line').textContent = result.cubes + ' cubes left \u00b7 goal ' + result.goal;
+  let beat: string;
+  if (!saved) beat = 'Log in to Reddit to save your result.';
+  else if (stats.beat !== null && stats.beat > 0) beat = 'Better than ' + stats.beat + '% of players today';
+  else if (stats.players > 1) beat = stats.players + ' players have finished today';
+  else beat = 'You are the first to finish today.';
+  byId('result-beat').textContent = beat;
+  showCountdown();
+
+  document.body.classList.add('finished');
+  resultSheet.hidden = false;
+  paintShadows();
+  rebuildBlock();
+  resize();
+  if (fresh && result.medal !== 'none') celebrate(result.medal);
+}
+
+function showCountdown(): void {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const left = dayMs - ((Date.now() - FIRST_DAY_UTC) % dayMs);
+  const hours = Math.floor(left / 3_600_000);
+  const minutes = Math.floor((left % 3_600_000) / 60_000);
+  byId('result-next').textContent =
+    'Next puzzle in ' + (hours > 0 ? hours + ' h ' : '') + minutes + ' min';
+  window.setTimeout(showCountdown, 30_000);
+}
+
+const MEDAL_COLOR: Record<Medal, number> = {
+  gold: 0xf2c14e,
+  silver: 0xd9dee2,
+  bronze: 0xc98a54,
+  none: 0xffffff,
+};
+
+/** A short shower of small medal-coloured chips over the sculpture. */
+function celebrate(medal: Medal): void {
+  if (reduceMotion) return;
+  const material = new THREE.MeshStandardMaterial({ color: MEDAL_COLOR[medal], roughness: 0.4 });
+  const now = performance.now();
+  for (let i = 0; i < 44; i++) {
+    const from = new THREE.Vector3(
+      gap + size / 2 + (Math.random() - 0.5) * size,
+      size + 0.4,
+      gap + size / 2 + (Math.random() - 0.5) * size
+    );
+    const mesh = new THREE.Mesh(cubeGeometry, material);
+    const scale = 0.1 + Math.random() * 0.14;
+    mesh.position.copy(from);
+    mesh.scale.setScalar(scale);
+    scene.add(mesh);
+    flying.push({
+      mesh,
+      from,
+      speed: new THREE.Vector3((Math.random() - 0.5) * 5, 3 + Math.random() * 5, (Math.random() - 0.5) * 5),
+      spin: new THREE.Vector3(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5),
+      start: now + Math.random() * 250,
+      life: 1100 + Math.random() * 600,
+      scale,
+    });
+  }
+  kick();
+}
+
+// Test only: wipe my result for this day so the day can be played again.
+byId('result-again').addEventListener('click', () => {
+  void fetch('/api/test-reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ day: daily.day }),
+  }).finally(() => window.location.reload());
+});
+
+/** Ask the server about this day: the goal right now, and whether I already finished. */
+async function loadToday(): Promise<void> {
+  try {
+    const reply = await fetch('/api/today?day=' + daily.day);
+    const data = (await reply.json()) as TodayResponse;
+    if (data.goal < bestKnown) {
+      bestKnown = data.goal;
+      bestLabel.textContent = String(bestKnown);
+    }
+    if (data.result) {
+      showResult(data.result, data.stats ?? { players: 0, beat: null }, true, false);
+    }
+  } catch {
+    // No connection: the puzzle can still be played. Done will say if saving fails.
+  }
+}
+
 placeShadowCells();
 rebuildBlock();
 paintShadows();
@@ -667,3 +855,4 @@ window.addEventListener('resize', resize);
 resize();
 // The first picture is drawn: lift the cover.
 document.getElementById('cover')?.classList.add('gone');
+void loadToday();
