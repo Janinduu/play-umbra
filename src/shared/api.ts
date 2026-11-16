@@ -38,6 +38,18 @@ export type TodayResponse = {
 /** One best sculpture for a day. Only given to a player who has already finished that day. */
 export type BestResponse = { ok: true; kept: number[] } | { ok: false };
 
+/** One other player's finished sculpture, for the gallery. */
+export type GalleryEntry = {
+  /** Their Reddit name. */
+  name: string;
+  cubes: number;
+  medal: Medal;
+  kept: number[];
+};
+
+/** Today's sculptures by other players, fewest cubes first. Only for players who have finished. */
+export type GalleryResponse = { ok: true; entries: GalleryEntry[] } | { ok: false };
+
 export type DoneRequest = { day: number; kept: number[] };
 
 export type DoneResponse =

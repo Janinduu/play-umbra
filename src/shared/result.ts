@@ -4,10 +4,10 @@ import { countCubes, fullBlock, isOnePiece, shadowsWhole, type Puzzle, type Scul
 
 export type Medal = 'gold' | 'silver' | 'bronze' | 'none';
 
-/** Gold at the goal, silver one cube above, bronze two or three above. */
+/** Gold at the goal, silver one or two cubes above, bronze three above. */
 export function medalFor(cubes: number, goal: number): Medal {
   if (cubes <= goal) return 'gold';
-  if (cubes === goal + 1) return 'silver';
+  if (cubes <= goal + 2) return 'silver';
   if (cubes <= goal + 3) return 'bronze';
   return 'none';
 }

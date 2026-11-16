@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { context, redis } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import { ANSWERS } from '../answers';
 import {
   ALLOW_TEST_DAY,
@@ -7,10 +7,13 @@ import {
   type DayStats,
   type DoneRequest,
   type DoneResponse,
+  type GalleryEntry,
+  type GalleryResponse,
   type PlayerResult,
   type TodayResponse,
 } from '../../shared/api';
 import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
+import { checkRemove, fullBlock } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
 
 export const api = new Hono();
@@ -26,6 +29,15 @@ const spreadKey = (day: number): string => `spread:${day}`;
 const goalKey = (day: number): string => `goal:${day}`;
 /** The cubes of the sculpture that beat ours. Holds no names. */
 const recordKey = (day: number): string => `record:${day}`;
+/** Who finished the day, in order: fewest cubes first, earlier first among equals. */
+const galleryKey = (day: number): string => `gallery:${day}`;
+/** Fewest cubes first; among equal scores, whoever finished earlier comes first. */
+const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
+/** How many sculptures the gallery shows. */
+const GALLERY_MAX = 24;
+
+/** What is stored for a player's day: the result, plus their Reddit name for the gallery. */
+type Stored = PlayerResult & { name?: string; stamp?: string };
 
 /** The server decides which day it is. The page may only choose while testing. */
 function whichDay(asked: unknown): number {
@@ -51,13 +63,22 @@ async function statsFor(day: number, cubes: number): Promise<DayStats> {
   return { players, beat: beatShare(spread, cubes) };
 }
 
-function readResult(raw: string | undefined): PlayerResult | null {
+function readResult(raw: string | null | undefined): Stored | null {
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as PlayerResult;
+    const r = JSON.parse(raw) as Stored;
+    if (!Array.isArray(r.kept) || !Number.isInteger(r.cubes) || !Number.isInteger(r.goal)) return null;
+    // The trophy always follows today's trophy rules, whatever was written at the time.
+    r.medal = medalFor(r.cubes, r.goal);
+    return r;
   } catch {
     return null;
   }
+}
+
+/** What the page gets: the result without the extra things we keep beside it. */
+function publicResult(r: Stored): PlayerResult {
+  return { cubes: r.cubes, medal: r.medal, goal: r.goal, beatGoal: r.beatGoal, kept: r.kept };
 }
 
 api.get('/today', async (c) => {
@@ -67,9 +88,12 @@ api.get('/today', async (c) => {
   let result: PlayerResult | null = null;
   if (userId) {
     const key = resultKey(day, userId);
-    result = readResult(await redis.get(key));
+    const stored = readResult(await redis.get(key));
     // Looking at your result counts as "still in use": push the 30 days forward.
-    if (result) await redis.expire(key, KEEP_SECONDS);
+    if (stored) {
+      result = publicResult(stored);
+      await redis.expire(key, KEEP_SECONDS);
+    }
   }
   const stats = result ? await statsFor(day, result.cubes) : null;
   return c.json<TodayResponse>({ day, loggedIn: !!userId, goal, result, stats });
@@ -119,17 +143,28 @@ api.post('/done', async (c) => {
   // After writing we read it back: if what is stored is not ours, an earlier Done won.
   const key = resultKey(day, userId);
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  await redis.set(key, JSON.stringify({ ...fresh, stamp }), { nx: true, expiration: keepUntil() });
-  const stored = readResult(await redis.get(key)) as (PlayerResult & { stamp?: string }) | null;
+  // The Reddit name goes beside the result, so the gallery can say who made it.
+  let name: string | undefined;
+  try {
+    name = await reddit.getCurrentUsername();
+  } catch {
+    name = undefined;
+  }
+  const mine: Stored = { ...fresh, stamp, ...(name ? { name } : {}) };
+  await redis.set(key, JSON.stringify(mine), { nx: true, expiration: keepUntil() });
+  const stored = readResult(await redis.get(key));
   if (stored && stored.stamp !== stamp) {
     return c.json<DoneResponse>({
       ok: true,
       saved: true,
-      result: stored,
+      result: publicResult(stored),
       stats: await statsFor(day, stored.cubes),
     });
   }
   await redis.hIncrBy(spreadKey(day), String(fresh.cubes), 1);
+  // Into the day's gallery. The list is forgotten 30 days after the last player joined it.
+  await redis.zAdd(galleryKey(day), { member: userId, score: galleryScore(fresh.cubes) });
+  await redis.expire(galleryKey(day), KEEP_SECONDS);
   // A new record: the goal drops for everyone, and this sculpture becomes the day's
   // best answer. Only the cubes are kept there, never who made it.
   if (fresh.beatGoal && fresh.cubes < (await goalNow(day))) {
@@ -169,6 +204,28 @@ api.get('/best', async (c) => {
   return c.json<BestResponse>({ ok: true, kept });
 });
 
+// The gallery: today's sculptures by other players, fewest cubes first.
+// Only for a player whose result is already saved, so it can never help with the puzzle.
+api.get('/gallery', async (c) => {
+  const day = whichDay(c.req.query('day'));
+  const userId = context.userId;
+  if (!userId || !(await redis.get(resultKey(day, userId)))) {
+    return c.json<GalleryResponse>({ ok: false }, 403);
+  }
+  // One more than we show, because the asker is left out of their own gallery.
+  const rows = await redis.zRange(galleryKey(day), 0, GALLERY_MAX, { by: 'rank' });
+  const others = rows.filter((r) => r.member !== userId).slice(0, GALLERY_MAX);
+  const raws = await Promise.all(others.map((r) => redis.get(resultKey(day, r.member))));
+  const entries: GalleryEntry[] = [];
+  for (const raw of raws) {
+    const r = readResult(raw);
+    // A result can be gone (30 days passed, or the player was removed): skip it.
+    if (!r) continue;
+    entries.push({ name: r.name ?? 'a player', cubes: r.cubes, medal: r.medal, kept: r.kept });
+  }
+  return c.json<GalleryResponse>({ ok: true, entries });
+});
+
 // TEST ONLY: wipe my own result for a day so it can be played again.
 api.post('/test-reset', async (c) => {
   if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
@@ -181,7 +238,48 @@ api.post('/test-reset', async (c) => {
     if (old) {
       await redis.del(key);
       await redis.hIncrBy(spreadKey(day), String(old.cubes), -1);
+      await redis.zRem(galleryKey(day), [userId]);
     }
   }
+  return c.json({ ok: true });
+});
+
+// TEST ONLY: add five pretend players to a day, so the gallery can be tried alone.
+// Each one chips at random, by the real rules, and stops somewhere near the goal.
+api.post('/test-fill', async (c) => {
+  if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
+  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
+  const day = whichDay(body.day);
+  const { puzzle } = puzzleForDay(day);
+  const goal = await goalNow(day);
+  for (let n = 0; n < 5; n++) {
+    const s = fullBlock(puzzle);
+    let cubes = s.filter(Boolean).length;
+    const stopAt = goal + Math.floor(Math.random() * 6);
+    while (cubes > stopAt) {
+      const can: number[] = [];
+      s.forEach((on, i) => {
+        if (on && checkRemove(puzzle, s, i) === 'ok') can.push(i);
+      });
+      const pick = can[Math.floor(Math.random() * can.length)];
+      if (pick === undefined) break;
+      s[pick] = false;
+      cubes--;
+    }
+    const kept = s.flatMap((on, i) => (on ? [i] : []));
+    const id = `pretend-${Date.now()}-${n}`;
+    const pretend: Stored = {
+      cubes,
+      medal: medalFor(cubes, goal),
+      goal,
+      beatGoal: false,
+      kept,
+      name: 'pretend_player_' + (100 + Math.floor(Math.random() * 900)),
+    };
+    await redis.set(resultKey(day, id), JSON.stringify(pretend), { expiration: keepUntil() });
+    await redis.hIncrBy(spreadKey(day), String(cubes), 1);
+    await redis.zAdd(galleryKey(day), { member: id, score: galleryScore(cubes) });
+  }
+  await redis.expire(galleryKey(day), KEEP_SECONDS);
   return c.json({ ok: true });
 });

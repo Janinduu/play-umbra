@@ -14,6 +14,8 @@ import { FIRST_DAY_UTC, dayCount, dayNumberAt, puzzleForDay, weekdayName } from 
 import type {
   BestResponse,
   DayStats,
+  GalleryEntry,
+  GalleryResponse,
   DoneRequest,
   DoneResponse,
   PlayerResult,
@@ -739,13 +741,22 @@ function keptCells(): number[] {
   return out;
 }
 
+/** Make the picture end exactly where a bottom sheet begins, so the sheet never covers it. */
+function makeRoom(sheet: HTMLElement | null): void {
+  if (sheet) document.body.style.setProperty('--bottom', sheet.offsetHeight + 'px');
+  else document.body.style.removeProperty('--bottom');
+  resize();
+}
+
 doneButton.addEventListener('click', () => {
   byId('confirm-count').textContent = String(countCubes(sculpture));
   confirmNote.textContent = CONFIRM_NOTE;
   confirmSheet.hidden = false;
+  makeRoom(confirmSheet);
 });
 byId('confirm-no').addEventListener('click', () => {
   confirmSheet.hidden = true;
+  makeRoom(null);
 });
 confirmYes.addEventListener('click', () => void sendDone(keptCells()));
 // Test only: send a sculpture that breaks the rules, to see the referee refuse it.
@@ -780,8 +791,24 @@ const MEDAL_TITLE: Record<Medal, string> = {
   none: 'Finished!',
 };
 
-/** The cubes the player kept, so we can switch back after looking at a best answer. */
-let myKept: number[] = [];
+// ----- The result card. It shows one of three things: my result, a best answer, or the gallery -----
+
+type CardView = 'mine' | 'best' | 'gallery';
+let view: CardView = 'mine';
+let myResult: PlayerResult | null = null;
+/** The line about the other players, under my own result. */
+let myLine = '';
+/** False for a visitor who is not logged in: nothing was saved, so there is nothing more to open. */
+let resultSaved = false;
+let bestCells: number[] | null = null;
+let gallery: GalleryEntry[] = [];
+let galleryLoaded = false;
+let galleryAt = 0;
+
+const bestButton = byId('result-best') as HTMLButtonElement;
+const galleryButton = byId('result-gallery') as HTMLButtonElement;
+const prevButton = byId('gallery-prev') as HTMLButtonElement;
+const nextButton = byId('gallery-next') as HTMLButtonElement;
 
 function showCells(cells: number[]): void {
   sculpture.fill(false);
@@ -791,36 +818,59 @@ function showCells(cells: number[]): void {
   draw();
 }
 
+/** Fill in the card and the picture for whatever is being looked at right now. */
+function renderCard(): void {
+  const mine = myResult;
+  if (!mine) return;
+  const entry = view === 'gallery' ? gallery[galleryAt] : undefined;
+  if (entry) {
+    byId('medal').className = 'trophy ' + entry.medal;
+    byId('result-title').textContent = 'u/' + entry.name;
+    byId('result-line').textContent = entry.cubes + ' cubes left';
+    byId('result-beat').textContent = 'Sculpture ' + (galleryAt + 1) + ' of ' + gallery.length;
+    titleLabel.textContent = TITLE;
+    showCells(entry.kept);
+  } else {
+    byId('medal').className = 'trophy ' + mine.medal;
+    byId('result-title').textContent = mine.beatGoal ? 'New record!' : MEDAL_TITLE[mine.medal];
+    byId('result-line').textContent = mine.cubes + ' cubes left \u00b7 goal ' + mine.goal;
+    byId('result-beat').textContent = myLine;
+    const best = view === 'best' ? bestCells : null;
+    titleLabel.textContent = best ? 'A best answer \u00b7 ' + best.length + ' cubes' : TITLE;
+    showCells(best ?? mine.kept);
+  }
+  const inGallery = entry !== undefined;
+  // A best answer is only offered when there is something better than mine to see.
+  bestButton.hidden = inGallery || !resultSaved || mine.cubes <= Math.min(bestKnown, mine.goal);
+  bestButton.textContent = view === 'best' ? 'See mine' : 'See a best answer';
+  galleryButton.hidden = !resultSaved;
+  galleryButton.textContent = inGallery ? 'Back to mine' : 'Gallery';
+  const arrows = inGallery && gallery.length > 1;
+  prevButton.hidden = !arrows;
+  nextButton.hidden = !arrows;
+}
+
 function showResult(result: PlayerResult, stats: DayStats, saved: boolean, fresh: boolean): void {
   finished = true;
   history.length = 0;
-  myKept = result.kept;
+  myResult = result;
   myCubes = result.cubes;
-  sculpture.fill(false);
-  for (const c of result.kept) sculpture[c] = true;
+  resultSaved = saved;
+  view = 'mine';
   confirmSheet.hidden = true;
   window.clearTimeout(hintTimer);
 
-  byId('medal').className = 'trophy ' + result.medal;
-  // Only offered when there is something better to see, and only once the result is saved.
-  bestButton.hidden = !(saved && result.cubes > Math.min(bestKnown, result.goal));
-  byId('result-title').textContent = result.beatGoal ? 'New record!' : MEDAL_TITLE[result.medal];
-  byId('result-line').textContent = result.cubes + ' cubes left \u00b7 goal ' + result.goal;
-  let beat: string;
-  if (!saved) beat = 'Log in to Reddit to save your result.';
-  else if (stats.beat !== null && stats.beat > 0) beat = 'Better than ' + stats.beat + '% of players today';
-  else if (stats.players > 1) beat = stats.players + ' players have finished today';
-  else beat = 'You are the first to finish today.';
-  byId('result-beat').textContent = beat;
+  if (!saved) myLine = 'Log in to Reddit to save your result.';
+  else if (stats.beat !== null && stats.beat > 0) myLine = 'Better than ' + stats.beat + '% of players today';
+  else if (stats.players > 1) myLine = stats.players + ' players have finished today';
+  else myLine = 'You are the first to finish today.';
   showCountdown();
 
   document.body.classList.add('finished');
   resultSheet.hidden = false;
+  renderCard();
   // The picture ends exactly where the card begins, whatever the card's height is.
-  document.body.style.setProperty('--bottom', resultSheet.offsetHeight + 'px');
-  paintShadows();
-  rebuildBlock();
-  resize();
+  makeRoom(resultSheet);
   // The paper falls once, at the moment of finishing. Coming back later is calm:
   // the trophy still shines and the sculpture still turns.
   if (fresh) celebrate(result.medal);
@@ -828,18 +878,11 @@ function showResult(result: PlayerResult, stats: DayStats, saved: boolean, fresh
   kick();
 }
 
-// ----- See a best answer (only after Done, so it can never help with today's puzzle) -----
-
-const bestButton = byId('result-best') as HTMLButtonElement;
-let bestCells: number[] | null = null;
-let showingBest = false;
-
+// See a best answer. Only after Done, so it can never help with today's puzzle.
 async function toggleBest(): Promise<void> {
-  if (showingBest) {
-    showingBest = false;
-    bestButton.textContent = 'See a best answer';
-    titleLabel.textContent = TITLE;
-    showCells(myKept);
+  if (view === 'best') {
+    view = 'mine';
+    renderCard();
     return;
   }
   if (!bestCells) {
@@ -847,39 +890,79 @@ async function toggleBest(): Promise<void> {
     try {
       const reply = await fetch('/api/best?day=' + daily.day);
       const data = (await reply.json()) as BestResponse;
-      if (!data.ok) {
-        bestButton.textContent = 'Not ready yet';
-        return;
-      }
-      bestCells = data.kept;
-      bestButton.disabled = false;
+      if (data.ok) bestCells = data.kept;
     } catch {
-      bestButton.disabled = false;
-      return;
+      // No connection: the button simply does nothing this time.
     }
+    bestButton.disabled = false;
+    if (!bestCells) return;
   }
-  showingBest = true;
-  bestButton.textContent = 'See mine';
-  titleLabel.textContent = 'A best answer · ' + bestCells.length + ' cubes';
-  showCells(bestCells);
+  view = 'best';
+  renderCard();
 }
 bestButton.addEventListener('click', () => void toggleBest());
+
+// The gallery: step through today's sculptures by other players, one at a time.
+async function toggleGallery(): Promise<void> {
+  if (view === 'gallery') {
+    view = 'mine';
+    renderCard();
+    return;
+  }
+  if (!galleryLoaded) {
+    galleryButton.disabled = true;
+    try {
+      const reply = await fetch('/api/gallery?day=' + daily.day);
+      const data = (await reply.json()) as GalleryResponse;
+      if (data.ok) {
+        gallery = data.entries;
+        galleryLoaded = true;
+      }
+    } catch {
+      // No connection: the button simply does nothing this time.
+    }
+    galleryButton.disabled = false;
+    if (!galleryLoaded) return;
+  }
+  if (gallery.length === 0) {
+    // Ask again next time: someone may have finished by then.
+    galleryLoaded = false;
+    galleryButton.textContent = 'Nobody else yet';
+    galleryButton.disabled = true;
+    window.setTimeout(() => {
+      galleryButton.disabled = false;
+      renderCard();
+    }, 2200);
+    return;
+  }
+  galleryAt = 0;
+  view = 'gallery';
+  renderCard();
+}
+galleryButton.addEventListener('click', () => void toggleGallery());
+
+function stepGallery(by: number): void {
+  if (gallery.length === 0) return;
+  galleryAt = (galleryAt + by + gallery.length) % gallery.length;
+  renderCard();
+}
+prevButton.addEventListener('click', () => stepGallery(-1));
+nextButton.addEventListener('click', () => stepGallery(1));
 
 function showCountdown(): void {
   const dayMs = 24 * 60 * 60 * 1000;
   const left = dayMs - ((Date.now() - FIRST_DAY_UTC) % dayMs);
   const hours = Math.floor(left / 3_600_000);
   const minutes = Math.floor((left % 3_600_000) / 60_000);
-  byId('result-next').textContent =
-    'Next puzzle in ' + (hours > 0 ? hours + ' h ' : '') + minutes + ' min';
+  byId('result-next').textContent = (hours > 0 ? hours + ' h ' : '') + minutes + ' min';
   window.setTimeout(showCountdown, 30_000);
 }
 
 // ----- Celebration: paper pieces in many colours fall from the top, once -----
 
 const PAPER_COLORS = ['#ffc93c', '#ff7a45', '#43c0c4', '#f0577a', '#8ccf68', '#7f8ff2', '#fbf3e1'];
-/** A better trophy gets a little more paper. No trophy, no paper. */
-const PAPER_COUNT: Record<Medal, number> = { gold: 80, silver: 60, bronze: 45, none: 0 };
+/** Paper falls for gold only, so it stays special. */
+const PAPER_COUNT = 110;
 
 type Paper = {
   x: number;
@@ -903,8 +986,8 @@ type Paper = {
 };
 
 function celebrate(medal: Medal): void {
-  const count = PAPER_COUNT[medal];
-  if (reduceMotion || count === 0) return;
+  if (reduceMotion || medal !== 'gold') return;
+  const count = PAPER_COUNT;
   const paper = byId('confetti') as HTMLCanvasElement;
   const g = paper.getContext('2d');
   if (!g) return;
@@ -922,7 +1005,7 @@ function celebrate(medal: Medal): void {
       y: -12 - Math.random() * 40,
       w: 6 + Math.random() * 6,
       h: 3 + Math.random() * 4,
-      fall: 120 + Math.random() * 130,
+      fall: 70 + Math.random() * 90,
       sway: 12 + Math.random() * 26,
       swayAt: Math.random() * Math.PI * 2,
       swaySpeed: 1.5 + Math.random() * 2,
@@ -931,7 +1014,7 @@ function celebrate(medal: Medal): void {
       flip: Math.random() * Math.PI * 2,
       flipSpeed: 4 + Math.random() * 6,
       color: PAPER_COLORS[i % PAPER_COLORS.length] ?? '#ffc93c',
-      wait: Math.random() * 1400,
+      wait: Math.random() * 3200,
     });
   }
 
@@ -946,7 +1029,7 @@ function celebrate(medal: Medal): void {
         falling = true;
         continue;
       }
-      const y = p.y + p.fall * t + 30 * t * t;
+      const y = p.y + p.fall * t + 10 * t * t;
       if (y > h + 20) continue;
       falling = true;
       g.save();
@@ -970,6 +1053,21 @@ byId('result-again').addEventListener('click', () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ day: daily.day }),
   }).finally(() => window.location.reload());
+});
+
+// Test only: add five pretend players to this day, so the gallery can be tried alone.
+const fillButton = byId('result-fill') as HTMLButtonElement;
+fillButton.addEventListener('click', () => {
+  fillButton.disabled = true;
+  void fetch('/api/test-fill', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ day: daily.day }),
+  }).finally(() => {
+    galleryLoaded = false;
+    fillButton.disabled = false;
+    fillButton.textContent = 'Test: added 5 more';
+  });
 });
 
 /** Ask the server about this day: the goal right now, and whether I already finished. */
