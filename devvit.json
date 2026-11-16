@@ -20,16 +20,31 @@
   "menu": {
     "items": [
       {
-        "label": "Umbra: make a test post",
-        "description": "Creates a new Umbra post",
+        "label": "Umbra: make today's post",
+        "description": "Makes today's Umbra post if it is missing, then opens it",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Umbra: daily posts on / off",
+        "description": "Switches the automatic daily post on or off",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/daily-toggle"
       }
     ]
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": {
+        "endpoint": "/internal/cron/daily-post",
+        "cron": "0 0 * * *"
+      }
+    }
   },
   "scripts": {
     "build": "vite build",

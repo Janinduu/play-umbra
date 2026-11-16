@@ -11,6 +11,7 @@ import {
   type Sculpture,
 } from '../shared/puzzle';
 import { FIRST_DAY_UTC, dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
+import { pageDay } from './day';
 import type {
   BestResponse,
   DayStats,
@@ -34,17 +35,7 @@ const COLORS = {
   marble: 0xf6f1e7,
 };
 
-/** Test only: lets us flip through the days. "today" means follow the real calendar. */
-function savedDay(): number {
-  try {
-    const v = window.localStorage.getItem('umbra-test-day');
-    if (v !== null && /^\d+$/.test(v)) return Number(v) % dayCount();
-  } catch {
-    // Storage can be switched off; then we just use today.
-  }
-  return dayNumberAt(Date.now());
-}
-const daily = puzzleForDay(savedDay());
+const daily = puzzleForDay(pageDay());
 const puzzle: Puzzle = daily.puzzle;
 /** Fewest cubes found ahead of time by our search (tools/solver.ts). */
 let bestKnown = daily.info.goal;
@@ -877,7 +868,7 @@ function renderCard(): void {
     byId('result-title').textContent = 'By u/' + entry.name;
     byId('result-line').textContent = entry.cubes + ' cubes left';
     byId('result-beat').textContent = (galleryAt + 1) + ' of ' + gallery.length + ' \u00b7 fewest cubes first';
-    titleLabel.textContent = "Other players' sculptures";
+    titleLabel.textContent = 'Rival sculptures';
     showCells(entry.kept);
   } else {
     byId('medal').className = 'trophy ' + mine.medal;
@@ -893,7 +884,7 @@ function renderCard(): void {
   bestButton.hidden = inGallery || !resultSaved || mine.cubes <= Math.min(bestKnown, mine.goal);
   bestButton.textContent = view === 'best' ? 'Back to mine' : 'Best answer';
   galleryButton.hidden = !resultSaved;
-  galleryButton.textContent = inGallery ? 'Back to mine' : "See others' sculptures";
+  galleryButton.textContent = inGallery ? 'Back to mine' : 'Rival sculptures';
   // While a best answer is open, the only way on is back: one button, no doubt.
   if (view === 'best') galleryButton.hidden = true;
   const arrows = inGallery && gallery.length > 1;
@@ -992,7 +983,7 @@ async function toggleGallery(): Promise<void> {
   if (gallery.length === 0) {
     // Ask again next time: someone may have finished by then.
     galleryLoaded = false;
-    galleryButton.textContent = 'Nobody else has finished yet';
+    galleryButton.textContent = 'No rivals yet';
     galleryButton.disabled = true;
     window.setTimeout(() => {
       galleryButton.disabled = false;
@@ -1019,6 +1010,12 @@ function showCountdown(): void {
   const left = dayMs - ((Date.now() - FIRST_DAY_UTC) % dayMs);
   const hours = Math.floor(left / 3_600_000);
   const minutes = Math.floor((left % 3_600_000) / 60_000);
+  if (daily.day < dayNumberAt(Date.now())) {
+    // This is an older post: the next puzzle is not coming, it is already there.
+    byId('next-label').textContent = 'a newer puzzle';
+    byId('result-next').textContent = 'is out now';
+    return;
+  }
   byId('result-next').textContent = (hours > 0 ? hours + ' h ' : '') + minutes + ' min';
   window.setTimeout(showCountdown, 30_000);
 }

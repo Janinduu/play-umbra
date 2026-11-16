@@ -42,13 +42,23 @@ const GALLERY_MAX = 24;
 /** What is stored for a player's day: the result, plus their Reddit name for the gallery. */
 type Stored = PlayerResult & { name?: string; stamp?: string };
 
-/** The server decides which day it is. The page may only choose while testing. */
+/** The day written on the post this request comes from, if it has one. Never a day in the future. */
+function postDay(): number | null {
+  const d = (context.postData as { day?: unknown } | undefined)?.day;
+  if (typeof d !== 'number' || !Number.isInteger(d) || d < 0) return null;
+  return Math.min(d, dayNumberAt(Date.now()));
+}
+
+/**
+ * The server decides which day it is: the day written on the post, or today
+ * for a post without one. The page may only choose while testing.
+ */
 function whichDay(asked: unknown): number {
-  const today = dayNumberAt(Date.now());
-  if (!ALLOW_TEST_DAY) return today;
+  const real = postDay() ?? dayNumberAt(Date.now());
+  if (!ALLOW_TEST_DAY) return real;
   const n = Number(asked);
   if (asked === undefined || asked === null || asked === '' || !Number.isInteger(n) || n < 0) {
-    return today;
+    return real;
   }
   return n % dayCount();
 }
@@ -57,6 +67,13 @@ async function goalNow(day: number): Promise<number> {
   const built = puzzleForDay(day).info.goal;
   const stored = Number(await redis.get(goalKey(day)));
   return Number.isInteger(stored) && stored > 0 && stored < built ? stored : built;
+}
+
+async function playersOn(day: number): Promise<number> {
+  const spread = await redis.hGetAll(spreadKey(day));
+  let players = 0;
+  for (const n of Object.values(spread)) players += Number(n) || 0;
+  return players;
 }
 
 async function statsFor(day: number, cubes: number): Promise<DayStats> {
@@ -105,7 +122,8 @@ api.get('/today', async (c) => {
     if (kept) await redis.expire(streakKey(userId), KEEP_SECONDS);
   }
   const stats = result ? await statsFor(day, result.cubes) : null;
-  return c.json<TodayResponse>({ day, loggedIn: !!userId, goal, result, stats, streak });
+  const players = stats ? stats.players : await playersOn(day);
+  return c.json<TodayResponse>({ day, loggedIn: !!userId, goal, result, stats, players, streak });
 });
 
 api.post('/done', async (c) => {
@@ -176,9 +194,13 @@ api.post('/done', async (c) => {
   // Into the day's gallery. The list is forgotten 30 days after the last player joined it.
   await redis.zAdd(galleryKey(day), { member: userId, score: galleryScore(fresh.cubes) });
   await redis.expire(galleryKey(day), KEEP_SECONDS);
-  // One more day in a row (or the first day of a new run).
-  const streak = streakAfter(parseStreak(await redis.get(streakKey(userId))), day);
-  await redis.set(streakKey(userId), JSON.stringify(streak), { expiration: keepUntil() });
+  // One more day in a row (or the first day of a new run). Only the puzzle of the
+  // real day counts: finishing an old post later cannot mend a broken streak.
+  let streak = parseStreak(await redis.get(streakKey(userId)));
+  if (ALLOW_TEST_DAY || day === dayNumberAt(Date.now())) {
+    streak = streakAfter(streak, day);
+    await redis.set(streakKey(userId), JSON.stringify(streak), { expiration: keepUntil() });
+  }
   // A new record: the goal drops for everyone, and this sculpture becomes the day's
   // best answer. Only the cubes are kept there, never who made it.
   if (fresh.beatGoal && fresh.cubes < (await goalNow(day))) {

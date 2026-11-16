@@ -33,6 +33,8 @@ export type TodayResponse = {
   /** Set when this player already finished this day. */
   result: PlayerResult | null;
   stats: DayStats | null;
+  /** How many players have finished this day so far. */
+  players: number;
   /** Days in a row this player has finished, counting today or yesterday as the end. 0 for none. */
   streak: number;
 };

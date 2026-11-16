@@ -32,3 +32,22 @@ export function puzzleForDay(day: number): Daily {
     puzzle: { size: info.size, front: parseShadow(info.front), side: parseShadow(info.side) },
   };
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The calendar date of a day number, like "Tue 17 Nov". Always in UTC, the game's clock. */
+export function dateLabel(day: number): string {
+  const d = new Date(FIRST_DAY_UTC + day * DAY_MS);
+  return weekdayName(day) + ' ' + d.getUTCDate() + ' ' + (MONTHS[d.getUTCMonth()] ?? '');
+}
+
+/** The two shadow names of a day, like "House & Tree". */
+export function shadowNames(day: number): string {
+  const { info } = puzzleForDay(day);
+  return info.frontName + ' & ' + info.sideName;
+}
+
+/** The title of a day's post, like "Umbra #2 · House & Tree · Tue 17 Nov". */
+export function postTitle(day: number): string {
+  return 'Umbra #' + (day + 1) + ' · ' + shadowNames(day) + ' · ' + dateLabel(day);
+}

@@ -6,11 +6,19 @@
     <meta name="viewport" content="initial-scale=1.0, width=device-width" />
     <title>Umbra</title>
   </head>
-  <body class="app">
-    <h1 class="title">Umbra</h1>
-    <p class="description">Chip the marble. Keep the shadows.</p>
-    <button class="start-button" id="start-button">Play</button>
-    <p class="note">Test build</p>
+  <body>
+    <main class="card">
+      <!-- Today's two shadows, painted on two small pieces of wall. -->
+      <div class="walls" aria-hidden="true">
+        <div class="wall" id="wall-front"></div>
+        <div class="wall" id="wall-side"></div>
+      </div>
+      <h1 class="name">Umbra</h1>
+      <p class="day" id="day"></p>
+      <p class="shadows" id="shadows"></p>
+      <button class="play" id="start-button" type="button">Play</button>
+      <p class="status" id="status">Chip the marble. Keep both shadows.</p>
+    </main>
     <script type="module" src="splash.ts" defer></script>
   </body>
 </html>
