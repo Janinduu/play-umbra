@@ -64,7 +64,30 @@ document.getElementById('title')!.textContent = daily.info.frontName + ' & ' + d
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const HINT_START = 'Tap a cube to chip it off. Drag to spin.';
+const HINT_START = 'Tap a cube to remove it. Drag to turn.';
+/** The line that is shown when no short message is on screen. */
+let steadyLine = HINT_START;
+let hintTimer = 0;
+const MESSAGE_MS = 2400;
+const FADE_MS = 350;
+
+/** Show a line under the picture. Short messages fade away by themselves. */
+function say(text: string, stay: boolean): void {
+  window.clearTimeout(hintTimer);
+  hint.textContent = text;
+  hint.classList.remove('faded');
+  if (stay) {
+    steadyLine = text;
+    return;
+  }
+  hintTimer = window.setTimeout(() => {
+    hint.classList.add('faded');
+    hintTimer = window.setTimeout(() => {
+      hint.textContent = steadyLine;
+      hint.classList.remove('faded');
+    }, FADE_MS);
+  }, MESSAGE_MS);
+}
 /** A refused move being shown: which cubes shake, and until when. */
 type Refusal = {
   /** Cubes that shake in place. */
@@ -437,7 +460,7 @@ function tryChip(cell: number): void {
     paintShadows();
     popCube(cell);
     bumpCounter();
-    hint.textContent = cheer();
+    cheer();
     return;
   }
   if (result === 'breaks-shadow') {
@@ -451,7 +474,7 @@ function tryChip(cell: number): void {
       start: performance.now(),
       preview,
     });
-    hint.textContent = 'Nope. A shadow needs that one.';
+    say('A shadow needs this cube.', false);
   } else if (result === 'falls-apart') {
     const loose = looseAfterRemove(size, sculpture, cell);
     showRefusal({
@@ -461,7 +484,7 @@ function tryChip(cell: number): void {
       start: performance.now(),
       preview: null,
     });
-    hint.textContent = 'Nope. That would snap it in two.';
+    say('It would break apart.', false);
   }
 }
 
@@ -493,18 +516,23 @@ function showRefusal(r: Refusal): void {
   kick();
 }
 
-/** The line under the block after a good chip. */
-function cheer(): string {
+/** What to say after a good chip. Mostly nothing: the big number already tells the score. */
+function cheer(): void {
   const left = countCubes(sculpture);
   if (!anyRemovable(puzzle, sculpture)) {
-    if (left < bestKnown) return left + ' cubes. You beat the goal!';
-    if (left === bestKnown) return left + ' cubes. Goal reached!';
-    return 'Stuck at ' + left + '. Undo a few and try another way.';
+    if (left < bestKnown) say('You beat the goal!', true);
+    else if (left === bestKnown) say('Goal reached!', true);
+    else say('No more moves. Undo to try again.', true);
+    return;
   }
-  if (left <= bestKnown) return left + ' left. Goal reached. Can more go?';
-  if (left <= bestKnown + 3) return left + ' left. So close to the goal.';
-  if (history.length === 1) return 'Nice. Fewer cubes is better.';
-  return left + ' left. Keep chipping.';
+  if (left <= bestKnown) {
+    say('Goal reached!', true);
+    return;
+  }
+  steadyLine = '';
+  if (left <= bestKnown + 2) say('Almost there!', false);
+  else if (history.length === 1) say('Nice! Fewer cubes is better.', false);
+  else say('', true);
 }
 
 function bumpCounter(): void {
@@ -624,7 +652,7 @@ undoButton.addEventListener('click', () => {
   if (cell === undefined) return;
   sculpture[cell] = true;
   refusal = null;
-  hint.textContent = HINT_START;
+  say(history.length === 0 ? HINT_START : '', true);
   paintShadows();
   rebuildBlock();
   draw();

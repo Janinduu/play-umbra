@@ -224,18 +224,21 @@ function carve(b: Board, random: () => number, rounds: number): { best: number; 
 }
 
 // ----- Part 2: the complete search -----
+//
+// It grows a sculpture one touching cube at a time, so it is always in one
+// piece. At each step it counts how many more cubes are needed at the very
+// least. If that already cannot beat the best answer we have, it gives up on
+// that path. When every path has been given up on, the best answer is proven.
 
 function prove(
   b: Board,
   startBest: number,
   nodeLimit: number
 ): { best: number; cells: number[] | null; finished: boolean; nodes: number } {
-  // 1 = cube kept, 0 = cube gone for good, -1 = not decided yet.
+  // 1 = cube kept, 0 = cube ruled out, -1 = not decided yet.
   const state = new Int8Array(b.cellCount);
   for (const c of b.cells) state[c] = -1;
   const lineIn = new Int32Array(b.lines.length);
-  let inCount = 0;
-  let firstIn = -1;
   const inList: number[] = [];
   let best = startBest;
   let bestCells: number[] | null = null;
@@ -245,15 +248,77 @@ function prove(
   let stamp = 0;
   const stack: number[] = [];
 
+  // For two shadow squares at the same height: the one cube that covers both.
+  const lineTotal = b.lines.length;
+  const cellAt = new Int32Array(lineTotal * lineTotal).fill(-1);
+  for (const c of b.cells) cellAt[(b.lineA[c] as number) * lineTotal + (b.lineB[c] as number)] = c;
+
+  const matchOf = new Int32Array(lineTotal);
+  const visited = new Int32Array(lineTotal);
+  let visitStamp = 0;
+  let openSide: number[] = [];
+  const usable = (c: number): boolean => c >= 0 && state[c] === -1 && seen[c] === stamp;
+  const tryMatch = (frontLine: number): boolean => {
+    for (const sideLine of openSide) {
+      if (visited[sideLine] === visitStamp) continue;
+      if (!usable(cellAt[frontLine * lineTotal + sideLine] as number)) continue;
+      visited[sideLine] = visitStamp;
+      const other = matchOf[sideLine] as number;
+      if (other < 0 || tryMatch(other)) {
+        matchOf[sideLine] = frontLine;
+        return true;
+      }
+    }
+    return false;
+  };
+
+  /** Fewest extra cubes still needed, or -1 when this path can no longer work. */
+  const stillNeeded = (): number => {
+    let need = 0;
+    for (const layer of b.layers) {
+      const openFront: number[] = [];
+      openSide = [];
+      for (const l of layer.front) if (lineIn[l] === 0) openFront.push(l);
+      for (const l of layer.side) if (lineIn[l] === 0) openSide.push(l);
+      if (openFront.length === 0 && openSide.length === 0) continue;
+      for (const l of openFront) {
+        let ok = false;
+        for (const c of b.lines[l] as number[])
+          if (usable(c)) {
+            ok = true;
+            break;
+          }
+        if (!ok) return -1;
+      }
+      for (const l of openSide) {
+        let ok = false;
+        for (const c of b.lines[l] as number[])
+          if (usable(c)) {
+            ok = true;
+            break;
+          }
+        if (!ok) return -1;
+      }
+      // One cube can cover a front square and a side square at once. Count the
+      // most such pairs still possible; every other open square needs its own cube.
+      for (const l of openSide) matchOf[l] = -1;
+      let pairs = 0;
+      for (const l of openFront) {
+        visitStamp++;
+        if (tryMatch(l)) pairs++;
+      }
+      need += openFront.length + openSide.length - pairs;
+    }
+    return need;
+  };
+
   const keep = (c: number): void => {
     state[c] = 1;
-    inCount++;
     inList.push(c);
     lineIn[b.lineA[c] as number]!++;
     lineIn[b.lineB[c] as number]!++;
   };
   const unkeep = (c: number): void => {
-    inCount--;
     inList.pop();
     lineIn[b.lineA[c] as number]!--;
     lineIn[b.lineB[c] as number]!--;
@@ -265,89 +330,45 @@ function prove(
       stopped = true;
       return;
     }
-    // How many more cubes are needed at the very least, counting by height.
-    let need = 0;
-    for (const layer of b.layers) {
-      let a = 0;
-      let s = 0;
-      for (const l of layer.front) if (lineIn[l] === 0) a++;
-      for (const l of layer.side) if (lineIn[l] === 0) s++;
-      need += a > s ? a : s;
-    }
-    if (inCount + need >= best) return;
-
-    // Which cubes can still be joined to the first kept cube?
-    firstIn = inList.length > 0 ? (inList[0] as number) : -1;
-    if (firstIn >= 0) {
-      stamp++;
-      seen[firstIn] = stamp;
-      stack.length = 0;
-      stack.push(firstIn);
-      while (stack.length > 0) {
-        const i = stack.pop() as number;
-        for (const m of b.near[i] as number[])
-          if (state[m] !== 0 && seen[m] !== stamp) {
-            seen[m] = stamp;
-            stack.push(m);
-          }
-      }
-      for (const c of inList) if (seen[c] !== stamp) return;
-    }
-    const usable = (c: number): boolean => state[c] === -1 && (firstIn < 0 || seen[c] === stamp);
-
-    // Pick the shadow square that has the fewest cubes left that could cover it.
-    let pick = -1;
-    let pickCount = 1e9;
-    for (let l = 0; l < b.lines.length; l++) {
-      if (lineIn[l] !== 0) continue;
-      let k = 0;
-      for (const c of b.lines[l] as number[]) if (usable(c)) k++;
-      if (k === 0) return;
-      if (k < pickCount) {
-        pickCount = k;
-        pick = l;
+    // Everything that can still be joined on: reach out through undecided cubes.
+    stamp++;
+    const root = inList[0] as number;
+    seen[root] = stamp;
+    stack.length = 0;
+    stack.push(root);
+    const edge: number[] = [];
+    while (stack.length > 0) {
+      const i = stack.pop() as number;
+      const kept = state[i] === 1;
+      for (const m of b.near[i] as number[]) {
+        if (state[m] === 0 || seen[m] === stamp) continue;
+        seen[m] = stamp;
+        stack.push(m);
+        if (kept && state[m] === -1) edge.push(m);
       }
     }
+    // A cube first reached from an undecided cube may still touch a kept one.
+    for (const c of inList)
+      for (const m of b.near[c] as number[])
+        if (state[m] === -1 && !edge.includes(m)) edge.push(m);
 
-    let options: number[];
-    if (pick >= 0) {
-      options = (b.lines[pick] as number[]).filter(usable);
-    } else {
-      // Every shadow square is covered. Is it one piece?
-      stamp++;
-      seen[firstIn] = stamp;
-      stack.length = 0;
-      stack.push(firstIn);
-      let reached = 1;
-      const edge: number[] = [];
-      while (stack.length > 0) {
-        const i = stack.pop() as number;
-        for (const m of b.near[i] as number[]) {
-          if (seen[m] === stamp) continue;
-          if (state[m] === 1) {
-            seen[m] = stamp;
-            reached++;
-            stack.push(m);
-          } else if (state[m] === -1) {
-            seen[m] = stamp;
-            edge.push(m);
-          }
-        }
-      }
-      if (reached === inCount) {
-        best = inCount;
-        bestCells = inList.slice();
-        return;
-      }
-      if (inCount + 1 >= best) return;
-      // Not one piece yet: one of the cubes touching the first piece must be kept.
-      options = edge;
+    const need = stillNeeded();
+    if (need < 0) return;
+    if (inList.length + need >= best) return;
+    if (need === 0) {
+      best = inList.length;
+      bestCells = inList.slice();
+      return;
     }
+    // Most useful cubes first: ones that cover two open shadow squares, then one.
+    const worth = (c: number): number =>
+      (lineIn[b.lineA[c] as number] === 0 ? 1 : 0) + (lineIn[b.lineB[c] as number] === 0 ? 1 : 0);
+    edge.sort((x, y) => worth(y) - worth(x));
 
-    // Try each option in turn. Once an option has been fully explored, it is
-    // ruled out for the options after it, so no sculpture is looked at twice.
+    // Try each touching cube in turn. Once one has been fully explored it is
+    // ruled out for the ones after it, so no sculpture is looked at twice.
     let tried = 0;
-    for (const c of options) {
+    for (const c of edge) {
       keep(c);
       search();
       unkeep(c);
@@ -355,10 +376,22 @@ function prove(
       tried++;
       if (stopped) break;
     }
-    for (let i = 0; i < tried; i++) state[options[i] as number] = -1;
+    for (let i = 0; i < tried; i++) state[edge[i] as number] = -1;
   };
 
-  search();
+  // Some cube of the smallest shadow square must be kept: try each as the first cube.
+  let first = b.lines[0] as number[];
+  for (const l of b.lines) if (l.length < first.length) first = l;
+  let tried = 0;
+  for (const c of first) {
+    keep(c);
+    search();
+    unkeep(c);
+    state[c] = 0;
+    tried++;
+    if (stopped) break;
+  }
+  for (let i = 0; i < tried; i++) state[first[i] as number] = -1;
   return { best, cells: bestCells, finished: !stopped, nodes };
 }
 

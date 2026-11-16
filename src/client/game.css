@@ -119,6 +119,8 @@ body {
 }
 
 .hint {
+  min-height: 22px;
+  transition: opacity 350ms ease;
   position: fixed;
   left: 12px;
   right: 12px;
@@ -155,4 +157,8 @@ body {
   font-style: italic;
   color: #c9d3d6;
   pointer-events: none;
+}
+
+.hint.faded {
+  opacity: 0;
 }

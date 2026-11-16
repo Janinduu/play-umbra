@@ -87,7 +87,7 @@ for (let day = 0; day < DAYS; day++) {
   recent.push(pick.a.name, pick.b.name);
   while (recent.length > 8) recent.shift();
 
-  const solved = solve(pick.puzzle, { rounds: 6000, nodeLimit: size === 5 ? 3_000_000 : 30_000_000 });
+  const solved = solve(pick.puzzle, { rounds: 6000, nodeLimit: size === 5 ? 12_000_000 : 30_000_000 });
   if (!solved.proven) unproven++;
   out.push(
     `  { size: ${size}, front: ${JSON.stringify(pick.a.rows)}, side: ${JSON.stringify(pick.b.rows)}, ` +
