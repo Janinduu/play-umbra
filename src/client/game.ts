@@ -990,6 +990,8 @@ shareButton.addEventListener('click', () => {
   // Show the exact words first. The stars only mean "bold" on Reddit, so they are left out here.
   byId('share-text').textContent = shareText(myResult, myStreak).replace(/\*\*/g, '');
   byId('share-note').textContent = SHARE_NOTE;
+  // At least as tall as the result card underneath, so the card does not peek out above it.
+  shareSheet.style.minHeight = resultSheet.offsetHeight + 'px';
   shareSheet.hidden = false;
 });
 byId('share-no').addEventListener('click', () => {

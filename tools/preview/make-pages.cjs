@@ -45,7 +45,10 @@ function stub(mode, day) {
     Storage.prototype.getItem = function (k) { return k === 'umbra-test-day' ? ${JSON.stringify(String(day))} : get.call(this, k); };
     if (window.__mode === 'no3d') HTMLCanvasElement.prototype.getContext = function () { return null; };
   `;
-  return '<script>' + code + '</script>';
+  // Sheets slide in over a fifth of a second. A picture taken by a hidden browser can
+  // catch them halfway, half see-through. Skipping the slide shows the finished state.
+  const still = '<style>.sheet{animation:none!important}</style>';
+  return still + '<script>' + code + '</script>';
 }
 
 /** A script that plays for us: taps cubes until one chips, then Done, then Finish. */
