@@ -16,6 +16,7 @@ import { pagePlay } from './day';
 import { setUpMaker } from './make';
 import type {
   BestResponse,
+  ShareResponse,
   UnmakeResponse,
   DayStats,
   GalleryEntry,
@@ -26,6 +27,7 @@ import type {
   TodayResponse,
 } from '../shared/api';
 import type { Medal } from '../shared/result';
+import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
 
@@ -880,6 +882,9 @@ const nextButton = byId('gallery-next') as HTMLButtonElement;
 const streakBadge = byId('result-streak');
 const makeButton = byId('result-make') as HTMLButtonElement;
 setUpMaker(makeButton);
+const shareButton = byId('result-share') as HTMLButtonElement;
+/** True once this player has shared their result on this puzzle. One share per puzzle. */
+let alreadyShared = false;
 /** Days in a row I have finished, today included. 0 when nothing is saved. */
 let myStreak = 0;
 
@@ -922,6 +927,9 @@ function renderCard(): void {
   if (view === 'best') galleryButton.hidden = true;
   // Making a puzzle is for players whose result is saved, so it carries their name.
   makeButton.hidden = !resultSaved;
+  shareButton.hidden = !resultSaved;
+  shareButton.disabled = alreadyShared;
+  shareButton.textContent = alreadyShared ? 'Shared' : 'Share my result';
   const arrows = inGallery && gallery.length > 1;
   prevButton.hidden = !arrows;
   nextButton.hidden = !arrows;
@@ -970,6 +978,44 @@ function showResult(
   lastTouch = performance.now();
   kick();
 }
+
+// ----- Share my result: one separate, clearly labelled step. Nothing is posted without it. -----
+
+const shareSheet = byId('share');
+const shareYes = byId('share-yes') as HTMLButtonElement;
+const SHARE_NOTE = 'This posts a comment with your Reddit name under this post. Only if you tap "Post comment".';
+
+shareButton.addEventListener('click', () => {
+  if (!myResult || alreadyShared) return;
+  // Show the exact words first. The stars only mean "bold" on Reddit, so they are left out here.
+  byId('share-text').textContent = shareText(myResult, myStreak).replace(/\*\*/g, '');
+  byId('share-note').textContent = SHARE_NOTE;
+  shareSheet.hidden = false;
+});
+byId('share-no').addEventListener('click', () => {
+  shareSheet.hidden = true;
+});
+shareYes.addEventListener('click', () => {
+  void (async () => {
+    shareYes.disabled = true;
+    shareYes.textContent = 'Posting\u2026';
+    try {
+      const data = await ask<ShareResponse>('/api/share', { day: dayNumber });
+      if (data.ok) {
+        alreadyShared = true;
+        shareSheet.hidden = true;
+        renderCard();
+      } else {
+        byId('share-note').textContent = data.message || 'Could not post the comment. Try again.';
+      }
+    } catch {
+      byId('share-note').textContent = 'No connection. Nothing was posted. Try again.';
+    } finally {
+      shareYes.disabled = false;
+      shareYes.textContent = 'Post comment';
+    }
+  })();
+});
 
 // See a best answer. Only after Done, so it can never help with today's puzzle.
 async function toggleBest(): Promise<void> {
@@ -1217,6 +1263,7 @@ async function loadToday(attempt = 0): Promise<void> {
     if (typeof data.goal !== 'number') throw new Error('no answer');
     loggedIn = data.loggedIn !== false;
     unmakeButton.hidden = !data.mine;
+    alreadyShared = data.shared === true;
     if (data.goal < bestKnown) {
       bestKnown = data.goal;
       bestLabel.textContent = String(bestKnown);

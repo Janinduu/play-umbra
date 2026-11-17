@@ -38,6 +38,8 @@ export type TodayResponse = {
   players: number;
   /** True on a player-made puzzle when this player is the one who made it. */
   mine: boolean;
+  /** True when this player already shared their result on this puzzle as a comment. */
+  shared: boolean;
   /** Days in a row this player has finished, counting today or yesterday as the end. 0 for none. */
   streak: number;
 };
@@ -62,6 +64,9 @@ export type MakeResponse = { ok: true; url: string } | { ok: false; message: str
 
 /** The answer to "delete my puzzle". */
 export type UnmakeResponse = { ok: true } | { ok: false; message: string };
+
+/** The answer to "share my result". */
+export type ShareResponse = { ok: true } | { ok: false; message: string };
 
 export type DoneRequest = { day: number; kept: number[] };
 

@@ -128,6 +128,13 @@ const OPEN_MAKER = `<script>
   }, 3200);
 </script>`;
 add('all', 'game-result', head(game, 'done', 0), 393, 621);
+add(
+  'all',
+  'share-sheet',
+  tail(head(game, 'done', 0), '<script>setTimeout(()=>document.getElementById("result-share").click(),3200)</script>'),
+  393,
+  621
+);
 add('all', 'maker-empty', tail(head(game, 'done', 0), OPEN_MAKER), 393, 621);
 add(
   'all',

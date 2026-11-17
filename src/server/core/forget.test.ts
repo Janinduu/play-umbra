@@ -12,6 +12,7 @@ import {
   recordKey,
   resultKey,
   spreadKey,
+  stickyKey,
   streakKey,
 } from './keys';
 
@@ -74,6 +75,7 @@ function scene(): Scene {
     const post = 't3_puzzle' + id;
     s.put(postInfoKey(post), JSON.stringify({ kind: 'custom', id, drawing: 'drawing-' + id }));
     s.put(customBestKey(id), '[1,2,3]');
+    s.put(stickyKey(post), 't1_results' + id);
     s.put(goalKey('c' + id), '9');
     s.put(recordKey('c' + id), '[1,2]');
     s.put(spreadKey('c' + id), 'spread');
@@ -105,6 +107,7 @@ test('deleting a player-made puzzle forgets everything about it, and nothing els
     resultKey('c7', 't2_anna'),
     resultKey('c7', 't2_ben'),
     spreadKey('c7'),
+    stickyKey('t3_puzzle7'),
   ].sort());
   // Puzzle 8 is untouched, still on the list of puzzles, and its drawing is still taken.
   assert.equal(await s.get(resultKey('c8', 't2_anna')), '{"name":"t2_anna"}');

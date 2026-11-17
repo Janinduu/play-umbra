@@ -189,11 +189,22 @@
         </button>
       </div>
       <div class="result-foot">
-        <button class="quiet" id="result-make" type="button" hidden>Make your own puzzle</button>
+        <button class="quiet" id="result-share" type="button" hidden>Share my result</button>
+        <button class="quiet" id="result-make" type="button" hidden>Make your own</button>
       </div>
       <div class="test-row">
         <button class="test" id="result-again" type="button">Test: play again</button>
         <button class="test" id="result-fill" type="button">Test: add pretend players</button>
+      </div>
+    </div>
+    <!-- "Share my result": a separate step that shows the exact words before anything is posted. -->
+    <div class="sheet" id="share" hidden>
+      <p class="sheet-title">Share your result?</p>
+      <p class="share-text" id="share-text"></p>
+      <p class="sheet-note" id="share-note"></p>
+      <div class="sheet-buttons">
+        <button class="plain" id="share-no" type="button">Not now</button>
+        <button class="main" id="share-yes" type="button">Post comment</button>
       </div>
     </div>
     <!-- After Done this takes the place of the Undo and Done buttons. -->

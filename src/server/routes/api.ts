@@ -11,7 +11,10 @@ import {
   makerPostsKey,
   recordKey,
   resultKey,
+  sharedCommentKey,
+  sharedKey,
   spreadKey,
+  stickyKey,
   streakKey,
   trophyKey,
   type Key,
@@ -25,6 +28,7 @@ import {
   type GalleryEntry,
   type GalleryResponse,
   type PlayerResult,
+  type ShareResponse,
   type TodayResponse,
 } from '../../shared/api';
 import { draftPuzzle, readCustomPost, type CustomPost } from '../../shared/custom';
@@ -32,6 +36,7 @@ import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
 import { flairText, readTrophies } from '../../shared/flair';
 import { checkRemove, fullBlock, type Puzzle } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
+import { RESULTS_COMMENT, shareText } from '../../shared/share';
 import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
 
 export const api = new Hono();
@@ -164,6 +169,7 @@ api.get('/today', async (c) => {
     players,
     streak,
     mine,
+    shared: !!userId && !!(await redis.get(sharedKey(day, userId))),
   });
 });
 
@@ -276,6 +282,63 @@ api.post('/done', async (c) => {
     stats: await statsFor(day, fresh.cubes),
     streak: streakOn(streak, play.day ?? today),
   });
+});
+
+// "Share my result": the player asked, in a separate and clearly labelled step, to
+// put their result into this post's comments. The game writes the words; the
+// player types nothing. It goes under one pinned "Results" comment, never at the
+// top level, so the comments stay free for talk.
+api.post('/share', async (c) => {
+  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
+  const play = whichPlay(body.day);
+  const userId = context.userId;
+  const postId = context.postId;
+  if (!userId || !postId) {
+    return c.json<ShareResponse>({ ok: false, message: 'Log in to Reddit to share.' }, 401);
+  }
+  const stored = readResult(await redis.get(resultKey(play.key, userId)));
+  if (!stored) return c.json<ShareResponse>({ ok: false, message: 'Finish the puzzle first.' }, 400);
+  // Once per player per puzzle.
+  if (await redis.get(sharedKey(play.key, userId))) return c.json<ShareResponse>({ ok: true });
+
+  try {
+    const streak =
+      play.day !== null ? streakOn(parseStreak(await redis.get(streakKey(userId))), play.day) : 0;
+    const text = shareText(stored, streak);
+
+    // The pinned "Results" comment is made the first time someone shares on a post.
+    let parent = await redis.get(stickyKey(postId));
+    if (!parent) {
+      const results = await reddit.submitComment({ id: postId, text: RESULTS_COMMENT, runAs: 'APP' });
+      await results.distinguish(true);
+      parent = results.id;
+      await redis.set(stickyKey(postId), parent);
+    }
+
+    // Under the player's own name where Reddit allows it. Until Reddit has approved
+    // the game, it only allows that for the game's owner; for everyone else the
+    // game's account posts the line with the player's name in front.
+    let comment;
+    try {
+      comment = await reddit.submitComment({ id: parent as `t1_${string}`, text, runAs: 'USER' });
+    } catch (error) {
+      console.error(`Sharing as the player was refused, using the game's account: ${error}`);
+      const name = stored.name ?? (await reddit.getCurrentUsername()) ?? 'a player';
+      comment = await reddit.submitComment({
+        id: parent as `t1_${string}`,
+        text: 'u/' + name + ' \u00b7 ' + text,
+        runAs: 'APP',
+      });
+    }
+    await redis.set(sharedKey(play.key, userId), comment.id, { expiration: keepUntil() });
+    await redis.set(sharedCommentKey(comment.id), JSON.stringify({ key: play.key, userId }), {
+      expiration: keepUntil(),
+    });
+    return c.json<ShareResponse>({ ok: true });
+  } catch (error) {
+    console.error(`Sharing a result failed: ${error}`);
+    return c.json<ShareResponse>({ ok: false, message: 'Could not post the comment. Try again.' }, 500);
+  }
 });
 
 // One best sculpture for the day. Only for a player whose result is already saved,

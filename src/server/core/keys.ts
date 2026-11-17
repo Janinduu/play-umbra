@@ -33,6 +33,10 @@ export const streakKey = (userId: string): string => `streak:${userId}`;
 export const trophyKey = (userId: string): string => `trophies:${userId}`;
 /** The posts a player made, so they can delete their own puzzles. */
 export const makerPostsKey = (userId: string): string => `makes:${userId}`;
+/** The comment in which a player shared their result on a puzzle. Stops a second share. */
+export const sharedKey = (key: Key, userId: string): string => `shared:${key}:${userId}`;
+/** For a shared comment: whose it is and for which puzzle, so deleting the comment clears the line above. Forgotten after 30 days. */
+export const sharedCommentKey = (commentId: string): string => `sharedc:${commentId}`;
 /** One puzzle per player per day. Forgotten after two days. */
 export const madeTodayKey = (userId: string, day: number): string => `made:${userId}:${day}`;
 
@@ -40,6 +44,8 @@ export const madeTodayKey = (userId: string, day: number): string => `made:${use
 
 /** Which post belongs to a day. Also the guard against making two posts for one day. */
 export const dayPostKey = (day: number): string => `post:${day}`;
+/** The pinned "Results" comment of a post, which shared results are placed under. */
+export const stickyKey = (postId: string): string => `sticky:${postId}`;
 /** What a post is: a day's post or a player-made puzzle. Lets us clean up when the post is deleted. */
 export const postInfoKey = (postId: string): string => `postinfo:${postId}`;
 export type PostInfo = { kind: 'daily'; day: number } | { kind: 'custom'; id: number; drawing: string };

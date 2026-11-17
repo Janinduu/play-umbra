@@ -14,6 +14,7 @@ import {
   recordKey,
   resultKey,
   spreadKey,
+  stickyKey,
   type PostInfo,
 } from './keys';
 
@@ -64,6 +65,6 @@ export async function forgetPostIn(store: Store, postId: string): Promise<'daily
     await store.hDel(CUSTOM_SEEN_KEY, [info.drawing]);
     await store.zRem(CUSTOM_POSTS_KEY, [postId]);
   }
-  await store.del(postInfoKey(postId));
+  await store.del(postInfoKey(postId), stickyKey(postId));
   return info.kind;
 }
