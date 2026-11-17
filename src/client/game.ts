@@ -950,10 +950,12 @@ function showResult(
   confirmSheet.hidden = true;
   window.clearTimeout(hintTimer);
 
+  // A player-made puzzle is not tied to a day, so its lines do not say "today".
+  const today = play.day === null ? '' : ' today';
   if (!saved) myLine = 'Log in to Reddit to save your result.';
-  else if (stats.beat !== null && stats.beat > 0) myLine = 'Better than ' + stats.beat + '% of players today';
-  else if (stats.players > 1) myLine = stats.players + ' players have finished today';
-  else myLine = 'You are the first to finish today.';
+  else if (stats.beat !== null && stats.beat > 0) myLine = 'Better than ' + stats.beat + '% of players' + today;
+  else if (stats.players > 1) myLine = stats.players + ' players have finished' + today;
+  else myLine = play.day === null ? 'You are the first to finish this one.' : 'You are the first to finish today.';
   showCountdown();
 
   document.body.classList.add('finished');

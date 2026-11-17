@@ -24,14 +24,32 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
   // The left wall carries the "side" shadow, the right wall the "front" one, as in the game.
   const grids = { side: byId('grid-side'), front: byId('grid-front') };
   type Wall = keyof typeof grids;
+  /** dark[wall][z][i]: z counts up from the floor, i counts away from the corner. */
+  type Drawing = Record<Wall, boolean[][]>;
 
   let size = 4;
-  /** dark[wall][z][i]: z counts up from the floor, i counts away from the corner. */
-  let dark: Record<Wall, boolean[][]> = { side: [], front: [] };
+  /** One drawing per size, so switching size and back loses nothing. Only Clear wipes one. */
+  const drawings = new Map<number, Drawing>();
   let busy = false;
+  let ready = false;
+  /** How far the model is turned, in radians. */
+  let turn = 0;
+  /** The line shown last, so the box only shakes when the problem changes. */
+  let lastLine = '';
 
-  function blank(): boolean[][] {
-    return Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
+  function blank(): Drawing {
+    const wall = (): boolean[][] =>
+      Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
+    return { side: wall(), front: wall() };
+  }
+
+  function drawing(): Drawing {
+    let d = drawings.get(size);
+    if (!d) {
+      d = blank();
+      drawings.set(size, d);
+    }
+    return d;
   }
 
   /** The drawing in the form the server wants: rows of '#' and '.', top row first. */
@@ -40,7 +58,8 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
       Array.from({ length: size }, (_, r) =>
         (wall[size - 1 - r] ?? []).map((on) => (on ? '#' : '.')).join('')
       );
-    return { size, front: rows(dark.front), side: rows(dark.side) };
+    const d = drawing();
+    return { size, front: rows(d.front), side: rows(d.side) };
   }
 
   function buildGrids(): void {
@@ -59,29 +78,47 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
     }
   }
 
+  function drawModel(): void {
+    const puzzle = draftPuzzle(draft());
+    drawRoom(room, puzzle, fullBlock(puzzle), turn);
+  }
+
+  /** Make the box jump and shake once, so the eye goes to it. */
+  function shake(): void {
+    status.classList.remove('shake');
+    // Reading the width makes the browser start the movement again from the top.
+    void status.offsetWidth;
+    status.classList.add('shake');
+  }
+
   function refresh(): void {
+    const d = drawing();
     for (const wall of ['side', 'front'] as Wall[])
       for (const cell of Array.from(grids[wall].children) as HTMLElement[]) {
-        const on = !!dark[wall][Number(cell.dataset.z)]?.[Number(cell.dataset.i)];
+        const on = !!d[wall][Number(cell.dataset.z)]?.[Number(cell.dataset.i)];
         cell.classList.toggle('dark', on);
       }
     for (const b of Array.from(sizeRow.children) as HTMLElement[]) {
       b.classList.toggle('chosen', b.dataset.size === String(size));
     }
-    const d = draft();
-    const puzzle = draftPuzzle(d);
-    drawRoom(room, puzzle, fullBlock(puzzle));
-    const check = checkDraft(d, LIVE_ROUNDS);
-    postButton.disabled = busy || !check.ok;
+    drawModel();
+    const check = checkDraft(draft(), LIVE_ROUNDS);
+    ready = check.ok;
+    postButton.classList.toggle('off', !ready);
+    // An empty drawing is not a mistake yet: it gets a plain hint, no warning colours.
+    const hint = !check.ok && check.reason === 'empty';
     status.classList.toggle('good', check.ok);
-    status.textContent = check.ok
-      ? 'Ready: a block of ' + check.start + ' cubes. Goal: ' + check.goal + ' or fewer.'
+    status.classList.toggle('bad', !check.ok && !hint);
+    const line = check.ok
+      ? 'Ready! ' + check.start + ' cubes · goal ' + check.goal
       : PROBLEM_TEXT[check.reason];
+    status.textContent = line;
+    if (!check.ok && !hint && line !== lastLine) shake();
+    lastLine = line;
   }
 
-  function reset(newSize: number): void {
+  function choose(newSize: number): void {
     size = newSize;
-    dark = { side: blank(), front: blank() };
     buildGrids();
     refresh();
   }
@@ -93,7 +130,7 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
     const paintAt = (x: number, y: number): void => {
       const cell = document.elementFromPoint(x, y);
       if (!(cell instanceof HTMLElement) || cell.parentElement !== grid) return;
-      const row = dark[wall][Number(cell.dataset.z)];
+      const row = drawing()[wall][Number(cell.dataset.z)];
       const i = Number(cell.dataset.i);
       if (!row || row[i] === undefined) return;
       if (painting === null) painting = !row[i];
@@ -119,26 +156,55 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
     grid.addEventListener('pointerleave', stop);
   }
 
+  // Turning the model: drag sideways on it, as in the game.
+  let turnFrom: number | null = null;
+  room.addEventListener('pointerdown', (e) => {
+    turnFrom = e.clientX;
+  });
+  room.addEventListener('pointermove', (e) => {
+    if (turnFrom === null || e.buttons === 0) return;
+    turn -= (e.clientX - turnFrom) * 0.012;
+    turnFrom = e.clientX;
+    drawModel();
+  });
+  const stopTurn = (): void => {
+    turnFrom = null;
+  };
+  room.addEventListener('pointerup', stopTurn);
+  room.addEventListener('pointercancel', stopTurn);
+  room.addEventListener('pointerleave', stopTurn);
+
   for (const s of DRAFT_SIZES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'quiet';
     b.dataset.size = String(s);
     b.textContent = s + ' × ' + s;
-    b.addEventListener('click', () => reset(s));
+    b.addEventListener('click', () => choose(s));
     sizeRow.appendChild(b);
   }
-  byId('maker-clear').addEventListener('click', () => reset(size));
+  // Clear wipes only the size on screen. The other sizes keep their drawings.
+  byId('maker-clear').addEventListener('click', () => {
+    drawings.set(size, blank());
+    refresh();
+  });
 
   openButton.addEventListener('click', () => {
     screen.hidden = false;
-    if (dark.side.length === 0) reset(size);
+    choose(size);
   });
   byId('maker-close').addEventListener('click', () => {
     screen.hidden = true;
   });
 
   postButton.addEventListener('click', () => {
+    if (busy) return;
+    if (!ready) {
+      // Not ready: point at what is wrong instead of doing nothing.
+      status.classList.add('bad');
+      shake();
+      return;
+    }
     void (async () => {
       busy = true;
       postButton.disabled = true;
@@ -151,10 +217,14 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
           return;
         }
         status.classList.remove('good');
+        status.classList.add('bad');
         status.textContent = data.message || 'The puzzle could not be posted. Try again.';
+        shake();
       } catch {
         status.classList.remove('good');
+        status.classList.add('bad');
         status.textContent = 'No connection. Your drawing is safe here. Try again.';
+        shake();
       } finally {
         busy = false;
         postButton.textContent = 'Post my puzzle';

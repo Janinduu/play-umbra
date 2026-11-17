@@ -25,63 +25,84 @@ const COLORS = {
 
 type Point = [number, number, number];
 
-/** Where a point of the room lands on the flat picture. x and y run along the floor, z is up. */
-function flat(p: Point): string {
-  const x = (p[0] - p[1]) * ACROSS;
-  const y = (p[0] + p[1]) * 0.5 - p[2];
-  return x.toFixed(3) + ',' + y.toFixed(3);
-}
-
-function shape(parent: Element, fill: string, points: Point[], edge?: string): void {
-  const el = document.createElementNS(SVG, 'polygon');
-  el.setAttribute('points', points.map(flat).join(' '));
-  el.setAttribute('fill', fill);
-  el.setAttribute('stroke-linejoin', 'round');
-  if (edge) {
-    el.setAttribute('stroke', edge);
-    el.setAttribute('stroke-width', edge === COLORS.edge ? '0.035' : '0.03');
-  }
-  parent.appendChild(el);
-}
-
-/** Draw the room, the two shadows the puzzle asks for, and the cubes of a sculpture. */
-export function drawRoom(room: SVGSVGElement, puzzle: Puzzle, sculpture: Sculpture): void {
+/**
+ * Draw the room, the two shadows the puzzle asks for, and the cubes of a sculpture.
+ * `turn` spins the room around its middle, in radians. 0 is the view the game starts with.
+ */
+export function drawRoom(room: SVGSVGElement, puzzle: Puzzle, sculpture: Sculpture, turn = 0): void {
   const size = puzzle.size;
   const gap = size;
   const span = size * 2 + 0.5;
   const wallHeight = size + 0.6;
   const pad = 0.15;
+  const mid = span / 2;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+
+  /** Where a point of the room lands on the flat picture. x and y run along the floor, z is up. */
+  const flat = (p: Point): string => {
+    const dx = p[0] - mid;
+    const dy = p[1] - mid;
+    const x = dx * cos - dy * sin;
+    const y = dx * sin + dy * cos;
+    return ((x - y) * ACROSS).toFixed(3) + ',' + ((x + y) * 0.5 - p[2]).toFixed(3);
+  };
+  const shape = (fill: string, points: Point[], edge?: string): void => {
+    const el = document.createElementNS(SVG, 'polygon');
+    el.setAttribute('points', points.map(flat).join(' '));
+    el.setAttribute('fill', fill);
+    el.setAttribute('stroke-linejoin', 'round');
+    if (edge) {
+      el.setAttribute('stroke', edge);
+      el.setAttribute('stroke-width', edge === COLORS.edge ? '0.035' : '0.03');
+    }
+    room.appendChild(el);
+  };
+
+  // Which way the viewer looks from, along the floor. It decides which walls and
+  // which sides of the cubes can be seen.
+  const fromX = cos + sin;
+  const fromY = cos - sin;
+
   room.replaceChildren();
+  // The same frame for every turn, so the room does not jump while it spins.
   room.setAttribute(
     'viewBox',
-    [-span * ACROSS - pad, -wallHeight - pad, span * ACROSS * 2 + pad * 2, wallHeight + span + pad * 2].join(' ')
+    [-span * ACROSS - pad, -mid - wallHeight - pad, span * ACROSS * 2 + pad * 2, span + wallHeight + pad * 2].join(' ')
   );
 
-  shape(room, COLORS.floor, [
+  shape(COLORS.floor, [
     [0, 0, 0],
     [span, 0, 0],
     [span, span, 0],
     [0, span, 0],
   ]);
-  shape(room, COLORS.wallLeft, [
-    [0, 0, 0],
-    [0, span, 0],
-    [0, span, wallHeight],
-    [0, 0, wallHeight],
-  ]);
-  shape(room, COLORS.wallRight, [
-    [0, 0, 0],
-    [span, 0, 0],
-    [span, 0, wallHeight],
-    [0, 0, wallHeight],
-  ]);
+  // A wall is only drawn while we look at its front. Seen from behind it is left
+  // out, as in the game, so it never hides the block.
+  const leftWall = fromX > 0.02;
+  const rightWall = fromY > 0.02;
+  if (leftWall) {
+    shape(COLORS.wallLeft, [
+      [0, 0, 0],
+      [0, span, 0],
+      [0, span, wallHeight],
+      [0, 0, wallHeight],
+    ]);
+  }
+  if (rightWall) {
+    shape(COLORS.wallRight, [
+      [0, 0, 0],
+      [span, 0, 0],
+      [span, 0, wallHeight],
+      [0, 0, wallHeight],
+    ]);
+  }
   // The outline of a shadow square has the square's own colour, so no hairlines show between squares.
   for (let z = 0; z < size; z++)
     for (let i = 0; i < size; i++) {
       const a = gap + i;
-      if (puzzle.side[z]?.[i]) {
+      if (leftWall && puzzle.side[z]?.[i]) {
         shape(
-          room,
           COLORS.shade,
           [
             [0, a, z],
@@ -92,9 +113,8 @@ export function drawRoom(room: SVGSVGElement, puzzle: Puzzle, sculpture: Sculptu
           COLORS.shade
         );
       }
-      if (puzzle.front[z]?.[i]) {
+      if (rightWall && puzzle.front[z]?.[i]) {
         shape(
-          room,
           COLORS.shade,
           [
             [a, 0, z],
@@ -106,7 +126,7 @@ export function drawRoom(room: SVGSVGElement, puzzle: Puzzle, sculpture: Sculptu
         );
       }
     }
-  shape(room, COLORS.foot, [
+  shape(COLORS.foot, [
     [gap, gap, 0],
     [gap + size, gap, 0],
     [gap + size, gap + size, 0],
@@ -114,39 +134,40 @@ export function drawRoom(room: SVGSVGElement, puzzle: Puzzle, sculpture: Sculptu
   ]);
 
   // The cubes, far ones first, so near ones cover them.
-  const cells: { x: number; y: number; z: number }[] = [];
+  const cells: { x: number; y: number; z: number; near: number }[] = [];
   for (let z = 0; z < size; z++)
     for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) if (sculpture[cellIndex(size, x, y, z)]) cells.push({ x, y, z });
-  cells.sort((a, b) => a.x + a.y + a.z - (b.x + b.y + b.z));
+      for (let x = 0; x < size; x++)
+        if (sculpture[cellIndex(size, x, y, z)]) cells.push({ x, y, z, near: x * fromX + y * fromY + z });
+  cells.sort((a, b) => a.near - b.near);
   for (const c of cells) {
     const x = gap + c.x;
     const y = gap + c.y;
     const z = c.z;
+    // Of each pair of opposite sides, only the one turned toward the viewer is drawn.
+    const sideY = fromY > 0 ? y + 1 : y;
     shape(
-      room,
       COLORS.left,
       [
-        [x, y + 1, z],
-        [x + 1, y + 1, z],
-        [x + 1, y + 1, z + 1],
-        [x, y + 1, z + 1],
+        [x, sideY, z],
+        [x + 1, sideY, z],
+        [x + 1, sideY, z + 1],
+        [x, sideY, z + 1],
       ],
       COLORS.edge
     );
+    const sideX = fromX > 0 ? x + 1 : x;
     shape(
-      room,
       COLORS.right,
       [
-        [x + 1, y, z],
-        [x + 1, y + 1, z],
-        [x + 1, y + 1, z + 1],
-        [x + 1, y, z + 1],
+        [sideX, y, z],
+        [sideX, y + 1, z],
+        [sideX, y + 1, z + 1],
+        [sideX, y, z + 1],
       ],
       COLORS.edge
     );
     shape(
-      room,
       COLORS.top,
       [
         [x, y, z + 1],

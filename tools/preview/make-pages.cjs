@@ -111,6 +111,20 @@ const OPEN_MAKER = `<script>
       paint('grid-front', window.__draw.front);
       paint('grid-side', window.__draw.side);
     }
+    // Switch to another size and back: the drawing must still be there.
+    if (window.__swap) {
+      document.querySelector('#maker-sizes [data-size="5"]').click();
+      document.querySelector('#maker-sizes [data-size="4"]').click();
+    }
+    // Drag the model sideways to turn it.
+    if (window.__turn) {
+      const m = document.getElementById('maker-room');
+      const r = m.getBoundingClientRect();
+      const at = (x) => ({ clientX: r.left + x, clientY: r.top + r.height / 2, bubbles: true, buttons: 1 });
+      m.dispatchEvent(new PointerEvent('pointerdown', at(60)));
+      m.dispatchEvent(new PointerEvent('pointermove', at(60 + window.__turn)));
+      m.dispatchEvent(new PointerEvent('pointerup', at(60 + window.__turn)));
+    }
   }, 3200);
 </script>`;
 add('all', 'game-result', head(game, 'done', 0), 393, 621);
@@ -120,7 +134,7 @@ add(
   'maker-drawn',
   tail(
     head(game, 'done', 0),
-    '<script>window.__draw={front:[".##.","####","####","#..#"],side:[".##.","####",".##.",".##."]}</script>' +
+    '<script>window.__swap=true;window.__draw={front:[".##.","####","####","#..#"],side:[".##.","####",".##.",".##."]}</script>' +
       OPEN_MAKER
   ),
   393,
@@ -132,6 +146,18 @@ add(
   tail(
     head(game, 'done', 0),
     '<script>window.__draw={front:["####","####","....","...."],side:["....","####","####","####"]}</script>' +
+      OPEN_MAKER
+  ),
+  393,
+  621
+);
+
+add(
+  'all',
+  'maker-turned',
+  tail(
+    head(game, 'done', 0),
+    '<script>window.__turn=140;window.__draw={front:[".##.","####","####","#..#"],side:[".##.","####",".##.",".##."]}</script>' +
       OPEN_MAKER
   ),
   393,

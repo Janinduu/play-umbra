@@ -14,6 +14,7 @@ import {
 } from '../../shared/api';
 import { draftPuzzle, readCustomPost, type CustomPost } from '../../shared/custom';
 import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
+import { flairText, readTrophies } from '../../shared/flair';
 import { checkRemove, fullBlock, type Puzzle } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
 import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
@@ -43,6 +44,8 @@ const galleryKey = (day: Key): string => `gallery:${day}`;
 const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
 /** A player's days in a row. Forgotten 30 days after they last played. */
 const streakKey = (userId: string): string => `streak:${userId}`;
+/** How many trophies of each kind a player has won on daily puzzles. Forgotten 30 days after they last played. */
+const trophyKey = (userId: string): string => `trophies:${userId}`;
 /** How many sculptures the gallery shows. */
 const GALLERY_MAX = 24;
 
@@ -244,6 +247,24 @@ api.post('/done', async (c) => {
   if (play.day !== null && (ALLOW_TEST_DAY || play.day === today)) {
     streak = streakAfter(streak, play.day);
     await redis.set(streakKey(userId), JSON.stringify(streak), { expiration: keepUntil() });
+  }
+  // The badge next to the player's name in this community: streak and trophies.
+  // Only daily puzzles count toward it. If Reddit refuses, the result still stands.
+  if (play.day !== null && name) {
+    try {
+      if (fresh.medal !== 'none') await redis.hIncrBy(trophyKey(userId), fresh.medal, 1);
+      await redis.expire(trophyKey(userId), KEEP_SECONDS);
+      const trophies = readTrophies(await redis.hGetAll(trophyKey(userId)));
+      await reddit.setUserFlair({
+        subredditName: context.subredditName,
+        username: name,
+        text: flairText(streakOn(streak, play.day), trophies),
+        backgroundColor: '#1D2A33',
+        textColor: 'light',
+      });
+    } catch (error) {
+      console.error(`Setting the badge failed: ${error}`);
+    }
   }
   // A new record: the goal drops for everyone, and this sculpture becomes the day's
   // best answer. Only the cubes are kept there, never who made it.
