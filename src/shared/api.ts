@@ -36,6 +36,8 @@ export type TodayResponse = {
   stats: DayStats | null;
   /** How many players have finished this day so far. */
   players: number;
+  /** True on a player-made puzzle when this player is the one who made it. */
+  mine: boolean;
   /** Days in a row this player has finished, counting today or yesterday as the end. 0 for none. */
   streak: number;
 };
@@ -57,6 +59,9 @@ export type GalleryResponse = { ok: true; entries: GalleryEntry[] } | { ok: fals
 
 /** The answer to "post my puzzle": the address of the new post, or why it was refused. */
 export type MakeResponse = { ok: true; url: string } | { ok: false; message: string };
+
+/** The answer to "delete my puzzle". */
+export type UnmakeResponse = { ok: true } | { ok: false; message: string };
 
 export type DoneRequest = { day: number; kept: number[] };
 

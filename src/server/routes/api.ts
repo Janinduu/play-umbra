@@ -2,6 +2,21 @@ import { Hono } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import { ANSWERS } from '../answers';
 import {
+  KEEP_SECONDS,
+  customBestKey,
+  customKey,
+  galleryKey,
+  goalKey,
+  keepUntil,
+  makerPostsKey,
+  recordKey,
+  resultKey,
+  spreadKey,
+  streakKey,
+  trophyKey,
+  type Key,
+} from '../core/keys';
+import {
   ALLOW_TEST_DAY,
   type BestResponse,
   type DayStats,
@@ -21,31 +36,8 @@ import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
 
 export const api = new Hono();
 
-/** Anything that belongs to a player is forgotten 30 days after it was last touched. */
-const KEEP_SECONDS = 30 * 24 * 60 * 60;
-const keepUntil = (): Date => new Date(Date.now() + KEEP_SECONDS * 1000);
-
-/**
- * What a puzzle's stored things are filed under: the day number for a daily
- * puzzle, or "c" and its number for a puzzle made by a player.
- */
-type Key = number | string;
-
-const resultKey = (day: Key, userId: string): string => `result:${day}:${userId}`;
-/** cube count -> how many players ended there. Holds no names. */
-const spreadKey = (day: Key): string => `spread:${day}`;
-/** The goal after a player beat ours. */
-const goalKey = (day: Key): string => `goal:${day}`;
-/** The cubes of the sculpture that beat ours. Holds no names. */
-const recordKey = (day: Key): string => `record:${day}`;
-/** Who finished the day, in order: fewest cubes first, earlier first among equals. */
-const galleryKey = (day: Key): string => `gallery:${day}`;
 /** Fewest cubes first; among equal scores, whoever finished earlier comes first. */
 const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
-/** A player's days in a row. Forgotten 30 days after they last played. */
-const streakKey = (userId: string): string => `streak:${userId}`;
-/** How many trophies of each kind a player has won on daily puzzles. Forgotten 30 days after they last played. */
-const trophyKey = (userId: string): string => `trophies:${userId}`;
 /** How many sculptures the gallery shows. */
 const GALLERY_MAX = 24;
 
@@ -88,15 +80,12 @@ type Play = {
 function whichPlay(asked: unknown): Play {
   const custom = readCustomPost(context.postData);
   if (custom) {
-    return { key: 'c' + custom.id, puzzle: draftPuzzle(custom), builtGoal: custom.goal, day: null, custom };
+    return { key: customKey(custom.id), puzzle: draftPuzzle(custom), builtGoal: custom.goal, day: null, custom };
   }
   const day = whichDay(asked);
   const { puzzle, info } = puzzleForDay(day);
   return { key: day, puzzle, builtGoal: info.goal, day, custom: null };
 }
-
-/** The best sculpture our own search found for a player-made puzzle. Holds no names. */
-export const customBestKey = (id: number): string => `custom:${id}:best`;
 
 async function goalNow(play: Play): Promise<number> {
   const stored = Number(await redis.get(goalKey(play.key)));
@@ -159,6 +148,13 @@ api.get('/today', async (c) => {
   }
   const stats = result ? await statsFor(day, result.cubes) : null;
   const players = stats ? stats.players : await playersOn(day);
+  // The maker of a player-made puzzle may delete it. Coming here also keeps their
+  // list of puzzles alive for another 30 days.
+  let mine = false;
+  if (userId && play.custom && context.postId) {
+    mine = (await redis.zScore(makerPostsKey(userId), context.postId)) !== undefined;
+    if (mine) await redis.expire(makerPostsKey(userId), KEEP_SECONDS);
+  }
   return c.json<TodayResponse>({
     day: play.day ?? -1,
     loggedIn: !!userId,
@@ -167,6 +163,7 @@ api.get('/today', async (c) => {
     stats,
     players,
     streak,
+    mine,
   });
 });
 

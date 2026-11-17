@@ -1,8 +1,8 @@
 import { reddit, redis } from '@devvit/web/server';
 import { postTitle } from '../../shared/daily';
+import { dayPostKey as postKey } from './keys';
+import { rememberPost } from './tidy';
 
-/** Which post belongs to a day. Also the guard against making two posts for one day. */
-const postKey = (day: number): string => `post:${day}`;
 /** '1' while the daily timer is allowed to make posts. Anything else means off. */
 const SWITCH_KEY = 'daily:on';
 
@@ -39,6 +39,7 @@ export async function ensureDailyPost(day: number): Promise<DailyPost> {
       postData: { day },
     });
     await redis.set(key, post.id);
+    await rememberPost(post.id, { kind: 'daily', day });
     return { id: post.id, created: true };
   } catch (error) {
     await redis.del(key);

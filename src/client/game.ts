@@ -16,6 +16,7 @@ import { pagePlay } from './day';
 import { setUpMaker } from './make';
 import type {
   BestResponse,
+  UnmakeResponse,
   DayStats,
   GalleryEntry,
   GalleryResponse,
@@ -1167,6 +1168,45 @@ fillButton.addEventListener('click', () => {
   });
 });
 
+// ----- "Delete my puzzle": only for the maker of a player-made puzzle -----
+
+const unmakeButton = byId('unmake') as HTMLButtonElement;
+let unmakeTimer = 0;
+unmakeButton.addEventListener('click', () => {
+  // The first tap only asks. The second tap, within five seconds, deletes.
+  if (!unmakeButton.classList.contains('sure')) {
+    unmakeButton.classList.add('sure');
+    unmakeButton.textContent = 'Tap again to delete for everyone';
+    unmakeTimer = window.setTimeout(() => {
+      unmakeButton.classList.remove('sure');
+      unmakeButton.textContent = 'Delete my puzzle';
+    }, 5000);
+    return;
+  }
+  window.clearTimeout(unmakeTimer);
+  unmakeButton.disabled = true;
+  unmakeButton.textContent = 'Deleting\u2026';
+  void (async () => {
+    try {
+      const data = await ask<UnmakeResponse>('/api/unmake', {});
+      if (data.ok) {
+        // The post is gone. Cover the page, so nothing more can be done here.
+        document.body.replaceChildren();
+        const gone = document.createElement('p');
+        gone.className = 'gone-note';
+        gone.textContent = 'Your puzzle is deleted. You can close this.';
+        document.body.appendChild(gone);
+        return;
+      }
+      unmakeButton.textContent = data.message || 'Could not delete. Try again.';
+    } catch {
+      unmakeButton.textContent = 'No connection. Try again.';
+    }
+    unmakeButton.classList.remove('sure');
+    unmakeButton.disabled = false;
+  })();
+});
+
 /**
  * Ask the server about this day: the goal right now, and whether I already
  * finished. With a bad connection it tries a few more times in the background.
@@ -1176,6 +1216,7 @@ async function loadToday(attempt = 0): Promise<void> {
     const data = await ask<TodayResponse>('/api/today?day=' + dayNumber, undefined, 8000);
     if (typeof data.goal !== 'number') throw new Error('no answer');
     loggedIn = data.loggedIn !== false;
+    unmakeButton.hidden = !data.mine;
     if (data.goal < bestKnown) {
       bestKnown = data.goal;
       bestLabel.textContent = String(bestKnown);
