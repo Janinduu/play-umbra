@@ -92,6 +92,52 @@ add(
   621
 );
 
+// "Make your own": the result card with its button, the empty drawing screen, and one with a drawing.
+const OPEN_MAKER = `<script>
+  setTimeout(() => {
+    document.getElementById('result-make').click();
+    const paint = (gridId, rows) => {
+      const grid = document.getElementById(gridId);
+      const size = rows.length;
+      for (const cell of grid.children) {
+        if (rows[size - 1 - Number(cell.dataset.z)][Number(cell.dataset.i)] !== '#') continue;
+        const r = cell.getBoundingClientRect();
+        const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, buttons: 1 };
+        grid.dispatchEvent(new PointerEvent('pointerdown', at));
+        grid.dispatchEvent(new PointerEvent('pointerup', at));
+      }
+    };
+    if (window.__draw) {
+      paint('grid-front', window.__draw.front);
+      paint('grid-side', window.__draw.side);
+    }
+  }, 3200);
+</script>`;
+add('all', 'game-result', head(game, 'done', 0), 393, 621);
+add('all', 'maker-empty', tail(head(game, 'done', 0), OPEN_MAKER), 393, 621);
+add(
+  'all',
+  'maker-drawn',
+  tail(
+    head(game, 'done', 0),
+    '<script>window.__draw={front:[".##.","####","####","#..#"],side:[".##.","####",".##.",".##."]}</script>' +
+      OPEN_MAKER
+  ),
+  393,
+  621
+);
+add(
+  'all',
+  'maker-problem',
+  tail(
+    head(game, 'done', 0),
+    '<script>window.__draw={front:["####","####","....","...."],side:["....","####","####","####"]}</script>' +
+      OPEN_MAKER
+  ),
+  393,
+  621
+);
+
 // The odd situations.
 add('odd', 'odd-offline-finish', tail(head(game, 'offline', 1), PLAY), 393, 621);
 add('odd', 'odd-guest-confirm', tail(head(game, 'guest', 1), '<script>window.__finish=false</script>' + PLAY), 393, 621);

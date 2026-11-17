@@ -186,6 +186,9 @@
           &rsaquo;
         </button>
       </div>
+      <div class="result-foot">
+        <button class="quiet" id="result-make" type="button" hidden>Make your own puzzle</button>
+      </div>
       <div class="test-row">
         <button class="test" id="result-again" type="button">Test: play again</button>
         <button class="test" id="result-fill" type="button">Test: add pretend players</button>
@@ -196,6 +199,31 @@
       <span class="counter-label" id="next-label">next puzzle in</span><span class="next-time" id="result-next"></span>
     </div>
     <canvas id="confetti" hidden></canvas>
+    <!-- "Make your own": paint two shadows, see the block, post it. No typing anywhere. -->
+    <div class="maker" id="maker" hidden>
+      <div class="maker-top">
+        <p class="maker-title">Make a puzzle</p>
+        <button class="quiet" id="maker-close" type="button">Close</button>
+      </div>
+      <svg class="maker-room" id="maker-room" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+      <div class="maker-row">
+        <div class="maker-sizes" id="maker-sizes"></div>
+        <button class="quiet" id="maker-clear" type="button">Clear</button>
+      </div>
+      <div class="maker-walls">
+        <div class="maker-wall">
+          <p>Left wall</p>
+          <div class="maker-grid" id="grid-side"></div>
+        </div>
+        <div class="maker-wall">
+          <p>Right wall</p>
+          <div class="maker-grid" id="grid-front"></div>
+        </div>
+      </div>
+      <p class="maker-status" id="maker-status"></p>
+      <button class="maker-post" id="maker-post" type="button" disabled>Post my puzzle</button>
+      <p class="maker-note">It becomes a post here, with your Reddit name on it.</p>
+    </div>
     <script type="module" src="game.ts" defer></script>
   </body>
 </html>

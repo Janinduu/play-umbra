@@ -1,144 +1,31 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
-import { dayNumberAt, puzzleForDay, shadowNames } from '../shared/daily';
-import { cellIndex, fullBlock, type Sculpture } from '../shared/puzzle';
+import { dayNumberAt } from '../shared/daily';
+import { fullBlock, type Sculpture } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
-import { pageDay } from './day';
+import { pagePlay } from './day';
+import { drawRoom } from './model';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
-// It shows today's puzzle as a small model, drawn with flat shapes by our own code:
-// the block in its corner and both shadows on the walls.
-// This is a stand-in. The real design of this card belongs to step 6 (TASK.md 6.7).
+// It shows the post's puzzle as a small model: the block in its corner and both
+// shadows on the walls.
+// This is a stand-in. The real design of this card belongs to step 6 (TASK.md 6.6b).
 
-const day = pageDay();
-const { puzzle } = puzzleForDay(day);
+const play = pagePlay();
+const { puzzle } = play;
 const size = puzzle.size;
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
-
-byId('day').textContent = 'Daily puzzle #' + (day + 1);
-byId('shadows').textContent = shadowNames(day);
-
-// ----- The model -----
-// Same room as the game: the block stands one block-width from each wall, so the
-// shadows are never hidden behind it. Seen from the same side as the game starts.
-
-const SVG = 'http://www.w3.org/2000/svg';
 const room = document.getElementById('room') as unknown as SVGSVGElement;
-const gap = size;
-const span = size * 2 + 0.5;
-const wallHeight = size + 0.6;
-const ACROSS = Math.cos(Math.PI / 6);
 
-type Point = [number, number, number];
-
-/** Where a point of the room lands on the flat picture. x and y run along the floor, z is up. */
-function flat(p: Point): string {
-  const x = (p[0] - p[1]) * ACROSS;
-  const y = (p[0] + p[1]) * 0.5 - p[2];
-  return x.toFixed(3) + ',' + y.toFixed(3);
+if (play.custom) {
+  byId('day').textContent = 'Player puzzle #' + play.custom.id;
+  byId('shadows').textContent = 'by u/' + play.custom.by;
+} else {
+  byId('day').textContent = 'Daily puzzle #' + ((play.day ?? 0) + 1);
+  // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
+  byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
 }
-
-function shape(parent: Element, kind: string, points: Point[]): void {
-  const el = document.createElementNS(SVG, 'polygon');
-  el.setAttribute('class', kind);
-  el.setAttribute('points', points.map(flat).join(' '));
-  parent.appendChild(el);
-}
-
-const pad = 0.15;
-room.setAttribute(
-  'viewBox',
-  [-span * ACROSS - pad, -wallHeight - pad, span * ACROSS * 2 + pad * 2, wallHeight + span + pad * 2].join(' ')
-);
-
-shape(room, 'floor', [
-  [0, 0, 0],
-  [span, 0, 0],
-  [span, span, 0],
-  [0, span, 0],
-]);
-shape(room, 'wall-left', [
-  [0, 0, 0],
-  [0, span, 0],
-  [0, span, wallHeight],
-  [0, 0, wallHeight],
-]);
-shape(room, 'wall-right', [
-  [0, 0, 0],
-  [span, 0, 0],
-  [span, 0, wallHeight],
-  [0, 0, wallHeight],
-]);
-for (let z = 0; z < size; z++)
-  for (let i = 0; i < size; i++) {
-    const a = gap + i;
-    if (puzzle.side[z]?.[i]) {
-      shape(room, 'shade', [
-        [0, a, z],
-        [0, a + 1, z],
-        [0, a + 1, z + 1],
-        [0, a, z + 1],
-      ]);
-    }
-    if (puzzle.front[z]?.[i]) {
-      shape(room, 'shade', [
-        [a, 0, z],
-        [a + 1, 0, z],
-        [a + 1, 0, z + 1],
-        [a, 0, z + 1],
-      ]);
-    }
-  }
-shape(room, 'foot', [
-  [gap, gap, 0],
-  [gap + size, gap, 0],
-  [gap + size, gap + size, 0],
-  [gap, gap + size, 0],
-]);
-
-const block = document.createElementNS(SVG, 'g');
-room.appendChild(block);
-
-/** Draw the cubes of a sculpture, far ones first, so near ones cover them. */
-function drawBlock(s: Sculpture): void {
-  block.replaceChildren();
-  const cells: { i: number; x: number; y: number; z: number }[] = [];
-  for (let z = 0; z < size; z++)
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const i = cellIndex(size, x, y, z);
-        if (s[i]) cells.push({ i, x, y, z });
-      }
-  cells.sort((a, b) => a.x + a.y + a.z - (b.x + b.y + b.z));
-  for (const c of cells) {
-    const x = gap + c.x;
-    const y = gap + c.y;
-    const z = c.z;
-    const cube = document.createElementNS(SVG, 'g');
-    cube.setAttribute('class', 'cube');
-    shape(cube, 'left', [
-      [x, y + 1, z],
-      [x + 1, y + 1, z],
-      [x + 1, y + 1, z + 1],
-      [x, y + 1, z + 1],
-    ]);
-    shape(cube, 'right', [
-      [x + 1, y, z],
-      [x + 1, y + 1, z],
-      [x + 1, y + 1, z + 1],
-      [x + 1, y, z + 1],
-    ]);
-    shape(cube, 'top', [
-      [x, y, z + 1],
-      [x + 1, y, z + 1],
-      [x + 1, y + 1, z + 1],
-      [x, y + 1, z + 1],
-    ]);
-    block.appendChild(cube);
-  }
-}
-
-drawBlock(fullBlock(puzzle));
+drawRoom(room, puzzle, fullBlock(puzzle));
 
 // ----- The button and the line under it -----
 
@@ -152,14 +39,14 @@ const TROPHY: Record<Medal, string> = { gold: 'Gold', silver: 'Silver', bronze: 
 /** Ask the server how this player and everyone else is doing, and say it in one line. */
 async function loadStatus(): Promise<void> {
   try {
-    const reply = await fetch('/api/today?day=' + day);
+    const reply = await fetch('/api/today?day=' + (play.day ?? -1));
     const data = (await reply.json()) as TodayResponse;
     const status = byId('status');
     if (data.result) {
       // Already finished: the model shows the player's own sculpture.
       const mine: Sculpture = new Array<boolean>(size ** 3).fill(false);
       for (const c of data.result.kept) mine[c] = true;
-      drawBlock(mine);
+      drawRoom(room, puzzle, mine);
 
       startButton.textContent = 'See my result';
       const parts = [data.result.cubes + ' cubes'];
@@ -180,7 +67,7 @@ async function loadStatus(): Promise<void> {
   }
 }
 // A post from an earlier day says so, until we know more from the server.
-if (day < dayNumberAt(Date.now())) {
+if (play.day !== null && play.day < dayNumberAt(Date.now())) {
   byId('status').textContent = 'An earlier puzzle. You can still play it.';
 }
 void loadStatus();

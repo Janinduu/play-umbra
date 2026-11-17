@@ -48,52 +48,6 @@ body {
   overflow: visible;
 }
 
-#room polygon {
-  stroke-linejoin: round;
-}
-
-.floor {
-  fill: #a9825c;
-}
-
-.wall-left {
-  fill: #e3d6bd;
-}
-
-.wall-right {
-  fill: #cfc2a8;
-}
-
-/* The outline has the same colour as the square, so no hairlines show between squares. */
-.shade {
-  fill: #444b63;
-  stroke: #444b63;
-  stroke-width: 0.03px;
-}
-
-/* Where the block stands, the floor is a little darker. */
-.foot {
-  fill: #5d4630;
-  opacity: 0.45;
-}
-
-.cube polygon {
-  stroke: rgba(96, 78, 58, 0.6);
-  stroke-width: 0.035px;
-}
-
-.cube .top {
-  fill: #f6efe0;
-}
-
-.cube .right {
-  fill: #d9ccb4;
-}
-
-.cube .left {
-  fill: #bfb198;
-}
-
 .name {
   font-size: 34px;
   line-height: 1.05;

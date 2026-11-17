@@ -574,3 +574,150 @@ body.finished .hint,
 body.finished .rules {
   display: none;
 }
+
+/* ----- "Make your own": a full screen for painting two shadows ----- */
+
+.maker {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 16px 12px;
+  background: #1d2a33;
+}
+
+.maker[hidden] {
+  display: none;
+}
+
+.maker-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.maker-top .quiet,
+.maker-row .quiet {
+  flex: none;
+  height: 34px;
+}
+
+.maker-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffc93c;
+}
+
+/* The block the two shadows would make. It takes whatever height is left over. */
+.maker-room {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 60px;
+  max-height: 210px;
+  margin: 6px 0;
+  overflow: visible;
+}
+
+.maker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.maker-sizes {
+  display: flex;
+  gap: 6px;
+}
+
+.maker-sizes .chosen {
+  border-color: #ffc93c;
+  color: #ffc93c;
+}
+
+.maker-walls {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.maker-wall {
+  flex: 1;
+  max-width: 172px;
+}
+
+.maker-wall p {
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9d3d6;
+}
+
+/* A piece of wall to paint on. Each square is big enough for a fingertip. */
+.maker-grid {
+  display: grid;
+  gap: 2px;
+  aspect-ratio: 1;
+  padding: 6px;
+  border-radius: 4px;
+  background: #e3d6bd;
+  touch-action: none;
+}
+
+.maker-grid i {
+  display: block;
+  border-radius: 2px;
+  background: rgba(57, 64, 90, 0.1);
+}
+
+.maker-grid i.dark {
+  background: #444b63;
+}
+
+.maker-status {
+  min-height: 38px;
+  margin-top: 10px;
+  text-align: center;
+  font-size: 15px;
+  color: #fbf3e1;
+}
+
+.maker-status.good {
+  color: #ffc93c;
+}
+
+.maker-post {
+  flex: none;
+  width: 100%;
+  max-width: 320px;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: #ff7a45;
+  color: #2a1408;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: bold;
+  box-shadow: 0 4px 0 #b84a1f;
+}
+
+.maker-post:disabled {
+  background: #55626a;
+  color: #1d2a33;
+  box-shadow: 0 4px 0 #3a454c;
+}
+
+.maker-note {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #aebbc1;
+}

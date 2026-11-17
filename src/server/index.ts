@@ -3,6 +3,7 @@ import { serve } from '@hono/node-server';
 import { createServer, getServerPort } from '@devvit/web/server';
 import { api } from './routes/api';
 import { cron } from './routes/cron';
+import { make } from './routes/make';
 import { menu } from './routes/menu';
 import { triggers } from './routes/triggers';
 
@@ -21,6 +22,7 @@ app.onError((error, c) => {
 });
 
 app.route('/api', api);
+app.route('/api', make);
 app.route('/internal', internal);
 
 serve({

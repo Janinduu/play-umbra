@@ -25,6 +25,7 @@ export type DayStats = {
 };
 
 export type TodayResponse = {
+  /** The day number, or -1 on a puzzle made by a player. */
   day: number;
   /** False when the visitor is not logged in: they can play, but nothing is saved. */
   loggedIn: boolean;
@@ -53,6 +54,9 @@ export type GalleryEntry = {
 
 /** Today's sculptures by other players, fewest cubes first. Only for players who have finished. */
 export type GalleryResponse = { ok: true; entries: GalleryEntry[] } | { ok: false };
+
+/** The answer to "post my puzzle": the address of the new post, or why it was refused. */
+export type MakeResponse = { ok: true; url: string } | { ok: false; message: string };
 
 export type DoneRequest = { day: number; kept: number[] };
 

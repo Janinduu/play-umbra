@@ -12,8 +12,9 @@ import {
   type PlayerResult,
   type TodayResponse,
 } from '../../shared/api';
+import { draftPuzzle, readCustomPost, type CustomPost } from '../../shared/custom';
 import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
-import { checkRemove, fullBlock } from '../../shared/puzzle';
+import { checkRemove, fullBlock, type Puzzle } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
 import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
 
@@ -23,15 +24,21 @@ export const api = new Hono();
 const KEEP_SECONDS = 30 * 24 * 60 * 60;
 const keepUntil = (): Date => new Date(Date.now() + KEEP_SECONDS * 1000);
 
-const resultKey = (day: number, userId: string): string => `result:${day}:${userId}`;
+/**
+ * What a puzzle's stored things are filed under: the day number for a daily
+ * puzzle, or "c" and its number for a puzzle made by a player.
+ */
+type Key = number | string;
+
+const resultKey = (day: Key, userId: string): string => `result:${day}:${userId}`;
 /** cube count -> how many players ended there. Holds no names. */
-const spreadKey = (day: number): string => `spread:${day}`;
+const spreadKey = (day: Key): string => `spread:${day}`;
 /** The goal after a player beat ours. */
-const goalKey = (day: number): string => `goal:${day}`;
+const goalKey = (day: Key): string => `goal:${day}`;
 /** The cubes of the sculpture that beat ours. Holds no names. */
-const recordKey = (day: number): string => `record:${day}`;
+const recordKey = (day: Key): string => `record:${day}`;
 /** Who finished the day, in order: fewest cubes first, earlier first among equals. */
-const galleryKey = (day: number): string => `gallery:${day}`;
+const galleryKey = (day: Key): string => `gallery:${day}`;
 /** Fewest cubes first; among equal scores, whoever finished earlier comes first. */
 const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
 /** A player's days in a row. Forgotten 30 days after they last played. */
@@ -63,20 +70,44 @@ function whichDay(asked: unknown): number {
   return n % dayCount();
 }
 
-async function goalNow(day: number): Promise<number> {
-  const built = puzzleForDay(day).info.goal;
-  const stored = Number(await redis.get(goalKey(day)));
-  return Number.isInteger(stored) && stored > 0 && stored < built ? stored : built;
+/** The puzzle a request is about, and where its stored things are filed. */
+type Play = {
+  key: Key;
+  puzzle: Puzzle;
+  /** The goal our own search found, before any player beat it. */
+  builtGoal: number;
+  /** The day number, or null for a puzzle made by a player. */
+  day: number | null;
+  custom: CustomPost | null;
+};
+
+/** A post made by a player carries its own puzzle. Every other post shows a daily puzzle. */
+function whichPlay(asked: unknown): Play {
+  const custom = readCustomPost(context.postData);
+  if (custom) {
+    return { key: 'c' + custom.id, puzzle: draftPuzzle(custom), builtGoal: custom.goal, day: null, custom };
+  }
+  const day = whichDay(asked);
+  const { puzzle, info } = puzzleForDay(day);
+  return { key: day, puzzle, builtGoal: info.goal, day, custom: null };
 }
 
-async function playersOn(day: number): Promise<number> {
+/** The best sculpture our own search found for a player-made puzzle. Holds no names. */
+export const customBestKey = (id: number): string => `custom:${id}:best`;
+
+async function goalNow(play: Play): Promise<number> {
+  const stored = Number(await redis.get(goalKey(play.key)));
+  return Number.isInteger(stored) && stored > 0 && stored < play.builtGoal ? stored : play.builtGoal;
+}
+
+async function playersOn(day: Key): Promise<number> {
   const spread = await redis.hGetAll(spreadKey(day));
   let players = 0;
   for (const n of Object.values(spread)) players += Number(n) || 0;
   return players;
 }
 
-async function statsFor(day: number, cubes: number): Promise<DayStats> {
+async function statsFor(day: Key, cubes: number): Promise<DayStats> {
   const spread = await redis.hGetAll(spreadKey(day));
   let players = 0;
   for (const n of Object.values(spread)) players += Number(n) || 0;
@@ -102,9 +133,10 @@ function publicResult(r: Stored): PlayerResult {
 }
 
 api.get('/today', async (c) => {
-  const day = whichDay(c.req.query('day'));
+  const play = whichPlay(c.req.query('day'));
+  const day = play.key;
   const userId = context.userId;
-  const goal = await goalNow(day);
+  const goal = await goalNow(play);
   let result: PlayerResult | null = null;
   if (userId) {
     const key = resultKey(day, userId);
@@ -118,12 +150,21 @@ api.get('/today', async (c) => {
   let streak = 0;
   if (userId) {
     const kept = parseStreak(await redis.get(streakKey(userId)));
-    streak = streakOn(kept, day);
+    // On a player-made puzzle there is no day: show the streak as it stands today.
+    streak = streakOn(kept, play.day ?? dayNumberAt(Date.now()));
     if (kept) await redis.expire(streakKey(userId), KEEP_SECONDS);
   }
   const stats = result ? await statsFor(day, result.cubes) : null;
   const players = stats ? stats.players : await playersOn(day);
-  return c.json<TodayResponse>({ day, loggedIn: !!userId, goal, result, stats, players, streak });
+  return c.json<TodayResponse>({
+    day: play.day ?? -1,
+    loggedIn: !!userId,
+    goal,
+    result,
+    stats,
+    players,
+    streak,
+  });
 });
 
 api.post('/done', async (c) => {
@@ -133,8 +174,10 @@ api.post('/done', async (c) => {
   } catch {
     return c.json<DoneResponse>({ ok: false, message: 'That did not arrive properly. Try again.' }, 400);
   }
-  const day = whichDay(body?.day);
-  const { puzzle } = puzzleForDay(day);
+  const play = whichPlay(body?.day);
+  const day = play.key;
+  const { puzzle } = play;
+  const today = dayNumberAt(Date.now());
 
   // The referee: check the sculpture from scratch with the game's own rules.
   const judged = judge(puzzle, body?.kept);
@@ -145,7 +188,7 @@ api.post('/done', async (c) => {
     );
   }
   const kept = (body.kept as number[]).slice().sort((a, b) => a - b);
-  const goal = await goalNow(day);
+  const goal = await goalNow(play);
   const fresh: PlayerResult = {
     cubes: judged.cubes,
     medal: medalFor(judged.cubes, goal),
@@ -187,23 +230,24 @@ api.post('/done', async (c) => {
       saved: true,
       result: publicResult(stored),
       stats: await statsFor(day, stored.cubes),
-      streak: streakOn(parseStreak(await redis.get(streakKey(userId))), day),
+      streak: streakOn(parseStreak(await redis.get(streakKey(userId))), play.day ?? today),
     });
   }
   await redis.hIncrBy(spreadKey(day), String(fresh.cubes), 1);
   // Into the day's gallery. The list is forgotten 30 days after the last player joined it.
   await redis.zAdd(galleryKey(day), { member: userId, score: galleryScore(fresh.cubes) });
   await redis.expire(galleryKey(day), KEEP_SECONDS);
-  // One more day in a row (or the first day of a new run). Only the puzzle of the
-  // real day counts: finishing an old post later cannot mend a broken streak.
+  // One more day in a row (or the first day of a new run). Only the daily puzzle of
+  // the real day counts: a player-made puzzle, or an old post finished later, cannot
+  // mend a broken streak.
   let streak = parseStreak(await redis.get(streakKey(userId)));
-  if (ALLOW_TEST_DAY || day === dayNumberAt(Date.now())) {
-    streak = streakAfter(streak, day);
+  if (play.day !== null && (ALLOW_TEST_DAY || play.day === today)) {
+    streak = streakAfter(streak, play.day);
     await redis.set(streakKey(userId), JSON.stringify(streak), { expiration: keepUntil() });
   }
   // A new record: the goal drops for everyone, and this sculpture becomes the day's
   // best answer. Only the cubes are kept there, never who made it.
-  if (fresh.beatGoal && fresh.cubes < (await goalNow(day))) {
+  if (fresh.beatGoal && fresh.cubes < (await goalNow(play))) {
     await redis.set(goalKey(day), String(fresh.cubes));
     await redis.set(recordKey(day), JSON.stringify(kept));
   }
@@ -212,27 +256,39 @@ api.post('/done', async (c) => {
     saved: true,
     result: fresh,
     stats: await statsFor(day, fresh.cubes),
-    streak: streakOn(streak, day),
+    streak: streakOn(streak, play.day ?? today),
   });
 });
 
 // One best sculpture for the day. Only for a player whose result is already saved,
 // so it can never be used to play that day.
 api.get('/best', async (c) => {
-  const day = whichDay(c.req.query('day'));
+  const play = whichPlay(c.req.query('day'));
+  const day = play.key;
   const userId = context.userId;
   if (!userId || !(await redis.get(resultKey(day, userId)))) {
     return c.json<BestResponse>({ ok: false }, 403);
   }
-  const { puzzle, info } = puzzleForDay(day);
-  let kept = ANSWERS[day % ANSWERS.length] ?? [];
+  const { puzzle } = play;
+  let kept: number[] = [];
+  if (play.day !== null) {
+    kept = ANSWERS[play.day % ANSWERS.length] ?? [];
+  } else if (play.custom) {
+    // A player-made puzzle: the answer our search found when the puzzle was posted.
+    try {
+      const found: unknown = JSON.parse((await redis.get(customBestKey(play.custom.id))) ?? '[]');
+      if (judge(puzzle, found).ok) kept = found as number[];
+    } catch {
+      // Unreadable: no best answer to show.
+    }
+  }
   // If a player beat our goal, their sculpture is the best answer now.
   const raw = await redis.get(recordKey(day));
   if (raw) {
     try {
       const record: unknown = JSON.parse(raw);
       const judged = judge(puzzle, record);
-      if (judged.ok && judged.cubes < info.goal) kept = record as number[];
+      if (judged.ok && judged.cubes < play.builtGoal) kept = record as number[];
     } catch {
       // Unreadable record: fall back to our own answer.
     }
@@ -244,7 +300,7 @@ api.get('/best', async (c) => {
 // The gallery: today's sculptures by other players, fewest cubes first.
 // Only for a player whose result is already saved, so it can never help with the puzzle.
 api.get('/gallery', async (c) => {
-  const day = whichDay(c.req.query('day'));
+  const day = whichPlay(c.req.query('day')).key;
   const userId = context.userId;
   if (!userId || !(await redis.get(resultKey(day, userId)))) {
     return c.json<GalleryResponse>({ ok: false }, 403);
@@ -268,7 +324,7 @@ api.post('/test-reset', async (c) => {
   if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
   const userId = context.userId;
   const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
-  const day = whichDay(body.day);
+  const day = whichPlay(body.day).key;
   if (userId) {
     const key = resultKey(day, userId);
     const old = readResult(await redis.get(key));
@@ -286,9 +342,10 @@ api.post('/test-reset', async (c) => {
 api.post('/test-fill', async (c) => {
   if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
   const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
-  const day = whichDay(body.day);
-  const { puzzle } = puzzleForDay(day);
-  const goal = await goalNow(day);
+  const play = whichPlay(body.day);
+  const day = play.key;
+  const { puzzle } = play;
+  const goal = await goalNow(play);
   for (let n = 0; n < 5; n++) {
     const s = fullBlock(puzzle);
     let cubes = s.filter(Boolean).length;

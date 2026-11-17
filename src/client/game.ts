@@ -10,9 +10,10 @@ import {
   type Puzzle,
   type Sculpture,
 } from '../shared/puzzle';
-import { FIRST_DAY_UTC, dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
+import { FIRST_DAY_UTC, dayCount, dayNumberAt, weekdayName } from '../shared/daily';
 import { ask, coverFailed, flash, liftCover } from './ask';
-import { pageDay } from './day';
+import { pagePlay } from './day';
+import { setUpMaker } from './make';
 import type {
   BestResponse,
   DayStats,
@@ -36,10 +37,13 @@ const COLORS = {
   marble: 0xf6f1e7,
 };
 
-const daily = puzzleForDay(pageDay());
-const puzzle: Puzzle = daily.puzzle;
+/** The puzzle of this post: the daily one, or one made by a player. */
+const play = pagePlay();
+/** The day number we tell the server. On a player-made post the server ignores it. */
+const dayNumber = play.day ?? -1;
+const puzzle: Puzzle = play.puzzle;
 /** Fewest cubes found ahead of time by our search (tools/solver.ts). */
-let bestKnown = daily.info.goal;
+let bestKnown = play.goal;
 const size = puzzle.size;
 const sculpture: Sculpture = fullBlock(puzzle);
 /** Cells chipped so far, newest last, for Undo. */
@@ -61,10 +65,12 @@ const hint = document.getElementById('hint') as HTMLElement;
 const bestLabel = document.getElementById('best') as HTMLElement;
 const sizeButton = document.getElementById('size') as HTMLButtonElement;
 bestLabel.textContent = String(bestKnown);
-sizeButton.textContent = 'Day ' + (daily.day + 1) + ' \u00b7 ' + weekdayName(daily.day) + ' \u203a';
+sizeButton.textContent = 'Day ' + (dayNumber + 1) + ' \u00b7 ' + weekdayName(dayNumber) + ' \u203a';
+// A player-made puzzle has no day to flip through.
+sizeButton.hidden = play.day === null;
 sizeButton.addEventListener('click', () => {
   try {
-    window.localStorage.setItem('umbra-test-day', String((daily.day + 1) % dayCount()));
+    window.localStorage.setItem('umbra-test-day', String((dayNumber + 1) % dayCount()));
   } catch {
     return;
   }
@@ -72,15 +78,8 @@ sizeButton.addEventListener('click', () => {
 });
 const titleLabel = document.getElementById('title') as HTMLElement;
 /** True on a post from an earlier day. It can still be played, but it is not today's puzzle. */
-const pastPuzzle = daily.day < dayNumberAt(Date.now());
-const TITLE =
-  '#' +
-  (daily.day + 1) +
-  ' \u00b7 ' +
-  daily.info.frontName +
-  ' & ' +
-  daily.info.sideName +
-  (pastPuzzle ? ' \u00b7 past puzzle' : '');
+const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
+const TITLE = play.title + (pastPuzzle ? ' \u00b7 past puzzle' : '');
 titleLabel.textContent = TITLE;
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -836,7 +835,7 @@ async function sendDone(kept: number[]): Promise<void> {
   confirmYes.disabled = true;
   confirmYes.textContent = 'Checking\u2026';
   try {
-    const request: DoneRequest = { day: daily.day, kept };
+    const request: DoneRequest = { day: dayNumber, kept };
     const data = await ask<DoneResponse>('/api/done', request);
     if (!data.ok) {
       confirmNote.textContent = 'The referee says: ' + (data.message || 'something went wrong. Try again.');
@@ -878,6 +877,8 @@ const galleryButton = byId('result-gallery') as HTMLButtonElement;
 const prevButton = byId('gallery-prev') as HTMLButtonElement;
 const nextButton = byId('gallery-next') as HTMLButtonElement;
 const streakBadge = byId('result-streak');
+const makeButton = byId('result-make') as HTMLButtonElement;
+setUpMaker(makeButton);
 /** Days in a row I have finished, today included. 0 when nothing is saved. */
 let myStreak = 0;
 
@@ -918,6 +919,8 @@ function renderCard(): void {
   galleryButton.textContent = inGallery ? 'Back to mine' : 'Rival sculptures';
   // While a best answer is open, the only way on is back: one button, no doubt.
   if (view === 'best') galleryButton.hidden = true;
+  // Making a puzzle is for players whose result is saved, so it carries their name.
+  makeButton.hidden = !resultSaved;
   const arrows = inGallery && gallery.length > 1;
   prevButton.hidden = !arrows;
   nextButton.hidden = !arrows;
@@ -975,7 +978,7 @@ async function toggleBest(): Promise<void> {
   if (!bestCells) {
     bestButton.disabled = true;
     try {
-      const data = await ask<BestResponse>('/api/best?day=' + daily.day);
+      const data = await ask<BestResponse>('/api/best?day=' + dayNumber);
       if (data.ok) bestCells = data.kept;
     } catch {
       // No connection: said on the button below.
@@ -1001,7 +1004,7 @@ async function toggleGallery(): Promise<void> {
   if (!galleryLoaded) {
     galleryButton.disabled = true;
     try {
-      const data = await ask<GalleryResponse>('/api/gallery?day=' + daily.day);
+      const data = await ask<GalleryResponse>('/api/gallery?day=' + dayNumber);
       if (data.ok) {
         gallery = data.entries;
         galleryLoaded = true;
@@ -1040,7 +1043,7 @@ function showCountdown(): void {
   const left = dayMs - ((Date.now() - FIRST_DAY_UTC) % dayMs);
   const hours = Math.floor(left / 3_600_000);
   const minutes = Math.floor((left % 3_600_000) / 60_000);
-  if (daily.day < dayNumberAt(Date.now())) {
+  if (play.day !== null && play.day < dayNumberAt(Date.now())) {
     // This is an older post: the next puzzle is not coming, it is already there.
     byId('next-label').textContent = 'a newer puzzle';
     byId('result-next').textContent = 'is out now';
@@ -1143,7 +1146,7 @@ byId('result-again').addEventListener('click', () => {
   void fetch('/api/test-reset', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ day: daily.day }),
+    body: JSON.stringify({ day: dayNumber }),
   }).finally(() => window.location.reload());
 });
 
@@ -1154,7 +1157,7 @@ fillButton.addEventListener('click', () => {
   void fetch('/api/test-fill', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ day: daily.day }),
+    body: JSON.stringify({ day: dayNumber }),
   }).finally(() => {
     galleryLoaded = false;
     fillButton.disabled = false;
@@ -1168,7 +1171,7 @@ fillButton.addEventListener('click', () => {
  */
 async function loadToday(attempt = 0): Promise<void> {
   try {
-    const data = await ask<TodayResponse>('/api/today?day=' + daily.day, undefined, 8000);
+    const data = await ask<TodayResponse>('/api/today?day=' + dayNumber, undefined, 8000);
     if (typeof data.goal !== 'number') throw new Error('no answer');
     loggedIn = data.loggedIn !== false;
     if (data.goal < bestKnown) {
