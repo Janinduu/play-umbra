@@ -59,6 +59,47 @@
           transform: rotate(90deg);
         }
       }
+      .cover-late {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        margin-top: 6px;
+        opacity: 0;
+        pointer-events: none;
+        animation: cover-late 300ms ease-out 15s forwards;
+      }
+      .cover-late p {
+        font-size: 15px;
+        color: #fbf3e1;
+      }
+      .cover-again {
+        padding: 9px 20px;
+        border: 2px solid #8c9aa1;
+        border-radius: 20px;
+        color: #fbf3e1;
+        font-size: 16px;
+        font-weight: bold;
+        text-decoration: none;
+      }
+      .cover.failed .cover-late {
+        opacity: 1;
+        pointer-events: auto;
+        animation: none;
+      }
+      .cover.failed .cover-block,
+      .cover.failed #cover-line {
+        display: none;
+      }
+      .cover.gone .cover-late {
+        display: none;
+      }
+      @keyframes cover-late {
+        to {
+          opacity: 1;
+          pointer-events: auto;
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         .cover-block {
           animation: none;
@@ -70,7 +111,14 @@
     <div class="cover" id="cover">
       <div class="cover-block"></div>
       <div class="cover-name">Umbra</div>
-      <div class="cover-line">Getting ready&hellip;</div>
+      <div class="cover-line" id="cover-line">Getting ready&hellip;</div>
+      <!-- Shown by the style rules alone after 15 seconds, or at once when the game
+           reports that it cannot start. Needs no script, so it works even when the
+           game's own files did not arrive. -->
+      <div class="cover-late">
+        <p id="cover-why">This is taking long. Check your connection.</p>
+        <a class="cover-again" href="">Try again</a>
+      </div>
     </div>
     <canvas id="stage"></canvas>
     <div class="counter">

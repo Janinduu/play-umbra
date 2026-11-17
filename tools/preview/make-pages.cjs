@@ -1,4 +1,12 @@
-// Builds local preview pages from dist/client with made-up server answers.
+// Builds local preview pages from dist/client, with made-up server answers, so
+// the layout can be looked at on this computer before it reaches a phone.
+//
+//   node tools/preview/make-pages.cjs dist/client <out folder>
+//   node tools/preview/serve.cjs <out folder>          (serves on port 5179)
+//   then take a picture of http://127.0.0.1:5179/all.html or odd.html with a
+//   headless browser (Edge needs --enable-unsafe-swiftshader for the 3D picture).
+//
+// It cannot test the real server. It only shows what the page does with an answer.
 const fs = require('fs');
 const path = require('path');
 const dist = process.argv[2];
@@ -7,43 +15,105 @@ fs.mkdirSync(out, { recursive: true });
 for (const name of fs.readdirSync(dist)) {
   if (/\.(js|css)$/.test(name)) fs.copyFileSync(path.join(dist, name), path.join(out, name));
 }
-const stub = (mode, day) =>
-  '<script>window.__mode=' +
-  JSON.stringify(mode) +
-  ';const kept=[1,4,5,6,8,15,16,17,26];' +
-  'window.fetch=async(u)=>{const j=(o)=>({ok:true,json:async()=>o});const s=String(u);' +
-  'if(s.includes("/api/today")){' +
-  'if(window.__mode==="new")return j({day:0,loggedIn:true,goal:9,result:null,stats:null,players:0,streak:0});' +
-  'if(window.__mode==="busy")return j({day:0,loggedIn:true,goal:9,result:null,stats:null,players:14,streak:0});' +
-  'return j({day:0,loggedIn:true,goal:9,result:{cubes:11,medal:"silver",goal:9,beatGoal:false,kept:[1,4,5,6,8,15,16,17,26,7,3]},stats:{players:6,beat:60},players:6,streak:3});}' +
-  'if(s.includes("/api/gallery"))return j({ok:true,entries:[{name:"pretend_player_417",cubes:9,medal:"gold",kept},{name:"b",cubes:10,medal:"silver",kept}]});' +
-  'return j({ok:false});};const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return k==="umbra-test-day"?"' +
-  day +
-  '":g.call(this,k)};</script>';
+
+/** A script that replaces the page's calls to the server with made-up answers. */
+function stub(mode, day) {
+  const code = `
+    window.__mode = ${JSON.stringify(mode)};
+    const kept = [1,4,5,6,8,15,16,17,26];
+    const mine = { cubes: 11, medal: 'silver', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26,7,3] };
+    window.fetch = async (u, init) => {
+      const j = (o) => ({ ok: true, json: async () => o });
+      const s = String(u);
+      const m = window.__mode;
+      if (!s.includes('/api/')) return j({});
+      if (m === 'offline') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
+      if (s.includes('/api/today')) {
+        if (m === 'new') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0 });
+        if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0 });
+        if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0 });
+        return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3 });
+      }
+      if (s.includes('/api/done')) {
+        const sent = JSON.parse(init.body).kept;
+        return j({ ok: true, saved: m !== 'guest', result: { cubes: sent.length, medal: 'none', goal: 9, beatGoal: false, kept: sent }, stats: { players: 0, beat: null }, streak: 0 });
+      }
+      if (s.includes('/api/gallery')) return j({ ok: true, entries: [{ name: 'pretend_player_417', cubes: 9, medal: 'gold', kept }, { name: 'b', cubes: 10, medal: 'silver', kept }] });
+      return j({ ok: false });
+    };
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (k) { return k === 'umbra-test-day' ? ${JSON.stringify(String(day))} : get.call(this, k); };
+    if (window.__mode === 'no3d') HTMLCanvasElement.prototype.getContext = function () { return null; };
+  `;
+  return '<script>' + code + '</script>';
+}
+
+/** A script that plays for us: taps cubes until one chips, then Done, then Finish. */
+const PLAY = `<script>
+  setTimeout(() => {
+    const c = document.getElementById('stage');
+    const r = c.getBoundingClientRect();
+    const done = document.getElementById('done');
+    const tap = (x, y) => {
+      for (const type of ['pointerdown', 'pointerup'])
+        c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+    };
+    for (let fy = 0.3; fy < 0.8 && done.disabled; fy += 0.04)
+      for (let fx = 0.3; fx < 0.7 && done.disabled; fx += 0.04) tap(r.left + r.width * fx, r.top + r.height * fy);
+    done.click();
+    if (window.__finish !== false) setTimeout(() => document.getElementById('confirm-yes').click(), 300);
+  }, 3200);
+</script>`;
+
 const game = fs.readFileSync(path.join(dist, 'game.html'), 'utf8');
 const splash = fs.readFileSync(path.join(dist, 'splash.html'), 'utf8');
-const pages = [];
-const add = (name, html, w, h) => {
+const frames = { all: [], odd: [] };
+function add(sheet, name, html, w, h) {
   fs.writeFileSync(path.join(out, name + '.html'), html);
-  pages.push('<iframe src="' + name + '.html" style="width:' + w + 'px;height:' + h + 'px;border:0"></iframe>');
-};
-add('splash-new', splash.replace('<head>', '<head>' + stub('new', 2)), 360, 510);
-add('splash-busy', splash.replace('<head>', '<head>' + stub('busy', 4)), 360, 510);
-add('splash-small', splash.replace('<head>', '<head>' + stub('busy', 1)), 393, 320);
-add('splash-done', splash.replace('<head>', '<head>' + stub('done', 0)), 360, 510);
-add('game-play', game.replace('<head>', '<head>' + stub('new', 1)), 393, 621);
+  frames[sheet].push(
+    '<iframe src="' + name + '.html" style="width:' + w + 'px;height:' + h + 'px;border:0"></iframe>'
+  );
+}
+const head = (html, mode, day) => html.replace('<head>', '<head>' + stub(mode, day));
+const tail = (html, extra) => html.replace('</body>', extra + '</body>');
+
+// The usual screens.
+add('all', 'splash-new', head(splash, 'new', 2), 360, 510);
+add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
+add('all', 'game-play', head(game, 'new', 1), 393, 621);
 add(
+  'all',
   'game-rivals',
-  game
-    .replace('<head>', '<head>' + stub('done', 0))
-    .replace('</body>', '<script>setTimeout(()=>document.getElementById("result-gallery").click(),1500)</script></body>'),
+  tail(
+    head(game, 'done', 0),
+    '<script>setTimeout(()=>document.getElementById("result-gallery").click(),3200)</script>'
+  ),
   393,
   621
 );
-fs.writeFileSync(
-  path.join(out, 'all.html'),
-  '<!doctype html><body style="margin:0;background:#000;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">' +
-    pages.join('') +
-    '</body>'
+
+// The odd situations.
+add('odd', 'odd-offline-finish', tail(head(game, 'offline', 1), PLAY), 393, 621);
+add('odd', 'odd-guest-confirm', tail(head(game, 'guest', 1), '<script>window.__finish=false</script>' + PLAY), 393, 621);
+add('odd', 'odd-guest-result', tail(head(game, 'guest', 1), PLAY), 393, 621);
+add('odd', 'odd-no3d', head(game, 'no3d', 1), 393, 621);
+add(
+  'odd',
+  'odd-slow',
+  // The game's own file never arrives: only the cover and its style rules are left.
+  game.replace(/<script type="module"[^>]*><\/script>/, '').replace(/15s( forwards cover-late)/, '1s$1'),
+  393,
+  621
 );
+add('odd', 'odd-past-card', head(splash, 'new', 0), 360, 510);
+add('odd', 'odd-past-game', head(game, 'new', 0), 393, 621);
+
+for (const sheet of Object.keys(frames)) {
+  fs.writeFileSync(
+    path.join(out, sheet + '.html'),
+    '<!doctype html><body style="margin:0;background:#000;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">' +
+      frames[sheet].join('') +
+      '</body>'
+  );
+}
 console.log('preview pages written');

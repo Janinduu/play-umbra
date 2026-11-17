@@ -11,6 +11,7 @@ import {
   type Sculpture,
 } from '../shared/puzzle';
 import { FIRST_DAY_UTC, dayCount, dayNumberAt, puzzleForDay, weekdayName } from '../shared/daily';
+import { ask, coverFailed, flash, liftCover } from './ask';
 import { pageDay } from './day';
 import type {
   BestResponse,
@@ -70,7 +71,16 @@ sizeButton.addEventListener('click', () => {
   window.location.reload();
 });
 const titleLabel = document.getElementById('title') as HTMLElement;
-const TITLE = daily.info.frontName + ' & ' + daily.info.sideName;
+/** True on a post from an earlier day. It can still be played, but it is not today's puzzle. */
+const pastPuzzle = daily.day < dayNumberAt(Date.now());
+const TITLE =
+  '#' +
+  (daily.day + 1) +
+  ' \u00b7 ' +
+  daily.info.frontName +
+  ' & ' +
+  daily.info.sideName +
+  (pastPuzzle ? ' \u00b7 past puzzle' : '');
 titleLabel.textContent = TITLE;
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -112,7 +122,23 @@ type Refusal = {
 let refusal: Refusal | null = null;
 const REFUSAL_MS = 900;
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+function makeRenderer(): THREE.WebGLRenderer {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch (error) {
+    coverFailed('This device could not start the 3D picture.');
+    throw error;
+  }
+}
+const renderer = makeRenderer();
+// If the phone takes the picture away for a moment (it happens when apps are
+// switched), wait for it to come back and draw again.
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => {
+  rebuildBlock();
+  paintShadows();
+  draw();
+});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
 const scene = new THREE.Scene();
@@ -467,7 +493,11 @@ function setTouched(cell: number): void {
 canvas.addEventListener('pointerdown', (e) => {
   if (press) return;
   lastTouch = performance.now();
-  canvas.setPointerCapture(e.pointerId);
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    // Some browsers refuse this now and then. The tap still works without it.
+  }
   press = {
     id: e.pointerId,
     x: e.clientX,
@@ -769,6 +799,9 @@ const confirmNote = byId('confirm-note');
 const confirmYes = byId('confirm-yes') as HTMLButtonElement;
 const resultSheet = byId('result');
 const CONFIRM_NOTE = "This is your result for today. You can't change it after.";
+const CONFIRM_NOTE_GUEST = 'You are not logged in to Reddit, so this result will not be saved.';
+/** False for a visitor without a Reddit login. They can play, but nothing is saved. */
+let loggedIn = true;
 
 function keptCells(): number[] {
   const out: number[] = [];
@@ -787,7 +820,7 @@ function makeRoom(sheet: HTMLElement | null): void {
 
 doneButton.addEventListener('click', () => {
   byId('confirm-count').textContent = String(countCubes(sculpture));
-  confirmNote.textContent = CONFIRM_NOTE;
+  confirmNote.textContent = loggedIn ? CONFIRM_NOTE : CONFIRM_NOTE_GUEST;
   confirmSheet.hidden = false;
   makeRoom(confirmSheet);
 });
@@ -801,23 +834,21 @@ byId('confirm-cheat').addEventListener('click', () => void sendDone(keptCells().
 
 async function sendDone(kept: number[]): Promise<void> {
   confirmYes.disabled = true;
+  confirmYes.textContent = 'Checking\u2026';
   try {
     const request: DoneRequest = { day: daily.day, kept };
-    const reply = await fetch('/api/done', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    });
-    const data = (await reply.json()) as DoneResponse;
+    const data = await ask<DoneResponse>('/api/done', request);
     if (!data.ok) {
-      confirmNote.textContent = 'The referee says: ' + data.message;
+      confirmNote.textContent = 'The referee says: ' + (data.message || 'something went wrong. Try again.');
       return;
     }
     showResult(data.result, data.stats, data.saved, true, data.streak);
   } catch {
-    confirmNote.textContent = 'Could not reach the game. Check your connection and try again.';
+    // Nothing is lost: the sculpture is still on screen and Finish can be tapped again.
+    confirmNote.textContent = 'No connection. Your sculpture is safe here. Tap Finish to try again.';
   } finally {
     confirmYes.disabled = false;
+    confirmYes.textContent = 'Finish';
   }
 }
 
@@ -944,14 +975,16 @@ async function toggleBest(): Promise<void> {
   if (!bestCells) {
     bestButton.disabled = true;
     try {
-      const reply = await fetch('/api/best?day=' + daily.day);
-      const data = (await reply.json()) as BestResponse;
+      const data = await ask<BestResponse>('/api/best?day=' + daily.day);
       if (data.ok) bestCells = data.kept;
     } catch {
-      // No connection: the button simply does nothing this time.
+      // No connection: said on the button below.
     }
     bestButton.disabled = false;
-    if (!bestCells) return;
+    if (!bestCells) {
+      flash(bestButton, 'No connection', renderCard);
+      return;
+    }
   }
   view = 'best';
   renderCard();
@@ -968,27 +1001,24 @@ async function toggleGallery(): Promise<void> {
   if (!galleryLoaded) {
     galleryButton.disabled = true;
     try {
-      const reply = await fetch('/api/gallery?day=' + daily.day);
-      const data = (await reply.json()) as GalleryResponse;
+      const data = await ask<GalleryResponse>('/api/gallery?day=' + daily.day);
       if (data.ok) {
         gallery = data.entries;
         galleryLoaded = true;
       }
     } catch {
-      // No connection: the button simply does nothing this time.
+      // No connection: said on the button below.
     }
     galleryButton.disabled = false;
-    if (!galleryLoaded) return;
+    if (!galleryLoaded) {
+      flash(galleryButton, 'No connection', renderCard);
+      return;
+    }
   }
   if (gallery.length === 0) {
     // Ask again next time: someone may have finished by then.
     galleryLoaded = false;
-    galleryButton.textContent = 'No rivals yet';
-    galleryButton.disabled = true;
-    window.setTimeout(() => {
-      galleryButton.disabled = false;
-      renderCard();
-    }, 2200);
+    flash(galleryButton, 'No rivals yet', renderCard);
     return;
   }
   galleryAt = 0;
@@ -1132,20 +1162,28 @@ fillButton.addEventListener('click', () => {
   });
 });
 
-/** Ask the server about this day: the goal right now, and whether I already finished. */
-async function loadToday(): Promise<void> {
+/**
+ * Ask the server about this day: the goal right now, and whether I already
+ * finished. With a bad connection it tries a few more times in the background.
+ */
+async function loadToday(attempt = 0): Promise<void> {
   try {
-    const reply = await fetch('/api/today?day=' + daily.day);
-    const data = (await reply.json()) as TodayResponse;
+    const data = await ask<TodayResponse>('/api/today?day=' + daily.day, undefined, 8000);
+    if (typeof data.goal !== 'number') throw new Error('no answer');
+    loggedIn = data.loggedIn !== false;
     if (data.goal < bestKnown) {
       bestKnown = data.goal;
       bestLabel.textContent = String(bestKnown);
     }
-    if (data.result) {
+    if (data.result && !finished) {
       showResult(data.result, data.stats ?? { players: 0, beat: null }, true, false, data.streak);
     }
   } catch {
-    // No connection: the puzzle can still be played. Done will say if saving fails.
+    // No connection: the puzzle can still be played, and Finish will say if saving
+    // fails. Meanwhile keep asking quietly, in case this player already finished.
+    if (attempt < 3 && !finished) {
+      window.setTimeout(() => void loadToday(attempt + 1), 3000 * (attempt + 1));
+    }
   }
 }
 
@@ -1154,6 +1192,7 @@ rebuildBlock();
 paintShadows();
 window.addEventListener('resize', resize);
 resize();
-// The first picture is drawn: lift the cover.
-document.getElementById('cover')?.classList.add('gone');
-void loadToday();
+// The first picture is drawn. Keep the cover a moment longer, until the server has
+// said whether this player already finished, so the first thing they see is the
+// right one. Never longer than two and a half seconds.
+void Promise.race([loadToday(), new Promise((r) => window.setTimeout(r, 2500))]).then(liftCover);

@@ -1,6 +1,6 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
-import { puzzleForDay, shadowNames } from '../shared/daily';
+import { dayNumberAt, puzzleForDay, shadowNames } from '../shared/daily';
 import { cellIndex, fullBlock, type Sculpture } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
 import { pageDay } from './day';
@@ -178,6 +178,10 @@ async function loadStatus(): Promise<void> {
   } catch {
     // No connection: the card still works, it just keeps its first line.
   }
+}
+// A post from an earlier day says so, until we know more from the server.
+if (day < dayNumberAt(Date.now())) {
+  byId('status').textContent = 'An earlier puzzle. You can still play it.';
 }
 void loadStatus();
 

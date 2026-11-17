@@ -13,6 +13,13 @@ internal.route('/menu', menu);
 internal.route('/cron', cron);
 internal.route('/triggers', triggers);
 
+// Anything that goes wrong inside a request still answers in the form the page
+// expects, so the page can show a message instead of breaking.
+app.onError((error, c) => {
+  console.error(`Request failed: ${error}`);
+  return c.json({ ok: false, message: 'Something went wrong on our side. Try again.' }, 500);
+});
+
 app.route('/api', api);
 app.route('/internal', internal);
 
