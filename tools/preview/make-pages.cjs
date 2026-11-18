@@ -48,7 +48,7 @@ function stub(mode, day) {
           row(7, 'marble_fox', 14, 'none'), row(38, 'far_away', 20, 'none'),
         ];
         return j({ ok: true, players: m === 'alone' ? 1 : 41, place: m === 'alone' ? 1 : 3, rows,
-          week: [true, true, true, false, false, false, false], weekday: 2, streak: 3, todayUrl: m === 'alone' ? null : 'x', bestStreak: 6, gold: 2, perfect: 9,
+          week: [true, true, true, false, false, false, false], weekday: 2, streak: 3, newerUrl: m === 'alone' ? null : 'x', bestStreak: 6, gold: 2, perfect: 9,
           more: m === 'alone' ? [] : [
             { label: 'Player puzzle #7', sub: 'by u/stone_owl', url: 'x', played: false },
             { label: 'Player puzzle #5', sub: 'by u/a_very_long_reddit_name_indeed_x', url: 'x', played: true },

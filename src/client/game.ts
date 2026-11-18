@@ -956,7 +956,7 @@ function showResult(result: PlayerResult, saved: boolean, fresh: boolean, streak
   window.setTimeout(() => {
     open();
     veil.classList.remove('on');
-  }, 420);
+  }, 620);
 }
 
 // ----- 1. The finish moment: "Continue" (the main button) and "Share" (the quiet one) -----
@@ -1098,8 +1098,10 @@ function renderBoard(): void {
   markMoreRows();
 
   // On an older post, the line at the top right leads to the newer puzzle.
-  const leads = pastPuzzle && !!b.todayUrl;
+  const leads = pastPuzzle && !!b.newerUrl;
   nextButton.classList.toggle('go', leads);
+  // If no newer post exists at all, the line would promise something that is not there.
+  nextButton.hidden = pastPuzzle && !leads;
   if (leads) byId('result-next').textContent = 'is out now \u203a';
 
   byId('perfect-sub').textContent = b.perfect + ' cubes';
@@ -1137,7 +1139,7 @@ function markMoreRows(): void {
 boardRows.addEventListener('scroll', markMoreRows);
 
 nextButton.addEventListener('click', () => {
-  if (nextButton.classList.contains('go') && board?.todayUrl) navigateTo(board.todayUrl);
+  if (nextButton.classList.contains('go') && board?.newerUrl) navigateTo(board.newerUrl);
 });
 
 /** A small cube seen from a corner: three flat faces. Drawn by us. */
@@ -1362,8 +1364,10 @@ function showCountdown(): void {
   const minutes = Math.floor((left % 3_600_000) / 60_000);
   if (play.day !== null && play.day < dayNumberAt(Date.now())) {
     // This is an older post: the next puzzle is not coming, it is already there.
+    // It is only shown once the board knows that a newer post really exists.
     byId('next-label').textContent = 'a newer puzzle';
     byId('result-next').textContent = 'is out now';
+    byId('board-next').hidden = true;
     return;
   }
   byId('result-next').textContent = (hours > 0 ? hours + ' h ' : '') + minutes + ' min';

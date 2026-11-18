@@ -426,6 +426,15 @@ api.get('/best', async (c) => {
 
 const postUrl = (postId: string): string => `https://reddit.com/r/${context.subredditName}/comments/${postId}`;
 
+/** How many days back the board looks for a newer daily post. */
+const NEWER_REACH = 14;
+
+/** The post of a day, if it exists, is finished being made, and is not the post we are on. */
+async function dailyPost(day: number): Promise<string | undefined> {
+  const id = await redis.get(dayPostKey(day));
+  return id && !id.startsWith('making:') && id !== context.postId ? id : undefined;
+}
+
 /** Other puzzles to go to after this one: today's daily puzzle, and the newest ones made by players. */
 async function morePuzzles(userId: string, today: number, todayPost: string | undefined): Promise<MorePuzzle[]> {
   const here = context.postId;
@@ -514,9 +523,16 @@ api.get('/board', async (c) => {
   );
   const streak = parseStreak(await redis.get(streakKey(userId)));
   const trophies = readTrophies(await redis.hGetAll(trophyKey(userId)));
-  // Today's own post, if this is not it: the board can lead there.
-  let todayPost = await redis.get(dayPostKey(today));
-  if (todayPost === context.postId) todayPost = undefined;
+  // Today's own post, if this is not it: "More puzzles" can lead there.
+  const todayPost = await dailyPost(today);
+  // On an older daily post: the newest later post that really exists. Usually
+  // today's. If a day was skipped, the one before it, and so on.
+  let newerPost: string | undefined;
+  if (play.day !== null) {
+    for (let d = today; d > play.day && d > today - NEWER_REACH && !newerPost; d--) {
+      newerPost = d === today ? todayPost : await dailyPost(d);
+    }
+  }
   let more: MorePuzzle[] = [];
   try {
     more = await morePuzzles(userId, today, todayPost);
@@ -536,7 +552,7 @@ api.get('/board', async (c) => {
     gold: trophies.gold,
     perfect: await goalNow(play),
     more,
-    todayUrl: todayPost ? postUrl(todayPost) : null,
+    newerUrl: newerPost ? postUrl(newerPost) : null,
   });
 });
 

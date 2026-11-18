@@ -94,8 +94,8 @@ export type BoardResponse =
       /** Cubes in the Perfect cut: the fewest anyone, or our own search, has reached. */
       perfect: number;
       more: MorePuzzle[];
-      /** Where today's daily puzzle is, when this post is not it and that post exists. */
-      todayUrl: string | null;
+      /** On an older daily post: where the newest later daily post is, if one exists. */
+      newerUrl: string | null;
     }
   | { ok: false };
 
