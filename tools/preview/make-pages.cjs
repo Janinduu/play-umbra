@@ -47,7 +47,7 @@ function stub(mode, day) {
           row(7, 'marble_fox', 14, 'none'), row(38, 'far_away', 20, 'none'),
         ];
         return j({ ok: true, players: m === 'alone' ? 1 : 41, place: m === 'alone' ? 1 : 3, rows,
-          week: [true, true, false, false, false, false, false], weekday: 2, streak: 3, bestStreak: 6, gold: 2, perfect: 9,
+          week: [true, true, true, false, false, false, false], weekday: 2, streak: 3, todayUrl: m === 'alone' ? null : 'x', bestStreak: 6, gold: 2, perfect: 9,
           more: m === 'alone' ? [] : [
             { label: 'Player puzzle #7', sub: 'by u/stone_owl', url: 'x', played: false },
             { label: 'Player puzzle #5', sub: 'by u/a_very_long_reddit_name_indeed_x', url: 'x', played: true },
@@ -60,9 +60,12 @@ function stub(mode, day) {
     Storage.prototype.getItem = function (k) { return k === 'umbra-test-day' ? ${JSON.stringify(String(day))} : get.call(this, k); };
     if (window.__mode === 'no3d') HTMLCanvasElement.prototype.getContext = function () { return null; };
   `;
-  // Sheets slide in over a fifth of a second. A picture taken by a hidden browser can
-  // catch them halfway, half see-through. Skipping the slide shows the finished state.
-  const still = '<style>.sheet{animation:none!important}</style>';
+  // Things slide, rise and pop into place. A picture taken by a hidden browser can
+  // catch them halfway, or (with many at once) not get past the first frame at all.
+  // Skipping the motion shows the finished state.
+  const still =
+    '<style>.sheet,.board>*,.week .cube,.link.won,.streak-icon .cube,.trophy,.trophy svg,.trophy-shine,.trophy-twinkle,' +
+    'body.viewing #stage,.viewer{animation:none!important}.link.won{stroke-dashoffset:0!important}</style>';
   return still + '<script>' + code + '</script>';
 }
 
@@ -101,7 +104,6 @@ add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
 add('all', 'game-play', head(game, 'new', 1), 393, 621);
 // The board (a finished post opens here), with every row, and with nobody else yet.
 add('all', 'board', head(game, 'done', 0), 393, 900);
-add('all', 'board-all', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelector("#board-all").click(),3200)</script>'), 393, 1100);
 add('all', 'board-alone', head(game, 'alone', 0), 393, 621);
 add('odd', 'odd-board-lost', head(game, 'lost', 0), 393, 621);
 // The pop-up: a player's sculpture, and the Perfect cut.

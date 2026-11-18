@@ -976,10 +976,20 @@ body.moment .result .sheet-line {
 
 .board-next {
   flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .board-next b {
   color: #dfe6e8;
+}
+
+.board-next.go,
+.board-next.go b {
+  color: #ffc93c;
 }
 
 .board-me {
@@ -1040,11 +1050,6 @@ body.moment .result .sheet-line {
   animation: none;
 }
 
-.board-me .trophy.still {
-  width: 44px;
-  height: 44px;
-}
-
 .viewer .trophy.still {
   width: 30px;
   height: 30px;
@@ -1064,6 +1069,39 @@ body.moment .result .sheet-line {
 
 .card[hidden] {
   display: none;
+}
+
+#board-card {
+  position: relative;
+}
+
+.rows {
+  position: relative;
+  max-height: 208px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rows .row:last-child {
+  border-bottom: 0;
+}
+
+/* A soft fade at the foot while more rows wait below. */
+#board-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  background: linear-gradient(rgba(38, 55, 67, 0), #263743);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+#board-card.more::after {
+  opacity: 1;
 }
 
 .row {
@@ -1121,22 +1159,6 @@ body.moment .result .sheet-line {
   border-bottom: 1px solid #31434f;
   text-align: center;
   color: #6f7d85;
-}
-
-.card-foot {
-  display: block;
-  width: 100%;
-  height: 42px;
-  border: 0;
-  background: transparent;
-  color: #c9d3d6;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: bold;
-}
-
-.card-foot[hidden] {
-  display: none;
 }
 
 /* A line that goes somewhere: the Perfect cut, "Make your own", another puzzle. */
@@ -1199,71 +1221,173 @@ body.moment .result .sheet-line {
   color: #8c9aa1;
 }
 
-.tiles {
-  display: flex;
-  padding: 12px 6px 10px;
+/* Only an arrow: it leads somewhere. */
+.line-go.arrow {
+  font-size: 24px;
+  line-height: 0.7;
 }
 
-.tiles div {
+.streak-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 8px;
+}
+
+.streak-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: visible;
+}
+
+.streak-big {
   flex: 1;
+  font-size: 16px;
+  color: #dfe6e8;
+}
+
+.streak-big b {
+  margin-right: 3px;
+  font-size: 28px;
+  line-height: 1;
+  color: #ffc93c;
+}
+
+.streak-side {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-width: 46px;
 }
 
-.tiles b {
-  font-size: 22px;
+.streak-side b {
+  font-size: 18px;
   line-height: 1.15;
   color: #fbf3e1;
 }
 
-.tiles span {
-  font-size: 10.5px;
+.streak-side span {
+  font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #aebbc1;
 }
 
-/* The week: one block a day, growing as the puzzle does. Filled where I finished. */
+/* A small cube seen from a corner. Dark and outlined until it is won, then lit like gold. */
+.cube {
+  --top: #33464f;
+  --left: #263743;
+  --right: #202e38;
+  stroke: #54676f;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.cube .top {
+  fill: var(--top);
+}
+
+.cube .left {
+  fill: var(--left);
+}
+
+.cube .right {
+  fill: var(--right);
+}
+
+.cube.won,
+.streak-icon.lit .cube {
+  --top: #ffe7a6;
+  --left: #f2c14e;
+  --right: #c08a22;
+  stroke: #c08a22;
+  stroke-width: 0.6;
+}
+
+.streak-icon.lit .cube {
+  animation: trophy-bob 3.4s ease-in-out infinite;
+}
+
+.streak-icon:not(.lit) .trophy-twinkle {
+  display: none;
+}
+
 .week {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 20px 14px;
-  border-top: 1px solid #31434f;
+  padding: 4px 10px 12px;
 }
 
-.day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-}
-
-.day span {
-  font-size: 11px;
-  color: #8c9aa1;
-}
-
-.day i {
+.week svg {
   display: block;
-  box-sizing: border-box;
-  border: 1.5px solid #4a5d69;
-  border-radius: 3px;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.day.won i {
-  border-color: #ffc93c;
-  background: #ffc93c;
+.week text {
+  font-family: inherit;
+  font-size: 11px;
+  fill: #8c9aa1;
 }
 
-.day.now span {
+.week text.now {
   font-weight: bold;
-  color: #fbf3e1;
+  fill: #fbf3e1;
 }
 
-.day.now:not(.won) i {
-  border-color: #ffc93c;
+/* The line that joins the days. Between two won days it lights up, drawn from left to right. */
+.link {
+  stroke: #3a4c58;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.link.won {
+  stroke: #f2c14e;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: link-draw 320ms ease-out forwards;
+}
+
+/* Won days pop in one after the other. */
+.week .cube.won {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cube-pop 460ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+/* Today, not yet won: it waits, glowing softly. */
+.week .cube.open.now {
+  stroke: #ffc93c;
+  animation: cube-wait 1.6s ease-in-out infinite;
+}
+
+@keyframes link-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cube-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cube-wait {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .board-foot {
@@ -1376,5 +1500,64 @@ body.viewing #stage {
   body.viewing #stage,
   .viewer {
     animation: none;
+  }
+}
+
+/* ----- Opening: the finish card and the board rise into place ----- */
+
+body.moment .sheet.result {
+  animation: sheet-up 520ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.board > * {
+  animation: rise 460ms ease-out both;
+}
+
+.board > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.board > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.board > *:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.board > *:nth-child(5) {
+  animation-delay: 240ms;
+}
+
+.board > *:nth-child(6) {
+  animation-delay: 300ms;
+}
+
+.board > *:nth-child(n + 7) {
+  animation-delay: 360ms;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board > *,
+  body.moment .sheet.result,
+  .week .cube,
+  .link.won,
+  .streak-icon.lit .cube {
+    animation: none;
+  }
+
+  .link.won {
+    stroke-dashoffset: 0;
   }
 }

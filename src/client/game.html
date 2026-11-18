@@ -196,10 +196,11 @@
     <div class="board" id="board" hidden>
       <div class="board-top">
         <p class="board-name" id="board-name"></p>
-        <p class="board-next"><span id="next-label">next puzzle in</span> <b id="result-next"></b></p>
+        <button class="board-next" id="board-next" type="button">
+          <span id="next-label">next puzzle in</span> <b id="result-next"></b>
+        </button>
       </div>
-      <div class="board-me">
-        <div class="trophy still none" id="board-cup"></div>
+      <div class="board-me" id="board-me">
         <div class="board-words">
           <p class="board-title" id="board-title"></p>
           <p class="board-line" id="board-line"></p>
@@ -209,20 +210,28 @@
       <p class="board-place" id="board-place"></p>
       <!-- The leaderboard: players only. A tap on a row shows that player's sculpture. -->
       <div class="card" id="board-card" hidden>
-        <div id="board-rows"></div>
-        <button class="card-foot" id="board-all" type="button" hidden></button>
+        <div class="rows" id="board-rows"></div>
       </div>
       <!-- The Perfect cut stands apart from the players. -->
       <button class="card line" id="board-perfect" type="button" hidden>
         <span class="line-main">Perfect cut</span>
         <span class="line-sub" id="perfect-sub"></span>
-        <span class="line-go" id="perfect-go">See &rsaquo;</span>
+        <span class="line-go arrow" id="perfect-go">&rsaquo;</span>
       </button>
       <div class="card" id="board-streak" hidden>
-        <div class="tiles">
-          <div><b id="tile-streak">0</b><span>Day streak</span></div>
-          <div><b id="tile-best">0</b><span>Best streak</span></div>
-          <div><b id="tile-gold">0</b><span>Gold</span></div>
+        <div class="streak-top">
+          <!-- Our own streak sign: a small cube that lights up. Drawn by us with plain shapes. -->
+          <svg class="streak-icon" id="streak-icon" viewBox="0 0 40 40" aria-hidden="true">
+            <g class="cube">
+              <polygon class="top" points="20,8 33,15 20,22 7,15" />
+              <polygon class="left" points="7,15 20,22 20,36 7,29" />
+              <polygon class="right" points="33,15 20,22 20,36 33,29" />
+            </g>
+            <path class="trophy-twinkle" d="M33 1l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7-3.7-1.3 3.7-1.3z" />
+          </svg>
+          <p class="streak-big"><b id="tile-streak">0</b> day streak</p>
+          <p class="streak-side"><b id="tile-best">0</b><span>Best</span></p>
+          <p class="streak-side"><b id="tile-gold">0</b><span>Gold</span></p>
         </div>
         <div class="week" id="board-week"></div>
       </div>

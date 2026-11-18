@@ -427,12 +427,11 @@ api.get('/best', async (c) => {
 const postUrl = (postId: string): string => `https://reddit.com/r/${context.subredditName}/comments/${postId}`;
 
 /** Other puzzles to go to after this one: today's daily puzzle, and the newest ones made by players. */
-async function morePuzzles(userId: string, today: number): Promise<MorePuzzle[]> {
+async function morePuzzles(userId: string, today: number, todayPost: string | undefined): Promise<MorePuzzle[]> {
   const here = context.postId;
   const out: MorePuzzle[] = [];
   // On a player-made puzzle or an older post: the way to today's puzzle.
-  const todayPost = await redis.get(dayPostKey(today));
-  if (todayPost && todayPost !== here) {
+  if (todayPost) {
     out.push({
       label: "Today's puzzle",
       sub: 'Umbra #' + (today + 1),
@@ -515,9 +514,12 @@ api.get('/board', async (c) => {
   );
   const streak = parseStreak(await redis.get(streakKey(userId)));
   const trophies = readTrophies(await redis.hGetAll(trophyKey(userId)));
+  // Today's own post, if this is not it: the board can lead there.
+  let todayPost = await redis.get(dayPostKey(today));
+  if (todayPost === context.postId) todayPost = undefined;
   let more: MorePuzzle[] = [];
   try {
-    more = await morePuzzles(userId, today);
+    more = await morePuzzles(userId, today, todayPost);
   } catch (error) {
     // The board is still worth showing without this list.
     console.error(`Listing more puzzles failed: ${error}`);
@@ -534,6 +536,7 @@ api.get('/board', async (c) => {
     gold: trophies.gold,
     perfect: await goalNow(play),
     more,
+    todayUrl: todayPost ? postUrl(todayPost) : null,
   });
 });
 

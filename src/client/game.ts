@@ -28,7 +28,7 @@ import type {
   TodayResponse,
 } from '../shared/api';
 import type { Medal } from '../shared/result';
-import { ordinal, rowsAround } from '../shared/board';
+import { ordinal } from '../shared/board';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
@@ -956,7 +956,7 @@ function showResult(result: PlayerResult, saved: boolean, fresh: boolean, streak
   window.setTimeout(() => {
     open();
     veil.classList.remove('on');
-  }, 300);
+  }, 420);
 }
 
 // ----- 1. The finish moment: "Continue" (the main button) and "Share" (the quiet one) -----
@@ -989,11 +989,10 @@ momentShare.addEventListener('click', openShare);
 
 type Board = Extract<BoardResponse, { ok: true }>;
 let board: Board | null = null;
-/** False: only the rows around me. True: every row we were given. */
-let boardOpen = false;
 let boardLoading = false;
 const boardRows = byId('board-rows');
-const boardAll = byId('board-all') as HTMLButtonElement;
+const boardCard = byId('board-card');
+const nextButton = byId('board-next') as HTMLButtonElement;
 const perfectButton = byId('board-perfect') as HTMLButtonElement;
 
 function openBoard(): void {
@@ -1005,7 +1004,10 @@ function openBoard(): void {
   turning = false;
   makeRoom(null);
   byId('board-name').textContent = TITLE;
-  setCup(byId('board-cup'), mine.medal);
+  // The shining trophy of the finish moment moves up here.
+  const medal = byId('medal');
+  medal.className = 'trophy ' + mine.medal;
+  byId('board-me').prepend(medal);
   byId('board-title').textContent = resultTitle(mine);
   byId('board-line').textContent = mine.cubes + ' cubes \u00b7 goal ' + mine.goal;
   renderShare();
@@ -1052,13 +1054,12 @@ function rowButton(row: BoardRow, index: number): HTMLButtonElement {
 
 function renderBoard(): void {
   const place = byId('board-place');
-  const card = byId('board-card');
   const b = board;
   byId('board-streak').hidden = !b;
   byId('more-head').hidden = !resultSaved;
   byId('board-more').hidden = !resultSaved;
   perfectButton.hidden = !b;
-  card.hidden = !b;
+  boardCard.hidden = !b;
   if (!resultSaved) {
     place.textContent = 'Log in to Reddit to save your result and join the board.';
     return;
@@ -1073,11 +1074,12 @@ function renderBoard(): void {
       ? 'First to finish' + (TODAY_WORD || ' this one') + '.'
       : ordinal(b.place) + ' of ' + b.players + TODAY_WORD;
 
-  // Everything we were given, or only the rows around me.
-  const shown = boardOpen ? b.rows : rowsAround(b.rows);
+  // Every row we were given. The panel shows four and scrolls; it opens with the row above mine at the top.
   boardRows.replaceChildren();
   let last = 0;
-  for (const row of shown) {
+  let mineRow: HTMLElement | null = null;
+  for (let index = 0; index < b.rows.length; index++) {
+    const row = b.rows[index] as BoardRow;
     // A jump in the places (the top fifty, then the rows around me) gets a small mark.
     if (last > 0 && row.place > last + 1) {
       const gap = document.createElement('p');
@@ -1086,29 +1088,25 @@ function renderBoard(): void {
       boardRows.appendChild(gap);
     }
     last = row.place;
-    boardRows.appendChild(rowButton(row, b.rows.indexOf(row)));
+    const button = rowButton(row, index);
+    if (row.me) mineRow = button;
+    boardRows.appendChild(button);
   }
-  boardAll.hidden = b.rows.length <= shown.length && !boardOpen;
-  boardAll.textContent = boardOpen ? 'Show less' : b.players + ' played' + TODAY_WORD + ' \u203a';
+  if (mineRow) boardRows.scrollTop = Math.max(0, mineRow.offsetTop - mineRow.offsetHeight);
+  markMoreRows();
+
+  // On an older post, the line at the top right leads to the newer puzzle.
+  const leads = pastPuzzle && !!b.todayUrl;
+  nextButton.classList.toggle('go', leads);
+  if (leads) byId('result-next').textContent = 'is out now \u203a';
 
   byId('perfect-sub').textContent = b.perfect + ' cubes';
 
   byId('tile-streak').textContent = String(b.streak);
   byId('tile-best').textContent = String(b.bestStreak);
   byId('tile-gold').textContent = String(b.gold);
-  const week = byId('board-week');
-  week.replaceChildren();
-  ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((letter, i) => {
-    const day = document.createElement('div');
-    day.className = 'day' + (b.week[i] ? ' won' : '') + (i === b.weekday ? ' now' : '');
-    const name = document.createElement('span');
-    name.textContent = letter;
-    // The block grows through the week, as the puzzle does.
-    const block = document.createElement('i');
-    block.style.width = block.style.height = 11 + i * 1.5 + 'px';
-    day.append(name, block);
-    week.appendChild(day);
-  });
+  byId('streak-icon').classList.toggle('lit', b.streak > 0);
+  renderWeek(b);
 
   const more = byId('more-rows');
   more.replaceChildren();
@@ -1130,10 +1128,60 @@ function renderBoard(): void {
   }
 }
 
-boardAll.addEventListener('click', () => {
-  boardOpen = !boardOpen;
-  renderBoard();
+/** A soft fade at the foot of the list while there are more rows below. */
+function markMoreRows(): void {
+  boardCard.classList.toggle('more', boardRows.scrollTop + boardRows.clientHeight < boardRows.scrollHeight - 2);
+}
+boardRows.addEventListener('scroll', markMoreRows);
+
+nextButton.addEventListener('click', () => {
+  if (nextButton.classList.contains('go') && board?.todayUrl) navigateTo(board.todayUrl);
 });
+
+/** A small cube seen from a corner: three flat faces. Drawn by us. */
+function cubeFaces(cx: number, cy: number, r: number): string {
+  const h = r * 1.08;
+  const pts = (list: [number, number][]): string => list.map(([x, y]) => x + ',' + y).join(' ');
+  return (
+    '<polygon class="top" points="' + pts([[cx, cy - h], [cx + r, cy - h / 2], [cx, cy], [cx - r, cy - h / 2]]) + '"/>' +
+    '<polygon class="left" points="' + pts([[cx - r, cy - h / 2], [cx, cy], [cx, cy + h], [cx - r, cy + h / 2]]) + '"/>' +
+    '<polygon class="right" points="' + pts([[cx + r, cy - h / 2], [cx, cy], [cx, cy + h], [cx + r, cy + h / 2]]) + '"/>'
+  );
+}
+
+/**
+ * My week: seven cubes on a line, Monday to Sunday. A finished day is a lit cube;
+ * finished days next to each other are joined by a lit line. They light up one
+ * after the other, so the eye is drawn along the streak.
+ */
+function renderWeek(b: Board): void {
+  const step = 48;
+  const x = (i: number): number => 24 + i * step;
+  const y = 40;
+  let svg = '';
+  for (let i = 0; i < 6; i++) {
+    const lit = b.week[i] && b.week[i + 1];
+    svg +=
+      '<line class="link' + (lit ? ' won' : '') + '" style="animation-delay:' + (420 + i * 110) + 'ms" x1="' +
+      x(i) + '" y1="' + y + '" x2="' + x(i + 1) + '" y2="' + y + '"/>';
+  }
+  ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((letter, i) => {
+    const won = b.week[i] === true;
+    const now = i === b.weekday;
+    svg += '<text' + (now ? ' class="now"' : '') + ' x="' + x(i) + '" y="12" text-anchor="middle">' + letter + '</text>';
+    svg +=
+      '<g class="cube ' + (won ? 'won' : 'open') + (now ? ' now' : '') + '" style="animation-delay:' + (300 + i * 110) + 'ms">' +
+      cubeFaces(x(i), y, 11) + '</g>';
+    // Today's lit cube gets a small twinkle.
+    if (won && now) {
+      svg +=
+        '<path class="trophy-twinkle" d="M' + (x(i) + 12) + ' ' + (y - 21) +
+        'l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7-3.7-1.3 3.7-1.3z"/>';
+    }
+  });
+  byId('board-week').innerHTML = '<svg viewBox="0 0 336 58" aria-hidden="true">' + svg + '</svg>';
+}
+
 // The line under my result doubles as "try again" when the board did not arrive.
 byId('board-place').addEventListener('click', () => {
   if (!board) void loadBoard();
@@ -1214,10 +1262,10 @@ perfectButton.addEventListener('click', () => {
         // No connection: said below.
       }
       perfectButton.disabled = false;
-      go.textContent = 'See \u203a';
+      go.textContent = '\u203a';
       if (!perfectCells) {
         go.textContent = 'No connection';
-        window.setTimeout(() => (go.textContent = 'See \u203a'), 2200);
+        window.setTimeout(() => (go.textContent = '\u203a'), 2200);
         return;
       }
     }
