@@ -29,14 +29,14 @@ function stub(mode, day) {
       if (!s.includes('/api/')) return j({});
       if (m === 'offline') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
       if (s.includes('/api/today')) {
-        if (m === 'new') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0 });
+        if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0 });
         if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0 });
         if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0 });
         return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3 });
       }
       if (s.includes('/api/done')) {
         const sent = JSON.parse(init.body).kept;
-        return j({ ok: true, saved: m !== 'guest', result: { cubes: sent.length, medal: 'none', goal: 9, beatGoal: false, kept: sent }, stats: { players: 0, beat: null }, streak: 0 });
+        return j({ ok: true, saved: m !== 'guest', result: { cubes: sent.length, medal: m === 'win' ? 'gold' : 'none', goal: m === 'win' ? sent.length : 9, beatGoal: false, kept: sent }, stats: { players: m === 'win' ? 7 : 0, beat: m === 'win' ? 50 : null }, streak: m === 'win' ? 3 : 0 });
       }
       if (s.includes('/api/gallery')) return j({ ok: true, entries: [{ name: 'pretend_player_417', cubes: 9, medal: 'gold', kept }, { name: 'b', cubes: 10, medal: 'silver', kept }] });
       return j({ ok: false });
@@ -130,6 +130,18 @@ const OPEN_MAKER = `<script>
     }
   }, 3200);
 </script>`;
+// The finish moment right after Done (gold), and the card after tapping Continue.
+add('all', 'moment-gold', tail(head(game, 'win', 1), PLAY), 393, 621);
+add(
+  'all',
+  'moment-continue',
+  tail(
+    head(game, 'win', 1),
+    PLAY + '<script>setTimeout(()=>document.getElementById("moment-go").click(),5200)</script>'
+  ),
+  393,
+  621
+);
 add('all', 'game-result', head(game, 'done', 0), 393, 621);
 add(
   'all',

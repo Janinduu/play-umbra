@@ -930,6 +930,7 @@ function renderCard(): void {
   shareButton.hidden = !resultSaved || inGallery;
   if (!shareButton.classList.contains('sure')) shareButton.textContent = alreadyShared ? 'Shared' : 'Share';
   makeButton.hidden = !resultSaved;
+  momentShare.hidden = !resultSaved || alreadyShared;
   const arrows = inGallery && gallery.length > 1;
   prevButton.hidden = !arrows;
   nextButton.hidden = !arrows;
@@ -967,17 +968,46 @@ function showResult(
   else myLine = play.day === null ? 'You are the first to finish this one.' : 'You are the first to finish today.';
   showCountdown();
 
-  document.body.classList.add('finished');
-  resultSheet.hidden = false;
-  renderCard();
-  // The picture ends exactly where the card begins, whatever the card's height is.
-  makeRoom(resultSheet);
-  // The paper falls once, at the moment of finishing. Coming back later is calm:
-  // the trophy still shines and the sculpture still turns.
-  if (fresh) celebrate(result.medal);
-  lastTouch = performance.now();
-  kick();
+  const open = (): void => {
+    document.body.classList.add('finished');
+    // Right after Done comes the finish moment: the sculpture, the trophy and two
+    // buttons. Coming back later skips it and is calm.
+    document.body.classList.toggle('moment', fresh);
+    resultSheet.hidden = false;
+    renderCard();
+    // The picture ends exactly where the card begins, whatever the card's height is.
+    makeRoom(resultSheet);
+    // The paper falls once, at the moment of finishing.
+    if (fresh) celebrate(result.medal);
+    lastTouch = performance.now();
+    kick();
+  };
+  if (!fresh || reduceMotion) {
+    open();
+    return;
+  }
+  // A short dip to dark, so playing clearly ends before the result appears.
+  veil.classList.add('on');
+  window.setTimeout(() => {
+    open();
+    veil.classList.remove('on');
+  }, 300);
 }
+
+// ----- The finish moment: "Continue" (the main button) and "Share" (the quiet one) -----
+
+const veil = byId('veil');
+const momentShare = byId('moment-share') as HTMLButtonElement;
+
+/** Leave the finish moment and show the result card with everything else. */
+function leaveMoment(): void {
+  if (!document.body.classList.contains('moment')) return;
+  document.body.classList.remove('moment');
+  renderCard();
+  makeRoom(resultSheet);
+}
+byId('moment-go').addEventListener('click', leaveMoment);
+momentShare.addEventListener('click', openShare);
 
 // ----- Share: one separate, clearly labelled step. Nothing is posted without it. -----
 
@@ -1018,13 +1048,19 @@ shareButton.addEventListener('click', () => {
     }, 5000);
     return;
   }
-  // Show the exact words first. The stars only mean "bold" on Reddit, so they are left out here.
+  openShare();
+});
+
+/** The share question: the exact words first. Nothing is posted until "Share" is tapped there. */
+function openShare(): void {
+  if (!myResult) return;
+  // The stars only mean "bold" on Reddit, so they are left out here.
   byId('share-text').textContent = shareText(myResult, myStreak).replace(/\*\*/g, '');
   byId('share-note').textContent = SHARE_NOTE;
   // At least as tall as the result card underneath, so the card does not peek out above it.
   shareSheet.style.minHeight = resultSheet.offsetHeight + 'px';
   shareSheet.hidden = false;
-});
+}
 byId('share-no').addEventListener('click', () => {
   shareSheet.hidden = true;
 });
@@ -1038,6 +1074,8 @@ shareYes.addEventListener('click', () => {
         alreadyShared = true;
         shareSheet.hidden = true;
         renderCard();
+        // Shared from the finish moment: that was the choice, so move on.
+        leaveMoment();
       } else {
         byId('share-note').textContent = data.message || 'Could not share. Try again.';
       }

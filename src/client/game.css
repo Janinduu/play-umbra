@@ -860,3 +860,76 @@ body.finished .unmake {
   right: auto;
   left: 12px;
 }
+
+/* ----- The finish moment: right after Done. Only the sculpture, the trophy, two buttons ----- */
+
+/* A short dip to dark, so playing clearly ends before the result appears. */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: #1d2a33;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 520ms ease-out;
+}
+
+.veil.on {
+  opacity: 1;
+  transition-duration: 260ms;
+}
+
+.moment-buttons {
+  display: none;
+}
+
+body.moment .moment-buttons {
+  display: flex;
+}
+
+.moment-buttons button[hidden] {
+  display: none;
+}
+
+/* Everything else waits for the next screen. */
+body.moment .counter,
+body.moment .title,
+body.moment .next,
+body.moment .size,
+body.moment .unmake,
+body.moment .result-foot,
+body.moment .test-row,
+body.moment .streak,
+body.moment #result-beat {
+  display: none;
+}
+
+/* The picture may use the room the top row has left. */
+body.moment #stage {
+  top: 28px;
+  height: calc(100vh - 28px - var(--bottom, 78px));
+}
+
+body.moment .sheet.result {
+  padding: 16px 18px 18px;
+}
+
+body.moment .result-row {
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+body.moment .trophy {
+  width: 64px;
+  height: 64px;
+}
+
+body.moment .result .sheet-title {
+  font-size: 26px;
+}
+
+body.moment .result .sheet-line {
+  margin-top: 2px;
+  font-size: 16px;
+}

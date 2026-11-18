@@ -188,6 +188,12 @@
           &rsaquo;
         </button>
       </div>
+      <!-- The finish moment, right after Done: only these two. The way onward is the
+           main button. Sharing is the quiet one, so nobody feels pushed to comment. -->
+      <div class="sheet-buttons moment-buttons">
+        <button class="plain" id="moment-share" type="button">Share</button>
+        <button class="main" id="moment-go" type="button">Continue</button>
+      </div>
       <div class="test-row">
         <button class="test" id="result-again" type="button">Test: play again</button>
         <button class="test" id="result-fill" type="button">Test: add pretend players</button>
@@ -209,6 +215,8 @@
       <!-- While waiting for the next puzzle: make one. Off the result card, so the card stays calm. -->
       <button class="next-make" id="result-make" type="button" hidden>Make your own &rsaquo;</button>
     </div>
+    <!-- A short dip to dark between playing and the finish moment. -->
+    <div class="veil" id="veil"></div>
     <canvas id="confetti" hidden></canvas>
     <!-- "Make your own": paint two shadows, see the block, post it. No typing anywhere. -->
     <div class="maker" id="maker" hidden>
