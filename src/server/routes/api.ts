@@ -322,17 +322,24 @@ api.post('/share', async (c) => {
     // Under the player's own name where Reddit allows it. Until Reddit has approved
     // the game, it only allows that for the game's owner; for everyone else the
     // game's account posts the line with the player's name in front.
+    const name = stored.name ?? (await reddit.getCurrentUsername()) ?? 'a player';
+    const named = 'u/' + name + ' \u00b7 ' + text;
     let comment;
     try {
       comment = await reddit.submitComment({ id: parent as `t1_${string}`, text, runAs: 'USER' });
+      // Reddit's guide: before approval, "as the player" quietly posts from the
+      // game's account for everyone but the owner, without an error. Then the line
+      // would carry no name at all, so add it.
+      if (comment.authorName !== name) {
+        try {
+          comment = await comment.edit({ text: named });
+        } catch (error) {
+          console.error(`Adding the player's name to a shared result failed: ${error}`);
+        }
+      }
     } catch (error) {
       console.error(`Sharing as the player was refused, using the game's account: ${error}`);
-      const name = stored.name ?? (await reddit.getCurrentUsername()) ?? 'a player';
-      comment = await reddit.submitComment({
-        id: parent as `t1_${string}`,
-        text: 'u/' + name + ' \u00b7 ' + text,
-        runAs: 'APP',
-      });
+      comment = await reddit.submitComment({ id: parent as `t1_${string}`, text: named, runAs: 'APP' });
     }
     await redis.set(sharedKey(play.key, userId), comment.id, { expiration: keepUntil() });
     await redis.set(sharedCommentKey(comment.id), JSON.stringify({ key: play.key, userId }), {
