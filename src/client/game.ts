@@ -999,7 +999,9 @@ function openBoard(): void {
   const mine = myResult;
   if (!mine) return;
   document.body.classList.remove('moment');
-  document.body.classList.add('board');
+  // Not 'board': that is the name of the board's own box, and its style rules must
+  // never land on the whole page (they once kept the loading cover on top of everything).
+  document.body.classList.add('on-board');
   resultSheet.hidden = true;
   turning = false;
   makeRoom(null);

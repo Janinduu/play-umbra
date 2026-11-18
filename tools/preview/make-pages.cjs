@@ -5,6 +5,7 @@
 //   node tools/preview/serve.cjs <out folder>          (serves on port 5179)
 //   then take a picture of http://127.0.0.1:5179/all.html or odd.html with a
 //   headless browser (Edge needs --enable-unsafe-swiftshader for the 3D picture).
+//   node tools/preview/live.mjs <page address> <picture file>   checks one page in real time.
 //
 // It cannot test the real server. It only shows what the page does with an answer.
 const fs = require('fs');
@@ -60,12 +61,11 @@ function stub(mode, day) {
     Storage.prototype.getItem = function (k) { return k === 'umbra-test-day' ? ${JSON.stringify(String(day))} : get.call(this, k); };
     if (window.__mode === 'no3d') HTMLCanvasElement.prototype.getContext = function () { return null; };
   `;
-  // Things slide, rise and pop into place. A picture taken by a hidden browser can
-  // catch them halfway, or (with many at once) not get past the first frame at all.
-  // Skipping the motion shows the finished state.
-  const still =
-    '<style>.sheet,.board>*,.week .cube,.link.won,.streak-icon .cube,.trophy,.trophy svg,.trophy-shine,.trophy-twinkle,' +
-    'body.viewing #stage,.viewer{animation:none!important}.link.won{stroke-dashoffset:0!important}</style>';
+  // Sheets slide in and the board's parts rise. A picture taken by a hidden browser can
+  // catch them halfway, half see-through. Skipping that shows the finished state.
+  // Everything else keeps moving, so a picture still shows if the page is stuck.
+  // For a check in real time, with all motion on, use tools/preview/live.mjs.
+  const still = '<style>.sheet,.board>*{animation:none!important}</style>';
   return still + '<script>' + code + '</script>';
 }
 
