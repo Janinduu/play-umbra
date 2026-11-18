@@ -68,7 +68,16 @@ export type UnmakeResponse = { ok: true } | { ok: false; message: string };
 /** The answer to "share my result". */
 export type ShareResponse = { ok: true } | { ok: false; message: string };
 
-export type DoneRequest = { day: number; kept: number[] };
+/** Play tracking: what the page reports. The end of a game is reported by the server itself. */
+export type TrackRequest =
+  | { event: 'ready' }
+  | { event: 'start' }
+  | { event: 'progress'; journey: string; progress: number };
+/** `status` is Reddit's own word for what it did with the event. `journey` comes back from 'start'. */
+export type TrackResponse = { ok: boolean; status?: string; journey?: string };
+
+/** `journey` is the play-tracking number of this game, if one was started. */
+export type DoneRequest = { day: number; kept: number[]; journey?: string };
 
 export type DoneResponse =
   | { ok: true; saved: boolean; result: PlayerResult; stats: DayStats; streak: number }

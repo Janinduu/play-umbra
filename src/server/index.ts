@@ -4,6 +4,7 @@ import { createServer, getServerPort } from '@devvit/web/server';
 import { api } from './routes/api';
 import { cron } from './routes/cron';
 import { make } from './routes/make';
+import { track } from './routes/track';
 import { menu } from './routes/menu';
 import { triggers } from './routes/triggers';
 
@@ -23,6 +24,7 @@ app.onError((error, c) => {
 
 app.route('/api', api);
 app.route('/api', make);
+app.route('/api', track);
 app.route('/internal', internal);
 
 serve({

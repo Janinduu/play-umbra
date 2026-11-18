@@ -823,3 +823,40 @@ body.finished .rules {
   font-size: 15px;
   color: #fbf3e1;
 }
+
+/* ----- A calmer result card: two buttons. "Make your own" lives at the top right. ----- */
+
+.quiet.narrow {
+  flex: 0 0 auto;
+  min-width: 92px;
+}
+
+/* "Shared", waiting for a second tap to take the comment back. */
+.quiet.sure {
+  border-color: #ff9a70;
+  color: #ff9a70;
+}
+
+.next-make {
+  margin-top: 6px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: #ffc93c;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: bold;
+  pointer-events: auto;
+}
+
+.next-make[hidden] {
+  display: none;
+}
+
+/* After Done, the small top-right extras move to the left, under the cube count, to make room for "Make your own". */
+body.finished .size,
+body.finished .unmake {
+  top: 88px;
+  right: auto;
+  left: 12px;
+}

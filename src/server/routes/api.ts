@@ -38,6 +38,7 @@ import { checkRemove, fullBlock, type Puzzle } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
 import { RESULTS_COMMENT, shareText } from '../../shared/share';
 import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
+import { trackEnd } from './track';
 
 export const api = new Hono();
 
@@ -195,6 +196,9 @@ api.post('/done', async (c) => {
   }
   const kept = (body.kept as number[]).slice().sort((a, b) => a - b);
   const goal = await goalNow(play);
+  // Play tracking: this game is over. "Win" means a trophy; the score is how many cubes were chipped.
+  const chipped = fullBlock(puzzle).filter(Boolean).length - judged.cubes;
+  await trackEnd(body.journey, medalFor(judged.cubes, goal) !== 'none', chipped);
   const fresh: PlayerResult = {
     cubes: judged.cubes,
     medal: medalFor(judged.cubes, goal),
@@ -339,6 +343,34 @@ api.post('/share', async (c) => {
     console.error(`Sharing a result failed: ${error}`);
     return c.json<ShareResponse>({ ok: false, message: 'Could not post the comment. Try again.' }, 500);
   }
+});
+
+// Take a shared result back. The comment may have been posted by the game's
+// account (then Reddit gives the player no way to delete it), so the game must
+// offer this itself.
+api.post('/unshare', async (c) => {
+  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
+  const play = whichPlay(body.day);
+  const userId = context.userId;
+  if (!userId) return c.json<ShareResponse>({ ok: false, message: 'Log in to Reddit first.' }, 401);
+  const commentId = await redis.get(sharedKey(play.key, userId));
+  if (commentId) {
+    try {
+      const comment = await reddit.getCommentById(commentId as `t1_${string}`);
+      try {
+        // Works when the game's account wrote the comment.
+        await comment.delete();
+      } catch {
+        // The player's own comment: the game, as moderator, can only remove it.
+        await comment.remove();
+      }
+    } catch (error) {
+      // Already gone, or Reddit refused. Either way the player asked to forget it.
+      console.error(`Removing a shared comment failed: ${error}`);
+    }
+    await redis.del(sharedKey(play.key, userId), sharedCommentKey(commentId));
+  }
+  return c.json<ShareResponse>({ ok: true });
 });
 
 // One best sculpture for the day. Only for a player whose result is already saved,

@@ -182,15 +182,11 @@
         <button class="quiet arrow" id="gallery-prev" type="button" aria-label="Previous sculpture" hidden>
           &lsaquo;
         </button>
-        <button class="quiet" id="result-best" type="button" hidden>Best answer</button>
         <button class="quiet" id="result-gallery" type="button" hidden>Rival sculptures</button>
+        <button class="quiet narrow" id="result-share" type="button" hidden>Share</button>
         <button class="quiet arrow" id="gallery-next" type="button" aria-label="Next sculpture" hidden>
           &rsaquo;
         </button>
-      </div>
-      <div class="result-foot">
-        <button class="quiet" id="result-share" type="button" hidden>Share my result</button>
-        <button class="quiet" id="result-make" type="button" hidden>Make your own</button>
       </div>
       <div class="test-row">
         <button class="test" id="result-again" type="button">Test: play again</button>
@@ -204,12 +200,14 @@
       <p class="sheet-note" id="share-note"></p>
       <div class="sheet-buttons">
         <button class="plain" id="share-no" type="button">Not now</button>
-        <button class="main" id="share-yes" type="button">Post comment</button>
+        <button class="main" id="share-yes" type="button">Share</button>
       </div>
     </div>
     <!-- After Done this takes the place of the Undo and Done buttons. -->
     <div class="next">
       <span class="counter-label" id="next-label">next puzzle in</span><span class="next-time" id="result-next"></span>
+      <!-- While waiting for the next puzzle: make one. Off the result card, so the card stays calm. -->
+      <button class="next-make" id="result-make" type="button" hidden>Make your own &rsaquo;</button>
     </div>
     <canvas id="confetti" hidden></canvas>
     <!-- "Make your own": paint two shadows, see the block, post it. No typing anywhere. -->

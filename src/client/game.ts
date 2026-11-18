@@ -14,6 +14,7 @@ import { FIRST_DAY_UTC, dayCount, dayNumberAt, weekdayName } from '../shared/dai
 import { ask, coverFailed, flash, liftCover } from './ask';
 import { pagePlay } from './day';
 import { setUpMaker } from './make';
+import { journeyForDone, trackChip, trackReady } from './track';
 import type {
   BestResponse,
   ShareResponse,
@@ -49,6 +50,8 @@ const puzzle: Puzzle = play.puzzle;
 let bestKnown = play.goal;
 const size = puzzle.size;
 const sculpture: Sculpture = fullBlock(puzzle);
+/** Cubes in the untouched block. */
+const startCubes = countCubes(sculpture);
 /** Cells chipped so far, newest last, for Undo. */
 const history: number[] = [];
 /** True once the player has tapped Done for this day. Nothing can be chipped after that. */
@@ -556,6 +559,7 @@ function tryChip(cell: number): void {
     popCube(cell);
     bumpCounter();
     cheer();
+    trackChip((startCubes - countCubes(sculpture)) / Math.max(1, startCubes - play.goal));
     return;
   }
   if (result === 'breaks-shadow') {
@@ -838,7 +842,7 @@ async function sendDone(kept: number[]): Promise<void> {
   confirmYes.disabled = true;
   confirmYes.textContent = 'Checking\u2026';
   try {
-    const request: DoneRequest = { day: dayNumber, kept };
+    const request: DoneRequest = { day: dayNumber, kept, journey: await journeyForDone() };
     const data = await ask<DoneResponse>('/api/done', request);
     if (!data.ok) {
       confirmNote.textContent = 'The referee says: ' + (data.message || 'something went wrong. Try again.');
@@ -861,21 +865,24 @@ const MEDAL_TITLE: Record<Medal, string> = {
   none: 'Finished!',
 };
 
-// ----- The result card. It shows one of three things: my result, a best answer, or the gallery -----
+// ----- The result card. It shows my result, or one sculpture from the gallery -----
+//
+// Two buttons only, so the end of a game is calm: "Rival sculptures" and "Share".
+// The best answer is not a button of its own: it is the first thing in the gallery.
 
-type CardView = 'mine' | 'best' | 'gallery';
+type CardView = 'mine' | 'gallery';
 let view: CardView = 'mine';
 let myResult: PlayerResult | null = null;
 /** The line about the other players, under my own result. */
 let myLine = '';
 /** False for a visitor who is not logged in: nothing was saved, so there is nothing more to open. */
 let resultSaved = false;
-let bestCells: number[] | null = null;
-let gallery: GalleryEntry[] = [];
+/** One sculpture in the gallery: a best answer, or another player's. */
+type Shown = { title: string; best: boolean; cubes: number; medal: Medal; kept: number[] };
+let gallery: Shown[] = [];
 let galleryLoaded = false;
 let galleryAt = 0;
 
-const bestButton = byId('result-best') as HTMLButtonElement;
 const galleryButton = byId('result-gallery') as HTMLButtonElement;
 const prevButton = byId('gallery-prev') as HTMLButtonElement;
 const nextButton = byId('gallery-next') as HTMLButtonElement;
@@ -903,33 +910,26 @@ function renderCard(): void {
   const entry = view === 'gallery' ? gallery[galleryAt] : undefined;
   if (entry) {
     byId('medal').className = 'trophy ' + entry.medal;
-    byId('result-title').textContent = 'By u/' + entry.name;
+    byId('result-title').textContent = entry.title;
     byId('result-line').textContent = entry.cubes + ' cubes left';
-    byId('result-beat').textContent = (galleryAt + 1) + ' of ' + gallery.length + ' \u00b7 fewest cubes first';
-    titleLabel.textContent = 'Rival sculptures';
+    byId('result-beat').textContent = galleryAt + 1 + ' of ' + gallery.length;
+    titleLabel.textContent = entry.best ? 'A best answer' : 'Rival sculptures';
     showCells(entry.kept);
   } else {
     byId('medal').className = 'trophy ' + mine.medal;
     byId('result-title').textContent = mine.beatGoal ? 'New record!' : MEDAL_TITLE[mine.medal];
     byId('result-line').textContent = mine.cubes + ' cubes left \u00b7 goal ' + mine.goal;
     byId('result-beat').textContent = myLine;
-    const best = view === 'best' ? bestCells : null;
-    titleLabel.textContent = best ? 'A best answer \u00b7 ' + best.length + ' cubes' : TITLE;
-    showCells(best ?? mine.kept);
+    titleLabel.textContent = TITLE;
+    showCells(mine.kept);
   }
   const inGallery = entry !== undefined;
-  // A best answer is only offered when there is something better than mine to see.
-  bestButton.hidden = inGallery || !resultSaved || mine.cubes <= Math.min(bestKnown, mine.goal);
-  bestButton.textContent = view === 'best' ? 'Back to mine' : 'Best answer';
   galleryButton.hidden = !resultSaved;
   galleryButton.textContent = inGallery ? 'Back to mine' : 'Rival sculptures';
-  // While a best answer is open, the only way on is back: one button, no doubt.
-  if (view === 'best') galleryButton.hidden = true;
-  // Making a puzzle is for players whose result is saved, so it carries their name.
+  // Sharing and making a puzzle are for players whose result is saved, so they carry their name.
+  shareButton.hidden = !resultSaved || inGallery;
+  if (!shareButton.classList.contains('sure')) shareButton.textContent = alreadyShared ? 'Shared' : 'Share';
   makeButton.hidden = !resultSaved;
-  shareButton.hidden = !resultSaved;
-  shareButton.disabled = alreadyShared;
-  shareButton.textContent = alreadyShared ? 'Shared' : 'Share my result';
   const arrows = inGallery && gallery.length > 1;
   prevButton.hidden = !arrows;
   nextButton.hidden = !arrows;
@@ -979,14 +979,45 @@ function showResult(
   kick();
 }
 
-// ----- Share my result: one separate, clearly labelled step. Nothing is posted without it. -----
+// ----- Share: one separate, clearly labelled step. Nothing is posted without it. -----
 
 const shareSheet = byId('share');
 const shareYes = byId('share-yes') as HTMLButtonElement;
-const SHARE_NOTE = 'This posts a comment with your Reddit name under this post. Only if you tap "Post comment".';
+const SHARE_NOTE = "Goes in this post's comments, with your name.";
+let shareTimer = 0;
+
+/** Take a shared result back: the comment is removed and the button is "Share" again. */
+async function unshare(): Promise<void> {
+  shareButton.disabled = true;
+  shareButton.classList.remove('sure');
+  shareButton.textContent = 'Removing\u2026';
+  try {
+    const data = await ask<ShareResponse>('/api/unshare', { day: dayNumber });
+    if (data.ok) alreadyShared = false;
+  } catch {
+    // No connection: it stays shared, and the player can try again.
+  }
+  shareButton.disabled = false;
+  renderCard();
+}
 
 shareButton.addEventListener('click', () => {
-  if (!myResult || alreadyShared) return;
+  if (!myResult) return;
+  if (alreadyShared) {
+    // The first tap only asks. The second tap, within five seconds, removes the comment.
+    if (shareButton.classList.contains('sure')) {
+      window.clearTimeout(shareTimer);
+      void unshare();
+      return;
+    }
+    shareButton.classList.add('sure');
+    shareButton.textContent = 'Remove?';
+    shareTimer = window.setTimeout(() => {
+      shareButton.classList.remove('sure');
+      renderCard();
+    }, 5000);
+    return;
+  }
   // Show the exact words first. The stars only mean "bold" on Reddit, so they are left out here.
   byId('share-text').textContent = shareText(myResult, myStreak).replace(/\*\*/g, '');
   byId('share-note').textContent = SHARE_NOTE;
@@ -1000,7 +1031,7 @@ byId('share-no').addEventListener('click', () => {
 shareYes.addEventListener('click', () => {
   void (async () => {
     shareYes.disabled = true;
-    shareYes.textContent = 'Posting\u2026';
+    shareYes.textContent = 'Sharing\u2026';
     try {
       const data = await ask<ShareResponse>('/api/share', { day: dayNumber });
       if (data.ok) {
@@ -1008,44 +1039,49 @@ shareYes.addEventListener('click', () => {
         shareSheet.hidden = true;
         renderCard();
       } else {
-        byId('share-note').textContent = data.message || 'Could not post the comment. Try again.';
+        byId('share-note').textContent = data.message || 'Could not share. Try again.';
       }
     } catch {
-      byId('share-note').textContent = 'No connection. Nothing was posted. Try again.';
+      byId('share-note').textContent = 'No connection. Nothing was shared. Try again.';
     } finally {
       shareYes.disabled = false;
-      shareYes.textContent = 'Post comment';
+      shareYes.textContent = 'Share';
     }
   })();
 });
 
-// See a best answer. Only after Done, so it can never help with today's puzzle.
-async function toggleBest(): Promise<void> {
-  if (view === 'best') {
-    view = 'mine';
-    renderCard();
-    return;
-  }
-  if (!bestCells) {
-    bestButton.disabled = true;
-    try {
-      const data = await ask<BestResponse>('/api/best?day=' + dayNumber);
-      if (data.ok) bestCells = data.kept;
-    } catch {
-      // No connection: said on the button below.
-    }
-    bestButton.disabled = false;
-    if (!bestCells) {
-      flash(bestButton, 'No connection', renderCard);
-      return;
-    }
-  }
-  view = 'best';
-  renderCard();
-}
-bestButton.addEventListener('click', () => void toggleBest());
+// ----- The gallery: step through sculptures one at a time. Only after Done, so it can never help with the puzzle. -----
 
-// The gallery: step through today's sculptures by other players, one at a time.
+/** A best answer first (only if it beats mine), then the other players, fewest cubes first. */
+async function loadGallery(): Promise<boolean> {
+  const mine = myResult;
+  if (!mine) return false;
+  let rivals: GalleryEntry[];
+  try {
+    const data = await ask<GalleryResponse>('/api/gallery?day=' + dayNumber);
+    if (!data.ok) return false;
+    rivals = data.entries;
+  } catch {
+    return false;
+  }
+  const shown: Shown[] = [];
+  if (mine.cubes > Math.min(bestKnown, mine.goal)) {
+    try {
+      const best = await ask<BestResponse>('/api/best?day=' + dayNumber);
+      if (best.ok) {
+        shown.push({ title: 'Best answer', best: true, cubes: best.kept.length, medal: 'gold', kept: best.kept });
+      }
+    } catch {
+      // No best answer this time. The rivals are still shown.
+    }
+  }
+  for (const r of rivals) {
+    shown.push({ title: 'By u/' + r.name, best: false, cubes: r.cubes, medal: r.medal, kept: r.kept });
+  }
+  gallery = shown;
+  return true;
+}
+
 async function toggleGallery(): Promise<void> {
   if (view === 'gallery') {
     view = 'mine';
@@ -1054,15 +1090,7 @@ async function toggleGallery(): Promise<void> {
   }
   if (!galleryLoaded) {
     galleryButton.disabled = true;
-    try {
-      const data = await ask<GalleryResponse>('/api/gallery?day=' + dayNumber);
-      if (data.ok) {
-        gallery = data.entries;
-        galleryLoaded = true;
-      }
-    } catch {
-      // No connection: said on the button below.
-    }
+    galleryLoaded = await loadGallery();
     galleryButton.disabled = false;
     if (!galleryLoaded) {
       flash(galleryButton, 'No connection', renderCard);
@@ -1290,4 +1318,8 @@ resize();
 // The first picture is drawn. Keep the cover a moment longer, until the server has
 // said whether this player already finished, so the first thing they see is the
 // right one. Never longer than two and a half seconds.
-void Promise.race([loadToday(), new Promise((r) => window.setTimeout(r, 2500))]).then(liftCover);
+void Promise.race([loadToday(), new Promise((r) => window.setTimeout(r, 2500))]).then(() => {
+  liftCover();
+  // The game can be played now. (Not the same as a player starting: that is the first chip.)
+  trackReady();
+});
