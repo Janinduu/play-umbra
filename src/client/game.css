@@ -933,3 +933,448 @@ body.moment .result .sheet-line {
   margin-top: 2px;
   font-size: 16px;
 }
+
+/* ----- The board: the screen after the finish moment. It may scroll; nothing here is play. ----- */
+
+.board {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 28px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #1d2a33;
+}
+
+.board[hidden] {
+  display: none;
+}
+
+.board > * {
+  flex: none;
+}
+
+.board-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #aebbc1;
+}
+
+.board-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-style: italic;
+}
+
+.board-next {
+  flex: none;
+}
+
+.board-next b {
+  color: #dfe6e8;
+}
+
+.board-me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.board-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.board-title {
+  font-size: 26px;
+  font-weight: bold;
+  line-height: 1.1;
+  color: #fbf3e1;
+}
+
+.board-line {
+  margin-top: 3px;
+  font-size: 15px;
+  color: #dfe6e8;
+}
+
+.board-me .quiet {
+  flex: none;
+}
+
+.board-place {
+  font-size: 15px;
+  font-weight: bold;
+  color: #ffc93c;
+}
+
+.board-head {
+  margin-top: 8px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #aebbc1;
+}
+
+.board-head[hidden] {
+  display: none;
+}
+
+/* A small trophy that stands still: in a row, a headline, the pop-up. */
+.trophy.still {
+  width: 20px;
+  height: 20px;
+  animation: none;
+}
+
+.trophy.still svg {
+  animation: none;
+}
+
+.board-me .trophy.still {
+  width: 44px;
+  height: 44px;
+}
+
+.viewer .trophy.still {
+  width: 30px;
+  height: 30px;
+}
+
+/* In a row an empty place keeps the numbers in line. */
+.row .trophy.still.none {
+  display: block;
+  visibility: hidden;
+}
+
+.card {
+  border-radius: 14px;
+  background: #263743;
+  overflow: hidden;
+}
+
+.card[hidden] {
+  display: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid #31434f;
+  background: transparent;
+  color: #fbf3e1;
+  font-family: inherit;
+  font-size: 15.5px;
+  text-align: left;
+}
+
+.row:active,
+.line:active {
+  background: #2c3d48;
+}
+
+.row.me {
+  background: #3a4640;
+  font-weight: bold;
+}
+
+.row-place {
+  flex: none;
+  width: 28px;
+  font-size: 14px;
+  color: #aebbc1;
+}
+
+.row.me .row-place {
+  color: #ffc93c;
+}
+
+.row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-cubes {
+  flex: none;
+  font-weight: bold;
+}
+
+.row-gap {
+  padding: 2px 0;
+  border-bottom: 1px solid #31434f;
+  text-align: center;
+  color: #6f7d85;
+}
+
+.card-foot {
+  display: block;
+  width: 100%;
+  height: 42px;
+  border: 0;
+  background: transparent;
+  color: #c9d3d6;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.card-foot[hidden] {
+  display: none;
+}
+
+/* A line that goes somewhere: the Perfect cut, "Make your own", another puzzle. */
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 16px 14px;
+  border: 0;
+  background: transparent;
+  color: #fbf3e1;
+  font-family: inherit;
+  text-align: left;
+}
+
+.card.line {
+  background: #263743;
+}
+
+.card.line[hidden] {
+  display: none;
+}
+
+.card .line {
+  border-bottom: 1px solid #31434f;
+}
+
+.card > .line:last-child,
+#more-rows:empty,
+#more-rows .line:last-child {
+  border-bottom: 0;
+}
+
+.line-main {
+  flex: none;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.line-sub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  color: #aebbc1;
+}
+
+.line-go {
+  flex: none;
+  font-size: 14px;
+  font-weight: bold;
+  color: #ffc93c;
+}
+
+.line-go.dim {
+  color: #8c9aa1;
+}
+
+.tiles {
+  display: flex;
+  padding: 12px 6px 10px;
+}
+
+.tiles div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tiles b {
+  font-size: 22px;
+  line-height: 1.15;
+  color: #fbf3e1;
+}
+
+.tiles span {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #aebbc1;
+}
+
+/* The week: one block a day, growing as the puzzle does. Filled where I finished. */
+.week {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 20px 14px;
+  border-top: 1px solid #31434f;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+}
+
+.day span {
+  font-size: 11px;
+  color: #8c9aa1;
+}
+
+.day i {
+  display: block;
+  box-sizing: border-box;
+  border: 1.5px solid #4a5d69;
+  border-radius: 3px;
+}
+
+.day.won i {
+  border-color: #ffc93c;
+  background: #ffc93c;
+}
+
+.day.now span {
+  font-weight: bold;
+  color: #fbf3e1;
+}
+
+.day.now:not(.won) i {
+  border-color: #ffc93c;
+}
+
+.board-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.board-foot .test {
+  padding: 6px 12px;
+  border: 1px dashed #8c9aa1;
+  border-radius: 14px;
+  background: transparent;
+  color: #aebbc1;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.board-foot .size,
+.board-foot .unmake {
+  position: static;
+}
+
+/* ----- The pop-up: one sculpture over the dimmed board ----- */
+
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: rgba(13, 20, 25, 0.42);
+}
+
+.shade[hidden] {
+  display: none;
+}
+
+body.viewing .board {
+  overflow: hidden;
+  filter: blur(4px);
+}
+
+body.viewing #stage {
+  z-index: 3;
+  top: 56px;
+  left: 14px;
+  width: calc(100vw - 28px);
+  height: calc(100vh - 56px - 148px);
+  border-radius: 18px 18px 0 0;
+  animation: pop-up 240ms cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.viewer {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 40px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 108px;
+  padding: 12px 14px;
+  border-radius: 0 0 18px 18px;
+  background: #263743;
+  animation: pop-up 240ms cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.viewer[hidden] {
+  display: none;
+}
+
+.viewer-words {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.viewer-name {
+  font-size: 17px;
+  font-weight: bold;
+  color: #fbf3e1;
+}
+
+.viewer-line {
+  font-size: 13.5px;
+  color: #c9d3d6;
+}
+
+.viewer-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+@keyframes pop-up {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.viewing #stage,
+  .viewer {
+    animation: none;
+  }
+}

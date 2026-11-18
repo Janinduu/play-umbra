@@ -11,23 +11,24 @@ import {
   type Sculpture,
 } from '../shared/puzzle';
 import { FIRST_DAY_UTC, dayCount, dayNumberAt, weekdayName } from '../shared/daily';
-import { ask, coverFailed, flash, liftCover } from './ask';
+import { ask, coverFailed, liftCover } from './ask';
 import { pagePlay } from './day';
+import { navigateTo } from '@devvit/web/client';
 import { setUpMaker } from './make';
 import { journeyForDone, trackChip, trackReady } from './track';
 import type {
   BestResponse,
+  BoardResponse,
+  BoardRow,
   ShareResponse,
   UnmakeResponse,
-  DayStats,
-  GalleryEntry,
-  GalleryResponse,
   DoneRequest,
   DoneResponse,
   PlayerResult,
   TodayResponse,
 } from '../shared/api';
 import type { Medal } from '../shared/result';
+import { ordinal, rowsAround } from '../shared/board';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
@@ -757,8 +758,8 @@ function frame(): void {
   const seconds = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   let busy = false;
-  // Only my own sculpture turns. A best answer or another player's stands still to be studied.
-  if (finished && !reduceMotion && view === 'mine') {
+  // A sculpture on show turns slowly: at the finish moment, and in the pop-up on the board.
+  if (finished && !reduceMotion && turning) {
     busy = true;
     if (!press && now - lastTouch > TURN_REST_MS) {
       yaw += TURN_SPEED * seconds;
@@ -848,7 +849,7 @@ async function sendDone(kept: number[]): Promise<void> {
       confirmNote.textContent = 'The referee says: ' + (data.message || 'something went wrong. Try again.');
       return;
     }
-    showResult(data.result, data.stats, data.saved, true, data.streak);
+    showResult(data.result, data.saved, true, data.streak);
   } catch {
     // Nothing is lost: the sculpture is still on screen and Finish can be tapped again.
     confirmNote.textContent = 'No connection. Your sculpture is safe here. Tap Finish to try again.';
@@ -865,35 +866,33 @@ const MEDAL_TITLE: Record<Medal, string> = {
   none: 'Finished!',
 };
 
-// ----- The result card. It shows my result, or one sculpture from the gallery -----
+// ----- After the finish: three things, one after the other -----
 //
-// Two buttons only, so the end of a game is calm: "Rival sculptures" and "Share".
-// The best answer is not a button of its own: it is the first thing in the gallery.
+// 1. The finish moment: the sculpture turning, the trophy, "Continue" and "Share".
+// 2. The board: my result, the leaderboard of players, the Perfect cut on its own,
+//    my week, and more puzzles. Coming back to a finished post lands here.
+// 3. The pop-up: a tap on a row shows that player's sculpture over the dimmed board.
+//
+// All of it only after Done, so it can never help with the puzzle.
 
-type CardView = 'mine' | 'gallery';
-let view: CardView = 'mine';
 let myResult: PlayerResult | null = null;
-/** The line about the other players, under my own result. */
-let myLine = '';
-/** False for a visitor who is not logged in: nothing was saved, so there is nothing more to open. */
+/** False for a visitor who is not logged in: nothing was saved, so there is no board to join. */
 let resultSaved = false;
-/** One sculpture in the gallery: a best answer, or another player's. */
-type Shown = { title: string; best: boolean; cubes: number; medal: Medal; kept: number[] };
-let gallery: Shown[] = [];
-let galleryLoaded = false;
-let galleryAt = 0;
-
-const galleryButton = byId('result-gallery') as HTMLButtonElement;
-const prevButton = byId('gallery-prev') as HTMLButtonElement;
-const nextButton = byId('gallery-next') as HTMLButtonElement;
-const streakBadge = byId('result-streak');
-const makeButton = byId('result-make') as HTMLButtonElement;
-setUpMaker(makeButton);
-const shareButton = byId('result-share') as HTMLButtonElement;
 /** True once this player has shared their result on this puzzle. One share per puzzle. */
 let alreadyShared = false;
 /** Days in a row I have finished, today included. 0 when nothing is saved. */
 let myStreak = 0;
+/** True while a sculpture is on show and should turn slowly. */
+let turning = false;
+
+const veil = byId('veil');
+const boardScreen = byId('board');
+const momentShare = byId('moment-share') as HTMLButtonElement;
+const shareButton = byId('result-share') as HTMLButtonElement;
+const makeButton = byId('result-make') as HTMLButtonElement;
+setUpMaker(makeButton);
+/** A player-made puzzle, or a post from an earlier day, is not "today". */
+const TODAY_WORD = play.day !== null && !pastPuzzle ? ' today' : '';
 
 function showCells(cells: number[]): void {
   sculpture.fill(false);
@@ -903,84 +902,50 @@ function showCells(cells: number[]): void {
   draw();
 }
 
-/** Fill in the card and the picture for whatever is being looked at right now. */
-function renderCard(): void {
-  const mine = myResult;
-  if (!mine) return;
-  const entry = view === 'gallery' ? gallery[galleryAt] : undefined;
-  if (entry) {
-    byId('medal').className = 'trophy ' + entry.medal;
-    byId('result-title').textContent = entry.title;
-    byId('result-line').textContent = entry.cubes + ' cubes left';
-    byId('result-beat').textContent = galleryAt + 1 + ' of ' + gallery.length;
-    titleLabel.textContent = entry.best ? 'A best answer' : 'Rival sculptures';
-    showCells(entry.kept);
-  } else {
-    byId('medal').className = 'trophy ' + mine.medal;
-    byId('result-title').textContent = mine.beatGoal ? 'New record!' : MEDAL_TITLE[mine.medal];
-    byId('result-line').textContent = mine.cubes + ' cubes left \u00b7 goal ' + mine.goal;
-    byId('result-beat').textContent = myLine;
-    titleLabel.textContent = TITLE;
-    showCells(mine.kept);
-  }
-  const inGallery = entry !== undefined;
-  galleryButton.hidden = !resultSaved;
-  galleryButton.textContent = inGallery ? 'Back to mine' : 'Rival sculptures';
-  // Sharing and making a puzzle are for players whose result is saved, so they carry their name.
-  shareButton.hidden = !resultSaved || inGallery;
-  if (!shareButton.classList.contains('sure')) shareButton.textContent = alreadyShared ? 'Shared' : 'Share';
-  makeButton.hidden = !resultSaved;
-  momentShare.hidden = !resultSaved || alreadyShared;
-  const arrows = inGallery && gallery.length > 1;
-  prevButton.hidden = !arrows;
-  nextButton.hidden = !arrows;
-  streakBadge.hidden = inGallery || myStreak < 1;
-  byId('streak-count').textContent = String(myStreak);
-  // The slow turn starts again when we are back at my own sculpture.
-  if (view === 'mine') {
-    lastTouch = performance.now();
-    kick();
-  }
+/** A small trophy for a row or a headline. Drawn by us; its colour comes from the style file. */
+const CUP =
+  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+  '<path class="cup-dark-line" d="M14 11H7.5c0 7 3 11 8.5 12"/>' +
+  '<path class="cup-dark-line" d="M34 11h6.5c0 7-3 11-8.5 12"/>' +
+  '<rect class="cup-dark" x="21.5" y="28" width="5" height="8"/>' +
+  '<path class="cup" d="M13 7h22v9c0 8-4.5 13-11 13s-11-5-11-13z"/>' +
+  '<path class="cup" d="M15 35h18l2 6H13z"/>' +
+  '<rect class="cup-light" x="13" y="7" width="22" height="2.5"/>' +
+  '<rect class="cup-dark" x="11" y="40.5" width="26" height="3.5" rx="1.5"/></svg>';
+
+function setCup(spot: HTMLElement, medal: Medal): void {
+  spot.className = 'trophy still ' + medal;
+  spot.innerHTML = medal === 'none' ? '' : CUP;
 }
 
-function showResult(
-  result: PlayerResult,
-  stats: DayStats,
-  saved: boolean,
-  fresh: boolean,
-  streak: number
-): void {
+function resultTitle(r: PlayerResult): string {
+  return r.beatGoal ? 'New record!' : MEDAL_TITLE[r.medal];
+}
+
+/** The two share buttons follow what is true right now. */
+function renderShare(): void {
+  momentShare.hidden = !resultSaved || alreadyShared;
+  shareButton.hidden = !resultSaved;
+  if (!shareButton.classList.contains('sure')) shareButton.textContent = alreadyShared ? 'Shared' : 'Share';
+}
+
+function showResult(result: PlayerResult, saved: boolean, fresh: boolean, streak: number): void {
   finished = true;
   history.length = 0;
   myResult = result;
   myCubes = result.cubes;
   resultSaved = saved;
   myStreak = saved ? Number(streak) || 0 : 0;
-  view = 'mine';
   confirmSheet.hidden = true;
   window.clearTimeout(hintTimer);
-
-  // A player-made puzzle is not tied to a day, so its lines do not say "today".
-  const today = play.day === null ? '' : ' today';
-  if (!saved) myLine = 'Log in to Reddit to save your result.';
-  else if (stats.beat !== null && stats.beat > 0) myLine = 'Better than ' + stats.beat + '% of players' + today;
-  else if (stats.players > 1) myLine = stats.players + ' players have finished' + today;
-  else myLine = play.day === null ? 'You are the first to finish this one.' : 'You are the first to finish today.';
   showCountdown();
 
   const open = (): void => {
     document.body.classList.add('finished');
-    // Right after Done comes the finish moment: the sculpture, the trophy and two
-    // buttons. Coming back later skips it and is calm.
-    document.body.classList.toggle('moment', fresh);
-    resultSheet.hidden = false;
-    renderCard();
-    // The picture ends exactly where the card begins, whatever the card's height is.
-    makeRoom(resultSheet);
-    // The paper falls once, at the moment of finishing.
-    if (fresh) celebrate(result.medal);
-    lastTouch = performance.now();
-    kick();
+    showCells(result.kept);
+    // Right after Done comes the finish moment. Coming back later is calm: straight to the board.
+    if (fresh) openMoment(result);
+    else openBoard();
   };
   if (!fresh || reduceMotion) {
     open();
@@ -994,20 +959,272 @@ function showResult(
   }, 300);
 }
 
-// ----- The finish moment: "Continue" (the main button) and "Share" (the quiet one) -----
+// ----- 1. The finish moment: "Continue" (the main button) and "Share" (the quiet one) -----
 
-const veil = byId('veil');
-const momentShare = byId('moment-share') as HTMLButtonElement;
+function openMoment(result: PlayerResult): void {
+  document.body.classList.add('moment');
+  byId('medal').className = 'trophy ' + result.medal;
+  byId('result-title').textContent = resultTitle(result);
+  byId('result-line').textContent = result.cubes + ' cubes left \u00b7 goal ' + result.goal;
+  renderShare();
+  resultSheet.hidden = false;
+  // The picture ends exactly where the card begins, whatever the card's height is.
+  makeRoom(resultSheet);
+  // The paper falls once, at the moment of finishing.
+  celebrate(result.medal);
+  turning = true;
+  lastTouch = performance.now();
+  kick();
+}
 
-/** Leave the finish moment and show the result card with everything else. */
+/** Leave the finish moment for the board. */
 function leaveMoment(): void {
   if (!document.body.classList.contains('moment')) return;
-  document.body.classList.remove('moment');
-  renderCard();
-  makeRoom(resultSheet);
+  openBoard();
 }
 byId('moment-go').addEventListener('click', leaveMoment);
 momentShare.addEventListener('click', openShare);
+
+// ----- 2. The board -----
+
+type Board = Extract<BoardResponse, { ok: true }>;
+let board: Board | null = null;
+/** False: only the rows around me. True: every row we were given. */
+let boardOpen = false;
+let boardLoading = false;
+const boardRows = byId('board-rows');
+const boardAll = byId('board-all') as HTMLButtonElement;
+const perfectButton = byId('board-perfect') as HTMLButtonElement;
+
+function openBoard(): void {
+  const mine = myResult;
+  if (!mine) return;
+  document.body.classList.remove('moment');
+  document.body.classList.add('board');
+  resultSheet.hidden = true;
+  turning = false;
+  makeRoom(null);
+  byId('board-name').textContent = TITLE;
+  setCup(byId('board-cup'), mine.medal);
+  byId('board-title').textContent = resultTitle(mine);
+  byId('board-line').textContent = mine.cubes + ' cubes \u00b7 goal ' + mine.goal;
+  renderShare();
+  // The two small test-time extras live at the foot of the board from here on.
+  byId('board-foot').append(sizeButton, unmakeButton);
+  boardScreen.hidden = false;
+  boardScreen.scrollTop = 0;
+  renderBoard();
+  void loadBoard();
+}
+
+async function loadBoard(): Promise<void> {
+  if (!resultSaved || boardLoading) return;
+  boardLoading = true;
+  if (!board) byId('board-place').textContent = 'Loading the board\u2026';
+  try {
+    const data = await ask<BoardResponse>('/api/board?day=' + dayNumber);
+    if (data.ok) board = data;
+  } catch {
+    // No connection: the line below says so, and a tap tries again.
+  }
+  boardLoading = false;
+  renderBoard();
+}
+
+function rowButton(row: BoardRow, index: number): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = row.me ? 'row me' : 'row';
+  const cell = (cls: string, text: string): HTMLElement => {
+    const span = document.createElement('span');
+    span.className = cls;
+    span.textContent = text;
+    button.appendChild(span);
+    return span;
+  };
+  cell('row-place', String(row.place));
+  cell('row-name', row.me ? 'You' : 'u/' + row.name);
+  cell('row-cubes', String(row.cubes));
+  setCup(cell('row-cup', ''), row.medal);
+  button.addEventListener('click', () => openViewer(index));
+  return button;
+}
+
+function renderBoard(): void {
+  const place = byId('board-place');
+  const card = byId('board-card');
+  const b = board;
+  byId('board-streak').hidden = !b;
+  byId('more-head').hidden = !resultSaved;
+  byId('board-more').hidden = !resultSaved;
+  perfectButton.hidden = !b;
+  card.hidden = !b;
+  if (!resultSaved) {
+    place.textContent = 'Log in to Reddit to save your result and join the board.';
+    return;
+  }
+  if (!b) {
+    // Either still loading, or the board did not arrive.
+    if (!boardLoading) place.textContent = 'No connection. Tap here to try again.';
+    return;
+  }
+  place.textContent =
+    b.players <= 1
+      ? 'First to finish' + (TODAY_WORD || ' this one') + '.'
+      : ordinal(b.place) + ' of ' + b.players + TODAY_WORD;
+
+  // Everything we were given, or only the rows around me.
+  const shown = boardOpen ? b.rows : rowsAround(b.rows);
+  boardRows.replaceChildren();
+  let last = 0;
+  for (const row of shown) {
+    // A jump in the places (the top fifty, then the rows around me) gets a small mark.
+    if (last > 0 && row.place > last + 1) {
+      const gap = document.createElement('p');
+      gap.className = 'row-gap';
+      gap.textContent = '\u00b7 \u00b7 \u00b7';
+      boardRows.appendChild(gap);
+    }
+    last = row.place;
+    boardRows.appendChild(rowButton(row, b.rows.indexOf(row)));
+  }
+  boardAll.hidden = b.rows.length <= shown.length && !boardOpen;
+  boardAll.textContent = boardOpen ? 'Show less' : b.players + ' played' + TODAY_WORD + ' \u203a';
+
+  byId('perfect-sub').textContent = b.perfect + ' cubes';
+
+  byId('tile-streak').textContent = String(b.streak);
+  byId('tile-best').textContent = String(b.bestStreak);
+  byId('tile-gold').textContent = String(b.gold);
+  const week = byId('board-week');
+  week.replaceChildren();
+  ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((letter, i) => {
+    const day = document.createElement('div');
+    day.className = 'day' + (b.week[i] ? ' won' : '') + (i === b.weekday ? ' now' : '');
+    const name = document.createElement('span');
+    name.textContent = letter;
+    // The block grows through the week, as the puzzle does.
+    const block = document.createElement('i');
+    block.style.width = block.style.height = 11 + i * 1.5 + 'px';
+    day.append(name, block);
+    week.appendChild(day);
+  });
+
+  const more = byId('more-rows');
+  more.replaceChildren();
+  for (const p of b.more) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'line';
+    const part = (cls: string, text: string): void => {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      button.appendChild(span);
+    };
+    part('line-main', p.label);
+    part('line-sub', p.sub);
+    part('line-go' + (p.played ? ' dim' : ''), p.played ? 'Played \u203a' : 'Play \u203a');
+    button.addEventListener('click', () => navigateTo(p.url));
+    more.appendChild(button);
+  }
+}
+
+boardAll.addEventListener('click', () => {
+  boardOpen = !boardOpen;
+  renderBoard();
+});
+// The line under my result doubles as "try again" when the board did not arrive.
+byId('board-place').addEventListener('click', () => {
+  if (!board) void loadBoard();
+});
+
+// ----- 3. The pop-up: one sculpture, over the dimmed board -----
+
+const viewer = byId('viewer');
+const shade = byId('shade');
+const viewerPrev = byId('viewer-prev') as HTMLButtonElement;
+const viewerNext = byId('viewer-next') as HTMLButtonElement;
+/** Which row of the board is on show. -1 while the Perfect cut is. */
+let viewAt = -1;
+/** The Perfect cut, once it has been fetched. */
+let perfectCells: number[] | null = null;
+
+function showViewer(name: string, line: string, medal: Medal, kept: number[], steps: boolean): void {
+  byId('viewer-name').textContent = name;
+  byId('viewer-line').textContent = line;
+  setCup(byId('viewer-cup'), medal);
+  viewerPrev.hidden = !steps;
+  viewerNext.hidden = !steps;
+  const opening = viewer.hidden;
+  document.body.classList.add('viewing');
+  viewer.hidden = false;
+  shade.hidden = false;
+  showCells(kept);
+  // The picture has a new place and size: fit the room to it.
+  if (opening) resize();
+  // It turns from the first moment, and rests only while a finger is on it.
+  turning = true;
+  lastTouch = 0;
+  kick();
+}
+
+function openViewer(index: number): void {
+  const row = board?.rows[index];
+  if (!row || !board) return;
+  viewAt = index;
+  showViewer(
+    row.me ? 'You' : 'u/' + row.name,
+    ordinal(row.place) + ' \u00b7 ' + row.cubes + ' cubes',
+    row.medal,
+    row.kept,
+    board.rows.length > 1
+  );
+}
+
+function stepViewer(by: number): void {
+  const count = board?.rows.length ?? 0;
+  if (viewAt < 0 || count === 0) return;
+  openViewer((viewAt + by + count) % count);
+}
+
+function closeViewer(): void {
+  if (viewer.hidden) return;
+  document.body.classList.remove('viewing');
+  viewer.hidden = true;
+  shade.hidden = true;
+  turning = false;
+}
+
+viewerPrev.addEventListener('click', () => stepViewer(-1));
+viewerNext.addEventListener('click', () => stepViewer(1));
+byId('viewer-close').addEventListener('click', closeViewer);
+shade.addEventListener('click', closeViewer);
+
+perfectButton.addEventListener('click', () => {
+  void (async () => {
+    const go = byId('perfect-go');
+    if (!perfectCells) {
+      perfectButton.disabled = true;
+      go.textContent = '\u2026';
+      try {
+        const best = await ask<BestResponse>('/api/best?day=' + dayNumber);
+        if (best.ok) perfectCells = best.kept;
+      } catch {
+        // No connection: said below.
+      }
+      perfectButton.disabled = false;
+      go.textContent = 'See \u203a';
+      if (!perfectCells) {
+        go.textContent = 'No connection';
+        window.setTimeout(() => (go.textContent = 'See \u203a'), 2200);
+        return;
+      }
+    }
+    viewAt = -1;
+    showViewer('Perfect cut', perfectCells.length + ' cubes \u00b7 the fewest known', 'gold', perfectCells, false);
+  })();
+});
 
 // ----- Share: one separate, clearly labelled step. Nothing is posted without it. -----
 
@@ -1028,7 +1245,7 @@ async function unshare(): Promise<void> {
     // No connection: it stays shared, and the player can try again.
   }
   shareButton.disabled = false;
-  renderCard();
+  renderShare();
 }
 
 shareButton.addEventListener('click', () => {
@@ -1044,7 +1261,7 @@ shareButton.addEventListener('click', () => {
     shareButton.textContent = 'Remove?';
     shareTimer = window.setTimeout(() => {
       shareButton.classList.remove('sure');
-      renderCard();
+      renderShare();
     }, 5000);
     return;
   }
@@ -1057,7 +1274,7 @@ function openShare(): void {
   // The stars only mean "bold" on Reddit, so they are left out here.
   byId('share-text').textContent = shareText(myResult, myStreak).replace(/\*\*/g, '');
   byId('share-note').textContent = SHARE_NOTE;
-  // At least as tall as the result card underneath, so the card does not peek out above it.
+  // At least as tall as the finish card underneath, so the card does not peek out above it.
   shareSheet.style.minHeight = resultSheet.offsetHeight + 'px';
   shareSheet.hidden = false;
 }
@@ -1073,7 +1290,7 @@ shareYes.addEventListener('click', () => {
       if (data.ok) {
         alreadyShared = true;
         shareSheet.hidden = true;
-        renderCard();
+        renderShare();
         // Shared from the finish moment: that was the choice, so move on.
         leaveMoment();
       } else {
@@ -1087,73 +1304,6 @@ shareYes.addEventListener('click', () => {
     }
   })();
 });
-
-// ----- The gallery: step through sculptures one at a time. Only after Done, so it can never help with the puzzle. -----
-
-/** A best answer first (only if it beats mine), then the other players, fewest cubes first. */
-async function loadGallery(): Promise<boolean> {
-  const mine = myResult;
-  if (!mine) return false;
-  let rivals: GalleryEntry[];
-  try {
-    const data = await ask<GalleryResponse>('/api/gallery?day=' + dayNumber);
-    if (!data.ok) return false;
-    rivals = data.entries;
-  } catch {
-    return false;
-  }
-  const shown: Shown[] = [];
-  if (mine.cubes > Math.min(bestKnown, mine.goal)) {
-    try {
-      const best = await ask<BestResponse>('/api/best?day=' + dayNumber);
-      if (best.ok) {
-        shown.push({ title: 'Best answer', best: true, cubes: best.kept.length, medal: 'gold', kept: best.kept });
-      }
-    } catch {
-      // No best answer this time. The rivals are still shown.
-    }
-  }
-  for (const r of rivals) {
-    shown.push({ title: 'By u/' + r.name, best: false, cubes: r.cubes, medal: r.medal, kept: r.kept });
-  }
-  gallery = shown;
-  return true;
-}
-
-async function toggleGallery(): Promise<void> {
-  if (view === 'gallery') {
-    view = 'mine';
-    renderCard();
-    return;
-  }
-  if (!galleryLoaded) {
-    galleryButton.disabled = true;
-    galleryLoaded = await loadGallery();
-    galleryButton.disabled = false;
-    if (!galleryLoaded) {
-      flash(galleryButton, 'No connection', renderCard);
-      return;
-    }
-  }
-  if (gallery.length === 0) {
-    // Ask again next time: someone may have finished by then.
-    galleryLoaded = false;
-    flash(galleryButton, 'No rivals yet', renderCard);
-    return;
-  }
-  galleryAt = 0;
-  view = 'gallery';
-  renderCard();
-}
-galleryButton.addEventListener('click', () => void toggleGallery());
-
-function stepGallery(by: number): void {
-  if (gallery.length === 0) return;
-  galleryAt = (galleryAt + by + gallery.length) % gallery.length;
-  renderCard();
-}
-prevButton.addEventListener('click', () => stepGallery(-1));
-nextButton.addEventListener('click', () => stepGallery(1));
 
 function showCountdown(): void {
   const dayMs = 24 * 60 * 60 * 1000;
@@ -1276,9 +1426,9 @@ fillButton.addEventListener('click', () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ day: dayNumber }),
   }).finally(() => {
-    galleryLoaded = false;
     fillButton.disabled = false;
     fillButton.textContent = 'Test: added 5 more';
+    void loadBoard();
   });
 });
 
@@ -1337,7 +1487,7 @@ async function loadToday(attempt = 0): Promise<void> {
       bestLabel.textContent = String(bestKnown);
     }
     if (data.result && !finished) {
-      showResult(data.result, data.stats ?? { players: 0, beat: null }, true, false, data.streak);
+      showResult(data.result, true, false, data.streak);
     }
   } catch {
     // No connection: the puzzle can still be played, and Finish will say if saving

@@ -1,14 +1,18 @@
 import { Hono } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import { ANSWERS } from '../answers';
+import { readPostInfo } from '../core/forget';
 import {
+  CUSTOM_POSTS_KEY,
   KEEP_SECONDS,
   customBestKey,
   customKey,
+  dayPostKey,
   galleryKey,
   goalKey,
   keepUntil,
   makerPostsKey,
+  postInfoKey,
   recordKey,
   resultKey,
   sharedCommentKey,
@@ -22,11 +26,12 @@ import {
 import {
   ALLOW_TEST_DAY,
   type BestResponse,
+  type BoardResponse,
+  type BoardRow,
   type DayStats,
   type DoneRequest,
   type DoneResponse,
-  type GalleryEntry,
-  type GalleryResponse,
+  type MorePuzzle,
   type PlayerResult,
   type ShareResponse,
   type TodayResponse,
@@ -44,8 +49,10 @@ export const api = new Hono();
 
 /** Fewest cubes first; among equal scores, whoever finished earlier comes first. */
 const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
-/** How many sculptures the gallery shows. */
-const GALLERY_MAX = 24;
+/** How many rows from the top of the leaderboard are sent to the page. */
+const BOARD_TOP = 50;
+/** How many player-made puzzles "More puzzles" offers. */
+const MORE_MAX = 3;
 
 /** What is stored for a player's day: the result, plus their Reddit name for the gallery. */
 type Stored = PlayerResult & { name?: string; stamp?: string };
@@ -417,26 +424,117 @@ api.get('/best', async (c) => {
   return c.json<BestResponse>({ ok: true, kept });
 });
 
-// The gallery: today's sculptures by other players, fewest cubes first.
-// Only for a player whose result is already saved, so it can never help with the puzzle.
-api.get('/gallery', async (c) => {
-  const day = whichPlay(c.req.query('day')).key;
+const postUrl = (postId: string): string => `https://reddit.com/r/${context.subredditName}/comments/${postId}`;
+
+/** Other puzzles to go to after this one: today's daily puzzle, and the newest ones made by players. */
+async function morePuzzles(userId: string, today: number): Promise<MorePuzzle[]> {
+  const here = context.postId;
+  const out: MorePuzzle[] = [];
+  // On a player-made puzzle or an older post: the way to today's puzzle.
+  const todayPost = await redis.get(dayPostKey(today));
+  if (todayPost && todayPost !== here) {
+    out.push({
+      label: "Today's puzzle",
+      sub: 'Umbra #' + (today + 1),
+      url: postUrl(todayPost),
+      played: !!(await redis.get(resultKey(today, userId))),
+    });
+  }
+  // The newest player-made puzzles. Ones this player has not finished come first.
+  const newest = await redis.zRange(CUSTOM_POSTS_KEY, 0, 7, { by: 'rank', reverse: true });
+  const made: MorePuzzle[] = [];
+  for (const row of newest) {
+    if (row.member === here) continue;
+    const info = readPostInfo(await redis.get(postInfoKey(row.member)));
+    if (!info || info.kind !== 'custom') continue;
+    made.push({
+      label: 'Player puzzle #' + info.id,
+      sub: info.by ? 'by u/' + info.by : '',
+      url: postUrl(row.member),
+      played: !!(await redis.get(resultKey(customKey(info.id), userId))),
+    });
+  }
+  made.sort((a, b) => Number(a.played) - Number(b.played));
+  return out.concat(made.slice(0, MORE_MAX));
+}
+
+// The screen after the finish: the leaderboard of this puzzle, this player's week
+// and streak, and other puzzles to go to. Only for a player whose result is already
+// saved, so it can never help with the puzzle.
+api.get('/board', async (c) => {
+  const play = whichPlay(c.req.query('day'));
+  const day = play.key;
   const userId = context.userId;
-  if (!userId || !(await redis.get(resultKey(day, userId)))) {
-    return c.json<GalleryResponse>({ ok: false }, 403);
+  const mine = userId ? readResult(await redis.get(resultKey(day, userId))) : null;
+  if (!userId || !mine) return c.json<BoardResponse>({ ok: false }, 403);
+  const today = dayNumberAt(Date.now());
+
+  // The list keeps everyone in order: fewest cubes first, earlier first among equals.
+  let rank = await redis.zRank(galleryKey(day), userId);
+  if (rank === undefined) {
+    // The list was forgotten while this result lived on: put the player back in.
+    await redis.zAdd(galleryKey(day), { member: userId, score: galleryScore(mine.cubes) });
+    await redis.expire(galleryKey(day), KEEP_SECONDS);
+    rank = (await redis.zRank(galleryKey(day), userId)) ?? 0;
   }
-  // One more than we show, because the asker is left out of their own gallery.
-  const rows = await redis.zRange(galleryKey(day), 0, GALLERY_MAX, { by: 'rank' });
-  const others = rows.filter((r) => r.member !== userId).slice(0, GALLERY_MAX);
-  const raws = await Promise.all(others.map((r) => redis.get(resultKey(day, r.member))));
-  const entries: GalleryEntry[] = [];
-  for (const raw of raws) {
-    const r = readResult(raw);
+  const myRank = rank;
+  const players = await redis.zCard(galleryKey(day));
+  const at = new Map<number, string>();
+  const top = await redis.zRange(galleryKey(day), 0, BOARD_TOP - 1, { by: 'rank' });
+  top.forEach((r, i) => at.set(i, r.member));
+  if (myRank >= BOARD_TOP) {
+    // Further down: also the rows just above and below this player.
+    const near = await redis.zRange(galleryKey(day), myRank - 1, myRank + 1, { by: 'rank' });
+    near.forEach((r, i) => at.set(myRank - 1 + i, r.member));
+  }
+  const order = [...at.entries()].sort((a, b) => a[0] - b[0]);
+  const raws = await Promise.all(order.map(([, member]) => redis.get(resultKey(day, member))));
+  const rows: BoardRow[] = [];
+  order.forEach(([index, member], i) => {
+    const r = readResult(raws[i]);
     // A result can be gone (30 days passed, or the player was removed): skip it.
-    if (!r) continue;
-    entries.push({ name: r.name ?? 'a player', cubes: r.cubes, medal: r.medal, kept: r.kept });
+    if (!r) return;
+    rows.push({
+      place: index + 1,
+      name: r.name ?? 'a player',
+      cubes: r.cubes,
+      medal: r.medal,
+      kept: r.kept,
+      me: member === userId,
+    });
+  });
+
+  // This player's week of daily puzzles, Monday to Sunday. While testing, the week
+  // is the one of the day being looked at.
+  const ref = ALLOW_TEST_DAY && play.day !== null ? play.day : today;
+  const monday = ref - (ref % 7);
+  const week = await Promise.all(
+    [0, 1, 2, 3, 4, 5, 6].map(async (i) =>
+      monday + i <= ref ? !!(await redis.get(resultKey(monday + i, userId))) : false
+    )
+  );
+  const streak = parseStreak(await redis.get(streakKey(userId)));
+  const trophies = readTrophies(await redis.hGetAll(trophyKey(userId)));
+  let more: MorePuzzle[] = [];
+  try {
+    more = await morePuzzles(userId, today);
+  } catch (error) {
+    // The board is still worth showing without this list.
+    console.error(`Listing more puzzles failed: ${error}`);
   }
-  return c.json<GalleryResponse>({ ok: true, entries });
+  return c.json<BoardResponse>({
+    ok: true,
+    players: Math.max(players, rows.length),
+    place: myRank + 1,
+    rows,
+    week,
+    weekday: ref % 7,
+    streak: streakOn(streak, ref),
+    bestStreak: streak?.best ?? 0,
+    gold: trophies.gold,
+    perfect: await goalNow(play),
+    more,
+  });
 });
 
 // TEST ONLY: wipe my own result for a day so it can be played again.

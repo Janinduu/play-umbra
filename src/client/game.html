@@ -172,31 +172,13 @@
         <div class="result-words">
           <p class="sheet-title" id="result-title"></p>
           <p class="sheet-line" id="result-line"></p>
-          <p class="sheet-line" id="result-beat"></p>
         </div>
-        <div class="streak" id="result-streak" hidden>
-          <b id="streak-count">0</b><span>day streak</span>
-        </div>
-      </div>
-      <div class="result-foot">
-        <button class="quiet arrow" id="gallery-prev" type="button" aria-label="Previous sculpture" hidden>
-          &lsaquo;
-        </button>
-        <button class="quiet" id="result-gallery" type="button" hidden>Rival sculptures</button>
-        <button class="quiet narrow" id="result-share" type="button" hidden>Share</button>
-        <button class="quiet arrow" id="gallery-next" type="button" aria-label="Next sculpture" hidden>
-          &rsaquo;
-        </button>
       </div>
       <!-- The finish moment, right after Done: only these two. The way onward is the
            main button. Sharing is the quiet one, so nobody feels pushed to comment. -->
       <div class="sheet-buttons moment-buttons">
         <button class="plain" id="moment-share" type="button">Share</button>
         <button class="main" id="moment-go" type="button">Continue</button>
-      </div>
-      <div class="test-row">
-        <button class="test" id="result-again" type="button">Test: play again</button>
-        <button class="test" id="result-fill" type="button">Test: add pretend players</button>
       </div>
     </div>
     <!-- "Share my result": a separate step that shows the exact words before anything is posted. -->
@@ -209,11 +191,70 @@
         <button class="main" id="share-yes" type="button">Share</button>
       </div>
     </div>
-    <!-- After Done this takes the place of the Undo and Done buttons. -->
-    <div class="next">
-      <span class="counter-label" id="next-label">next puzzle in</span><span class="next-time" id="result-next"></span>
-      <!-- While waiting for the next puzzle: make one. Off the result card, so the card stays calm. -->
-      <button class="next-make" id="result-make" type="button" hidden>Make your own &rsaquo;</button>
+    <!-- The screen after the finish moment: my result, the leaderboard, the Perfect
+         cut, my week, and more puzzles. It may scroll; nothing here is play. -->
+    <div class="board" id="board" hidden>
+      <div class="board-top">
+        <p class="board-name" id="board-name"></p>
+        <p class="board-next"><span id="next-label">next puzzle in</span> <b id="result-next"></b></p>
+      </div>
+      <div class="board-me">
+        <div class="trophy still none" id="board-cup"></div>
+        <div class="board-words">
+          <p class="board-title" id="board-title"></p>
+          <p class="board-line" id="board-line"></p>
+        </div>
+        <button class="quiet narrow" id="result-share" type="button" hidden>Share</button>
+      </div>
+      <p class="board-place" id="board-place"></p>
+      <!-- The leaderboard: players only. A tap on a row shows that player's sculpture. -->
+      <div class="card" id="board-card" hidden>
+        <div id="board-rows"></div>
+        <button class="card-foot" id="board-all" type="button" hidden></button>
+      </div>
+      <!-- The Perfect cut stands apart from the players. -->
+      <button class="card line" id="board-perfect" type="button" hidden>
+        <span class="line-main">Perfect cut</span>
+        <span class="line-sub" id="perfect-sub"></span>
+        <span class="line-go" id="perfect-go">See &rsaquo;</span>
+      </button>
+      <div class="card" id="board-streak" hidden>
+        <div class="tiles">
+          <div><b id="tile-streak">0</b><span>Day streak</span></div>
+          <div><b id="tile-best">0</b><span>Best streak</span></div>
+          <div><b id="tile-gold">0</b><span>Gold</span></div>
+        </div>
+        <div class="week" id="board-week"></div>
+      </div>
+      <p class="board-head" id="more-head" hidden>More puzzles</p>
+      <div class="card" id="board-more" hidden>
+        <button class="line" id="result-make" type="button">
+          <span class="line-main">Make your own</span>
+          <span class="line-sub">Draw two shadows</span>
+          <span class="line-go">Draw &rsaquo;</span>
+        </button>
+        <div id="more-rows"></div>
+      </div>
+      <div class="board-foot" id="board-foot">
+        <button class="test" id="result-again" type="button">Test: play again</button>
+        <button class="test" id="result-fill" type="button">Test: add pretend players</button>
+      </div>
+    </div>
+    <!-- One sculpture from the board, popped up over it. A tap beside it closes it. -->
+    <div class="shade" id="shade" hidden></div>
+    <div class="viewer" id="viewer" hidden>
+      <div class="viewer-words">
+        <div class="trophy still none" id="viewer-cup"></div>
+        <div>
+          <p class="viewer-name" id="viewer-name"></p>
+          <p class="viewer-line" id="viewer-line"></p>
+        </div>
+      </div>
+      <div class="viewer-buttons">
+        <button class="quiet arrow" id="viewer-prev" type="button" aria-label="Previous player">&lsaquo;</button>
+        <button class="quiet" id="viewer-close" type="button">Close</button>
+        <button class="quiet arrow" id="viewer-next" type="button" aria-label="Next player">&rsaquo;</button>
+      </div>
     </div>
     <!-- A short dip to dark between playing and the finish moment. -->
     <div class="veil" id="veil"></div>

@@ -47,17 +47,55 @@ export type TodayResponse = {
 /** One best sculpture for a day. Only given to a player who has already finished that day. */
 export type BestResponse = { ok: true; kept: number[] } | { ok: false };
 
-/** One other player's finished sculpture, for the gallery. */
-export type GalleryEntry = {
+/** One line of the leaderboard: a player who finished this puzzle, with their sculpture. */
+export type BoardRow = {
+  /** 1 is the top. Fewest cubes first; among equals, whoever finished earlier. */
+  place: number;
   /** Their Reddit name. */
   name: string;
   cubes: number;
   medal: Medal;
   kept: number[];
+  /** True for the player who is asking. */
+  me: boolean;
 };
 
-/** Today's sculptures by other players, fewest cubes first. Only for players who have finished. */
-export type GalleryResponse = { ok: true; entries: GalleryEntry[] } | { ok: false };
+/** Another puzzle to go to: today's daily puzzle, or one made by a player. */
+export type MorePuzzle = {
+  label: string;
+  /** A second, smaller line: the maker, or the puzzle's number. May be empty. */
+  sub: string;
+  url: string;
+  /** True when this player already finished it. */
+  played: boolean;
+};
+
+/**
+ * Everything on the screen after the finish. Only for a player whose result is
+ * saved, so it can never help with the puzzle.
+ */
+export type BoardResponse =
+  | {
+      ok: true;
+      /** How many players have finished this puzzle. */
+      players: number;
+      /** This player's place. */
+      place: number;
+      /** The top of the list, and the rows around this player if they are further down. */
+      rows: BoardRow[];
+      /** Monday to Sunday of this week: true where this player finished the daily puzzle. */
+      week: boolean[];
+      /** Which of those seven is today: 0 is Monday. */
+      weekday: number;
+      streak: number;
+      bestStreak: number;
+      /** Gold trophies won on daily puzzles. */
+      gold: number;
+      /** Cubes in the Perfect cut: the fewest anyone, or our own search, has reached. */
+      perfect: number;
+      more: MorePuzzle[];
+    }
+  | { ok: false };
 
 /** The answer to "post my puzzle": the address of the new post, or why it was refused. */
 export type MakeResponse = { ok: true; url: string } | { ok: false; message: string };

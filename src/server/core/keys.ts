@@ -40,15 +40,21 @@ export const sharedCommentKey = (commentId: string): string => `sharedc:${commen
 /** One puzzle per player per day. Forgotten after two days. */
 export const madeTodayKey = (userId: string, day: number): string => `made:${userId}:${day}`;
 
-// ----- Per post (no names, no player ids) -----
+// ----- Per post (no player ids; a player-made puzzle keeps its maker's name, as its title does) -----
 
 /** Which post belongs to a day. Also the guard against making two posts for one day. */
 export const dayPostKey = (day: number): string => `post:${day}`;
 /** The pinned "Results" comment of a post, which shared results are placed under. */
 export const stickyKey = (postId: string): string => `sticky:${postId}`;
-/** What a post is: a day's post or a player-made puzzle. Lets us clean up when the post is deleted. */
+/**
+ * What a post is: a day's post or a player-made puzzle. Lets us clean up when the post is deleted.
+ * `by` is the maker's Reddit name, for the "More puzzles" list. It goes when the post goes:
+ * deleted by the maker, by a moderator, or by the nightly tidy-up after the account is deleted.
+ */
 export const postInfoKey = (postId: string): string => `postinfo:${postId}`;
-export type PostInfo = { kind: 'daily'; day: number } | { kind: 'custom'; id: number; drawing: string };
+export type PostInfo =
+  | { kind: 'daily'; day: number }
+  | { kind: 'custom'; id: number; drawing: string; by?: string };
 
 // ----- Player-made puzzles as a whole (no names, no player ids) -----
 

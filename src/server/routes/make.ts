@@ -91,7 +91,7 @@ make.post('/make', async (c) => {
     const post = await reddit.submitCustomPost({ title: customTitle(id, name), postData });
     await redis.hSet(CUSTOM_SEEN_KEY, { [draftKey(draft)]: post.id });
     // What this post is, so everything about it can be cleaned up if it is ever deleted.
-    await rememberPost(post.id, { kind: 'custom', id, drawing: draftKey(draft) });
+    await rememberPost(post.id, { kind: 'custom', id, drawing: draftKey(draft), by: name });
     await redis.zAdd(CUSTOM_POSTS_KEY, { member: post.id, score: Date.now() });
     await redis.zAdd(makerPostsKey(userId), { member: post.id, score: Date.now() });
     await redis.expire(makerPostsKey(userId), KEEP_SECONDS);

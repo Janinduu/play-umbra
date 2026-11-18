@@ -38,7 +38,22 @@ function stub(mode, day) {
         const sent = JSON.parse(init.body).kept;
         return j({ ok: true, saved: m !== 'guest', result: { cubes: sent.length, medal: m === 'win' ? 'gold' : 'none', goal: m === 'win' ? sent.length : 9, beatGoal: false, kept: sent }, stats: { players: m === 'win' ? 7 : 0, beat: m === 'win' ? 50 : null }, streak: m === 'win' ? 3 : 0 });
       }
-      if (s.includes('/api/gallery')) return j({ ok: true, entries: [{ name: 'pretend_player_417', cubes: 9, medal: 'gold', kept }, { name: 'b', cubes: 10, medal: 'silver', kept }] });
+      if (s.includes('/api/board')) {
+        if (m === 'lost') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
+        const row = (place, name, cubes, medal, me) => ({ place, name, cubes, medal, kept: me ? mine.kept : kept, me: !!me });
+        const rows = m === 'alone' ? [row(1, 'me', 11, 'silver', true)] : [
+          row(1, 'stone_owl', 9, 'gold'), row(2, 'pretend_player_417', 10, 'silver'), row(3, 'me', 11, 'silver', true),
+          row(4, 'a_very_long_reddit_name_indeed_x', 11, 'silver'), row(5, 'chip', 12, 'bronze'), row(6, 'dusty', 13, 'none'),
+          row(7, 'marble_fox', 14, 'none'), row(38, 'far_away', 20, 'none'),
+        ];
+        return j({ ok: true, players: m === 'alone' ? 1 : 41, place: m === 'alone' ? 1 : 3, rows,
+          week: [true, true, false, false, false, false, false], weekday: 2, streak: 3, bestStreak: 6, gold: 2, perfect: 9,
+          more: m === 'alone' ? [] : [
+            { label: 'Player puzzle #7', sub: 'by u/stone_owl', url: 'x', played: false },
+            { label: 'Player puzzle #5', sub: 'by u/a_very_long_reddit_name_indeed_x', url: 'x', played: true },
+          ] });
+      }
+      if (s.includes('/api/best')) return j({ ok: true, kept });
       return j({ ok: false });
     };
     const get = Storage.prototype.getItem;
@@ -84,16 +99,14 @@ const tail = (html, extra) => html.replace('</body>', extra + '</body>');
 add('all', 'splash-new', head(splash, 'new', 2), 360, 510);
 add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
 add('all', 'game-play', head(game, 'new', 1), 393, 621);
-add(
-  'all',
-  'game-rivals',
-  tail(
-    head(game, 'done', 0),
-    '<script>setTimeout(()=>document.getElementById("result-gallery").click(),3200)</script>'
-  ),
-  393,
-  621
-);
+// The board (a finished post opens here), with every row, and with nobody else yet.
+add('all', 'board', head(game, 'done', 0), 393, 900);
+add('all', 'board-all', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelector("#board-all").click(),3200)</script>'), 393, 1100);
+add('all', 'board-alone', head(game, 'alone', 0), 393, 621);
+add('odd', 'odd-board-lost', head(game, 'lost', 0), 393, 621);
+// The pop-up: a player's sculpture, and the Perfect cut.
+add('all', 'viewer', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelector("#board-rows .row").click(),3200)</script>'), 393, 621);
+add('all', 'viewer-perfect', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelector("#board-perfect").click(),3200)</script>'), 393, 621);
 
 // "Make your own": the result card with its button, the empty drawing screen, and one with a drawing.
 const OPEN_MAKER = `<script>
@@ -142,7 +155,6 @@ add(
   393,
   621
 );
-add('all', 'game-result', head(game, 'done', 0), 393, 621);
 add(
   'all',
   'share-sheet',
@@ -190,6 +202,13 @@ add(
 add('odd', 'odd-offline-finish', tail(head(game, 'offline', 1), PLAY), 393, 621);
 add('odd', 'odd-guest-confirm', tail(head(game, 'guest', 1), '<script>window.__finish=false</script>' + PLAY), 393, 621);
 add('odd', 'odd-guest-result', tail(head(game, 'guest', 1), PLAY), 393, 621);
+add(
+  'odd',
+  'odd-guest-board',
+  tail(head(game, 'guest', 1), PLAY + '<script>setTimeout(()=>document.querySelector("#moment-go").click(),5200)</script>'),
+  393,
+  621
+);
 add('odd', 'odd-no3d', head(game, 'no3d', 1), 393, 621);
 add(
   'odd',
