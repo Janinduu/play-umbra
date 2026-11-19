@@ -13,6 +13,7 @@ import {
   keepUntil,
   makerPostsKey,
   postInfoKey,
+  prefsKey,
   recordKey,
   resultKey,
   sharedCommentKey,
@@ -33,12 +34,14 @@ import {
   type DoneResponse,
   type MorePuzzle,
   type PlayerResult,
+  type PrefsResponse,
   type ShareResponse,
   type TodayResponse,
 } from '../../shared/api';
 import { draftPuzzle, readCustomPost, type CustomPost } from '../../shared/custom';
 import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
 import { flairText, readTrophies } from '../../shared/flair';
+import { mergePrefs, readPrefs, type Prefs } from '../../shared/prefs';
 import { checkRemove, fullBlock, type Puzzle } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
 import { RESULTS_COMMENT, shareText } from '../../shared/share';
@@ -168,7 +171,15 @@ api.get('/today', async (c) => {
     mine = (await redis.zScore(makerPostsKey(userId), context.postId)) !== undefined;
     if (mine) await redis.expire(makerPostsKey(userId), KEEP_SECONDS);
   }
+  // The player's settings travel with this answer. Reading them counts as "still in use".
+  let prefs: Prefs = {};
+  if (userId) {
+    const raw = await redis.get(prefsKey(userId));
+    prefs = readPrefs(raw);
+    if (raw) await redis.expire(prefsKey(userId), KEEP_SECONDS);
+  }
   return c.json<TodayResponse>({
+    prefs,
     day: play.day ?? -1,
     loggedIn: !!userId,
     goal,
@@ -293,6 +304,17 @@ api.post('/done', async (c) => {
     stats: await statsFor(day, fresh.cubes),
     streak: streakOn(streak, play.day ?? today),
   });
+});
+
+// Keep a setting the player chose. Only the known choices are kept, never free text.
+// A visitor without a login keeps them on their own phone only.
+api.post('/prefs', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json<PrefsResponse>({ ok: false }, 401);
+  const change = readPrefs(await c.req.json().catch(() => null));
+  const prefs = mergePrefs(readPrefs(await redis.get(prefsKey(userId))), change);
+  await redis.set(prefsKey(userId), JSON.stringify(prefs), { expiration: keepUntil() });
+  return c.json<PrefsResponse>({ ok: true, prefs });
 });
 
 // "Share my result": the player asked, in a separate and clearly labelled step, to

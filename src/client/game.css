@@ -1616,3 +1616,347 @@ body.viewing #stage,
 .viewer {
   box-shadow: 0 10px 30px rgba(38, 35, 43, 0.18);
 }
+
+/* ----- The play screen, rearranged: the name and two round buttons at the top, the
+   count, one calm line, and Undo and Done under the thumb ----- */
+
+#stage {
+  top: 100px;
+  height: calc(100vh - 100px - var(--bottom, 118px));
+}
+
+.topbar {
+  position: fixed;
+  top: 10px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+}
+
+.topbar-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar-name b {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.topbar-name span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: var(--soft);
+}
+
+/* A small round button with one of our own drawings in it: "?" and the gear. */
+.round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.round svg {
+  width: 19px;
+  height: 19px;
+}
+
+.round:active {
+  background: var(--press);
+}
+
+.round.small {
+  width: 30px;
+  height: 30px;
+}
+
+.round.small svg {
+  width: 16px;
+  height: 16px;
+}
+
+.counter {
+  top: 56px;
+  left: 14px;
+  right: 14px;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 7px;
+}
+
+#count {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.counter-label {
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--soft);
+}
+
+/* The goal, on a small patch of the room's own wall colour. */
+.goal {
+  align-self: center;
+  margin-left: auto;
+  padding: 4px 11px;
+  border-radius: 20px;
+  background: var(--room);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.goal b {
+  font-weight: 800;
+}
+
+.hint {
+  bottom: 76px;
+  min-height: 20px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.playfoot {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 16px;
+  display: flex;
+  gap: 10px;
+}
+
+.playfoot .undo,
+.playfoot .done {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border-radius: 23px;
+  font-size: 16px;
+}
+
+/* A friendly tip, only when the player has waited a while. */
+.nudge {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 104px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: 14px;
+  background: var(--gold-tint);
+  animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nudge[hidden] {
+  display: none;
+}
+
+.nudge svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--gold);
+}
+
+.nudge-yes {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.nudge-yes b {
+  text-decoration: underline;
+}
+
+.nudge-no {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* After Done none of the play screen's own parts are needed. */
+body.finished .topbar,
+body.finished .counter,
+body.finished .playfoot,
+body.finished .hint,
+body.finished .nudge {
+  display: none;
+}
+
+/* ----- How to play and the settings: two sheets over a dimmed screen ----- */
+
+/* (Not called "dim": that name already belongs to a faded label on the board.) */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: rgba(38, 35, 43, 0.3);
+}
+
+.scrim[hidden] {
+  display: none;
+}
+
+.how {
+  margin-top: 8px;
+  list-style: none;
+}
+
+.how li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.how li:first-child {
+  border-top: 0;
+}
+
+.how svg {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+
+.how b {
+  color: var(--ink);
+}
+
+.how-wall {
+  fill: var(--room);
+}
+
+.how-shade {
+  fill: var(--room-deep);
+}
+
+/* One line of the settings. */
+.set {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sheet-title + .set {
+  margin-top: 6px;
+  border-top: 0;
+}
+
+.set span {
+  flex: 1;
+}
+
+.set-go {
+  font-size: 22px;
+  color: var(--accent);
+}
+
+/* A switch: off is grey, on takes the room's dark tone. */
+.toggle {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--off);
+  transition: background 160ms ease;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 160ms ease;
+}
+
+.set[aria-checked='true'] .toggle {
+  background: var(--accent);
+}
+
+.set[aria-checked='true'] .toggle::after {
+  transform: translateX(18px);
+}
+
+/* The small extras at the foot of the settings: "Delete my puzzle" for its maker, and test-only things. */
+.set-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 12px;
+  padding-top: 8px;
+}
+
+.set-extra .size,
+.set-extra .unmake,
+body.finished .size,
+body.finished .unmake {
+  position: static;
+}
+
+.board-top {
+  align-items: center;
+}
+
+/* The player asked for calm, or the phone did: nothing slides, pops or keeps moving.
+   (Waiting times are left alone: the "this is taking a while" line relies on one.) */
+body.calm *,
+body.calm *::before,
+body.calm *::after {
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+}

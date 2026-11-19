@@ -31,6 +31,8 @@ export const galleryKey = (key: Key): string => `gallery:${key}`;
 export const streakKey = (userId: string): string => `streak:${userId}`;
 /** How many trophies of each kind a player has won on daily puzzles. */
 export const trophyKey = (userId: string): string => `trophies:${userId}`;
+/** What a player chose in the settings (calm motion, nudges, day or night). No names. */
+export const prefsKey = (userId: string): string => `prefs:${userId}`;
 /** The posts a player made, so they can delete their own puzzles. */
 export const makerPostsKey = (userId: string): string => `makes:${userId}`;
 /** The comment in which a player shared their result on a puzzle. Stops a second share. */

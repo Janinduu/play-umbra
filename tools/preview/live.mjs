@@ -10,7 +10,8 @@
 // 3. node tools/preview/live.mjs http://127.0.0.1:5179/board.html out.png [wait in ms]
 //
 // It prints the state of the page, saves a picture, and ends with code 1 if the
-// cover is still visible or the page does not answer.
+// cover is still visible, if something unknown lies over the whole screen, or if
+// the page does not answer.
 import fs from 'node:fs';
 
 const [url, out, waitArg] = process.argv.slice(2);
@@ -58,6 +59,15 @@ const state = await send('Runtime.evaluate', {
     page: document.body.className,
     place: document.getElementById('board-place')?.textContent ?? '',
     rows: document.querySelectorAll('#board-rows .row').length,
+    // Anything that lies over the whole screen and is not one of the layers we know.
+    // (On 19 Nov a small label got a style meant for a dimming layer and greyed out the board.)
+    strays: [...document.querySelectorAll('body *')].filter((el) => {
+      const s = getComputedStyle(el);
+      if (s.position !== 'fixed' || s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < innerWidth * 0.9 || r.height < innerHeight * 0.9) return false;
+      return !['stage', 'board', 'maker', 'dim', 'shade', 'confetti', 'veil', 'cover'].includes(el.id);
+    }).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '.' + el.className),
   })`,
   returnByValue: true,
 });
@@ -67,6 +77,7 @@ if (state.timeout) {
   const s = JSON.parse(state.result.result.value);
   console.log(s);
   if (s.coverOpacity !== '0') problems.push('The loading cover is still visible (opacity ' + s.coverOpacity + ').');
+  if (s.strays.length > 0) problems.push('Something lies over the whole screen that should not: ' + s.strays.join(', '));
 }
 const shot = await send('Page.captureScreenshot', { format: 'png' }, 10000);
 if (out && shot.result) fs.writeFileSync(out, Buffer.from(shot.result.data, 'base64'));

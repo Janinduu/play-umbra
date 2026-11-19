@@ -1,5 +1,6 @@
 // What the page and the server say to each other.
 
+import type { Prefs } from './prefs';
 import type { Medal } from './result';
 
 /** TEST ONLY. While true, the page may ask for any day. Must be false before we submit. */
@@ -42,7 +43,12 @@ export type TodayResponse = {
   shared: boolean;
   /** Days in a row this player has finished, counting today or yesterday as the end. 0 for none. */
   streak: number;
+  /** What this player chose in the settings. Empty for a visitor. */
+  prefs?: Prefs;
 };
+
+/** The answer to "keep this setting". */
+export type PrefsResponse = { ok: true; prefs: Prefs } | { ok: false };
 
 /** One best sculpture for a day. Only given to a player who has already finished that day. */
 export type BestResponse = { ok: true; kept: number[] } | { ok: false };

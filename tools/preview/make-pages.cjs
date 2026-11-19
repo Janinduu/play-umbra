@@ -58,6 +58,7 @@ function stub(mode, day) {
           ] });
       }
       if (s.includes('/api/best')) return j({ ok: true, kept });
+      if (s.includes('/api/prefs')) return j({ ok: true, prefs: {} });
       return j({ ok: false });
     };
     const get = Storage.prototype.getItem;
@@ -105,6 +106,13 @@ const tail = (html, extra) => html.replace('</body>', extra + '</body>');
 add('all', 'splash-new', head(splash, 'new', 2), 360, 510);
 add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
 add('all', 'game-play', head(game, 'new', 1), 393, 621);
+// The play screen's extras: how to play, the settings, the nudge bar, the finish question.
+const after = (ms, js) => '<script>setTimeout(()=>{' + js + '},' + ms + ')</script>';
+add('all', 'how', tail(head(game, 'new', 2), after(3200, 'document.getElementById("how-open").click()')), 393, 621);
+add('all', 'settings', tail(head(game, 'new', 2), after(3200, 'document.getElementById("settings-open").click()')), 393, 621);
+add('all', 'nudge', tail(head(game, 'new', 2), after(3200, 'document.getElementById("nudge").hidden=false')), 393, 621);
+add('all', 'confirm', tail(head(game, 'new', 2), '<script>window.__finish=false</script>' + PLAY), 393, 621);
+
 // The seven rooms of the week, each on the play screen.
 for (let d = 0; d < 7; d++) add('all', 'room-' + d, head(game, 'new', d), 393, 621);
 

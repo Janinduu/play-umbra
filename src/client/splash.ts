@@ -77,7 +77,7 @@ async function loadStatus(): Promise<void> {
 }
 // A post from an earlier day says so, until we know more from the server.
 if (play.day !== null && play.day < dayNumberAt(Date.now())) {
-  byId('status').textContent = 'An earlier puzzle. You can still play it.';
+  byId('status').textContent = 'From an earlier day. You can still play it.';
 }
 void loadStatus();
 

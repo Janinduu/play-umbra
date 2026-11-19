@@ -42,6 +42,9 @@
   /* What you win. */
   --gold: #f8bd35;
   --gold-ink: #9c6b08;
+  /* A friendly tip: the nudge bar. */
+  --gold-tint: #fff8e5;
+  --gold-line: #ffe08a;
 
   /* Something is wrong, or cannot be undone. */
   --warn: #b3412a;

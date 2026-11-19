@@ -224,7 +224,7 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
       } catch {
         status.classList.remove('good');
         status.classList.add('bad');
-        status.textContent = 'No connection. Your drawing is safe here. Try again.';
+        status.textContent = 'Lost the signal. Your drawing is safe here. Try again.';
         shake();
       } finally {
         busy = false;

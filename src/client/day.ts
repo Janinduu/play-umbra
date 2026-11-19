@@ -40,6 +40,9 @@ export type PagePlay = {
   goal: number;
   /** One short line that names this puzzle. */
   title: string;
+  /** The same in two parts, for the top of the play screen: "Umbra #3" and "House & Tree". */
+  name: string;
+  sub: string;
   custom: CustomPost | null;
 };
 
@@ -52,6 +55,8 @@ export function pagePlay(): PagePlay {
       puzzle: draftPuzzle(custom),
       goal: custom.goal,
       title: 'Puzzle by u/' + custom.by,
+      name: 'Player puzzle #' + custom.id,
+      sub: 'by u/' + custom.by,
       custom,
     };
   }
@@ -62,6 +67,8 @@ export function pagePlay(): PagePlay {
     puzzle: daily.puzzle,
     goal: daily.info.goal,
     title: '#' + (day + 1) + ' · ' + shadowNames(day),
+    name: 'Umbra #' + (day + 1),
+    sub: shadowNames(day),
     custom: null,
   };
 }

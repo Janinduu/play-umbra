@@ -27,10 +27,12 @@ import type {
   DoneRequest,
   DoneResponse,
   PlayerResult,
+  PrefsResponse,
   TodayResponse,
 } from '../shared/api';
 import type { Medal } from '../shared/result';
 import { ordinal } from '../shared/board';
+import { mergePrefs, readPrefs, type Prefs } from '../shared/prefs';
 import { FLOOR, PAGE, ROOMS, roomFor, wash } from '../shared/rooms';
 import { shareText } from '../shared/share';
 
@@ -101,15 +103,28 @@ sizeButton.addEventListener('click', () => {
   }
   window.location.reload();
 });
-const titleLabel = document.getElementById('title') as HTMLElement;
 /** True on a post from an earlier day. It can still be played, but it is not today's puzzle. */
 const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
-const TITLE = play.title + (pastPuzzle ? ' \u00b7 past puzzle' : '');
-titleLabel.textContent = TITLE;
+/** The puzzle's name in one line, for the board. */
+const TITLE = play.name + ' \u00b7 ' + play.sub;
+(document.getElementById('title-name') as HTMLElement).textContent = play.name;
+(document.getElementById('title-sub') as HTMLElement).textContent = play.sub + (pastPuzzle ? ' \u00b7 from an earlier day' : '');
+if (play.day === null) (document.getElementById('cover-line') as HTMLElement).textContent = 'Setting out the block\u2026';
 
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// What the player chose in the settings. The phone remembers them between visits
+// (and the server too, because the phone forgets with every new version of the game).
+const PREFS_STORE = 'umbra-prefs';
+let prefs: Prefs = {};
+try {
+  prefs = readPrefs(window.localStorage.getItem(PREFS_STORE));
+} catch {
+  // No storage: the settings come from the server a moment later.
+}
+const phoneAsksForLess = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** True when motion should be calm: the player's own choice, or else what the phone asks for. */
+let reduceMotion = prefs.motion ? prefs.motion === 'less' : phoneAsksForLess;
 
-const HINT_START = 'Tap a cube to chip it. Drag to turn.';
+const HINT_START = 'Tap a cube to chip it away. Drag to look around.';
 /** The line that is shown when no short message is on screen. */
 let steadyLine = HINT_START;
 let hintTimer = 0;
@@ -150,7 +165,7 @@ function makeRenderer(): THREE.WebGLRenderer {
   try {
     return new THREE.WebGLRenderer({ canvas, antialias: true });
   } catch (error) {
-    coverFailed('This device could not start the 3D picture.');
+    coverFailed('This phone could not draw the sculpture.');
     throw error;
   }
 }
@@ -385,8 +400,6 @@ const slotToCell: number[] = [];
 let touchedCell = -1;
 /** A cube that glows for a moment, as a nudge: one that can safely be chipped. -1 for none. */
 let nudgeCell = -1;
-// (It is set when a nudge is given; that part comes with the nudges.)
-// eslint-disable-next-line prefer-const
 let nudgeStart = 0;
 const NUDGE_MS = 4200;
 const TOUCH_COLOR = new THREE.Color(0xf2c46b);
@@ -760,6 +773,9 @@ function endPress(e: PointerEvent, chip: boolean): void {
 }
 
 function tryChip(cell: number): void {
+  lastMove = performance.now();
+  hideNudge();
+  nudgeCell = -1;
   const result = checkRemove(puzzle, sculpture, cell);
   if (result === 'ok') {
     sculpture[cell] = false;
@@ -794,7 +810,7 @@ function tryChip(cell: number): void {
       preview: null,
     });
     run = 0;
-    say('It would break apart.', false);
+    say('It would fall apart.', false);
   }
 }
 
@@ -826,34 +842,26 @@ function showRefusal(r: Refusal): void {
   kick();
 }
 
-const CHEERS = [
-  'Nice chip!',
-  'Clean cut!',
-  'Keep chipping!',
-  'Smooth!',
-  'Sharp!',
-  'Great chip!',
-  'Lovely!',
-  'Keep going!',
-];
+const CHEERS = ['Clean cut.', 'Nicely done.', 'Smooth.', 'Sharp.', 'Lovely.', 'That one too.', 'Lighter already.', 'Keep going.'];
 let lastCheer = -1;
 
 /** A short cheer after every good chip. It fades by itself. */
 function cheer(): void {
   run++;
+  if (!prefs.met) savePrefs({ met: true });
   const left = countCubes(sculpture);
   steadyLine = '';
   if (!anyRemovable(puzzle, sculpture)) {
-    if (left < bestKnown) say('You beat the goal! Tap Done.', true);
-    else if (left === bestKnown) say('Goal reached! Tap Done.', true);
-    else say('No more chips. Tap Done, or Undo to try again.', true);
+    if (left < bestKnown) say('Below the goal! Tap Done.', true);
+    else if (left === bestKnown) say('A perfect cut. Tap Done.', true);
+    else say('Nothing more can go. Tap Done, or Undo to try another way.', true);
     return;
   }
-  if (left === bestKnown) say('Goal reached!', false);
+  if (left === bestKnown) say('A perfect cut!', false);
   else if (left < bestKnown) say('Below the goal!', false);
-  else if (left <= bestKnown + 2) say('Almost there!', false);
-  else if (run === 5) say('On a roll!', false);
-  else if (run === 10) say('Unstoppable!', false);
+  else if (left <= bestKnown + 2) say('Almost there.', false);
+  else if (run === 5) say('On a roll.', false);
+  else if (run === 10) say('Unstoppable.', false);
   else {
     let pick = Math.floor(Math.random() * CHEERS.length);
     if (pick === lastCheer) pick = (pick + 1) % CHEERS.length;
@@ -1000,6 +1008,8 @@ canvas.addEventListener('pointercancel', (e) => endPress(e, false));
 undoButton.addEventListener('click', () => {
   const cell = history.pop();
   if (cell === undefined) return;
+  lastMove = performance.now();
+  hideNudge();
   sculpture[cell] = true;
   refusal = null;
   run = 0;
@@ -1018,8 +1028,12 @@ const confirmSheet = byId('confirm');
 const confirmNote = byId('confirm-note');
 const confirmYes = byId('confirm-yes') as HTMLButtonElement;
 const resultSheet = byId('result');
-const CONFIRM_NOTE = "This is your result for today. You can't change it after.";
-const CONFIRM_NOTE_GUEST = 'You are not logged in to Reddit, so this result will not be saved.';
+/** What tapping Finish means, in one line. */
+function confirmLine(): string {
+  const cubes = countCubes(sculpture);
+  const what = cubes + (cubes === 1 ? ' cube is' : ' cubes is') + ' your result for ' + (play.day === null ? 'this puzzle' : 'today') + '.';
+  return what + (loggedIn ? ' It cannot be changed after.' : ' You are not logged in to Reddit, so it will not be saved.');
+}
 /** False for a visitor without a Reddit login. They can play, but nothing is saved. */
 let loggedIn = true;
 
@@ -1039,8 +1053,8 @@ function makeRoom(sheet: HTMLElement | null): void {
 }
 
 doneButton.addEventListener('click', () => {
-  byId('confirm-count').textContent = String(countCubes(sculpture));
-  confirmNote.textContent = loggedIn ? CONFIRM_NOTE : CONFIRM_NOTE_GUEST;
+  hideNudge();
+  confirmNote.textContent = confirmLine();
   confirmSheet.hidden = false;
   makeRoom(confirmSheet);
 });
@@ -1065,7 +1079,7 @@ async function sendDone(kept: number[]): Promise<void> {
     showResult(data.result, data.saved, true, data.streak);
   } catch {
     // Nothing is lost: the sculpture is still on screen and Finish can be tapped again.
-    confirmNote.textContent = 'No connection. Your sculpture is safe here. Tap Finish to try again.';
+    confirmNote.textContent = 'Lost the signal. Your sculpture is safe here. Tap Finish to try again.';
   } finally {
     confirmYes.disabled = false;
     confirmYes.textContent = 'Finish';
@@ -1073,10 +1087,10 @@ async function sendDone(kept: number[]): Promise<void> {
 }
 
 const MEDAL_TITLE: Record<Medal, string> = {
-  gold: 'Gold!',
-  silver: 'Silver!',
-  bronze: 'Bronze!',
-  none: 'Finished!',
+  gold: 'A perfect cut.',
+  silver: 'So close.',
+  bronze: 'Nicely carved.',
+  none: play.day === null ? 'Done.' : 'Done for today.',
 };
 
 // ----- After the finish: three things, one after the other -----
@@ -1132,7 +1146,7 @@ function setCup(spot: HTMLElement, medal: Medal): void {
 }
 
 function resultTitle(r: PlayerResult): string {
-  return r.beatGoal ? 'New record!' : MEDAL_TITLE[r.medal];
+  return r.beatGoal ? 'A new Perfect cut!' : MEDAL_TITLE[r.medal];
 }
 
 /** The two share buttons follow what is true right now. */
@@ -1178,7 +1192,7 @@ function openMoment(result: PlayerResult): void {
   document.body.classList.add('moment');
   byId('medal').className = 'trophy ' + result.medal;
   byId('result-title').textContent = resultTitle(result);
-  byId('result-line').textContent = result.cubes + ' cubes left \u00b7 goal ' + result.goal;
+  byId('result-line').textContent = result.cubes + ' cubes \u00b7 goal ' + result.goal;
   renderShare();
   resultSheet.hidden = false;
   // The picture ends exactly where the card begins, whatever the card's height is.
@@ -1281,12 +1295,14 @@ function renderBoard(): void {
   }
   if (!b) {
     // Either still loading, or the board did not arrive.
-    if (!boardLoading) place.textContent = 'No connection. Tap here to try again.';
+    if (!boardLoading) place.textContent = 'Lost the signal. Tap here to try again.';
     return;
   }
   place.textContent =
     b.players <= 1
-      ? 'First to finish' + (TODAY_WORD || ' this one') + '.'
+      ? TODAY_WORD
+        ? 'First one in the gallery today.'
+        : 'First one to finish this puzzle.'
       : ordinal(b.place) + ' of ' + b.players + TODAY_WORD;
 
   // Every row we were given. The panel shows four and scrolls; it opens with the row above mine at the top.
@@ -1481,7 +1497,7 @@ perfectButton.addEventListener('click', () => {
       perfectButton.disabled = false;
       go.textContent = '\u203a';
       if (!perfectCells) {
-        go.textContent = 'No connection';
+        go.textContent = 'No signal';
         window.setTimeout(() => (go.textContent = '\u203a'), 2200);
         return;
       }
@@ -1562,7 +1578,7 @@ shareYes.addEventListener('click', () => {
         byId('share-note').textContent = data.message || 'Could not share. Try again.';
       }
     } catch {
-      byId('share-note').textContent = 'No connection. Nothing was shared. Try again.';
+      byId('share-note').textContent = 'Lost the signal. Nothing was shared. Try again.';
     } finally {
       shareYes.disabled = false;
       shareYes.textContent = 'Share';
@@ -1732,12 +1748,152 @@ unmakeButton.addEventListener('click', () => {
       }
       unmakeButton.textContent = data.message || 'Could not delete. Try again.';
     } catch {
-      unmakeButton.textContent = 'No connection. Try again.';
+      unmakeButton.textContent = 'Lost the signal. Try again.';
     }
     unmakeButton.classList.remove('sure');
     unmakeButton.disabled = false;
   })();
 });
+
+// ----- How to play and the settings: two sheets over a dimmed screen -----
+
+const dim = byId('dim');
+const howSheet = byId('how');
+const settingsSheet = byId('settings');
+
+function closeSheets(): void {
+  dim.hidden = true;
+  howSheet.hidden = true;
+  settingsSheet.hidden = true;
+}
+function openSheet(sheet: HTMLElement): void {
+  closeSheets();
+  hideNudge();
+  dim.hidden = false;
+  sheet.hidden = false;
+}
+byId('how-open').addEventListener('click', () => openSheet(howSheet));
+byId('how-close').addEventListener('click', closeSheets);
+byId('settings-open').addEventListener('click', () => openSheet(settingsSheet));
+byId('settings-open-board').addEventListener('click', () => openSheet(settingsSheet));
+byId('settings-close').addEventListener('click', closeSheets);
+byId('set-how').addEventListener('click', () => openSheet(howSheet));
+dim.addEventListener('click', closeSheets);
+
+/** Show the settings as they are now, and make the page follow them. */
+function applyPrefs(): void {
+  reduceMotion = prefs.motion ? prefs.motion === 'less' : phoneAsksForLess;
+  document.body.classList.toggle('calm', reduceMotion);
+  byId('set-motion').setAttribute('aria-checked', String(reduceMotion));
+  byId('set-nudges').setAttribute('aria-checked', String(prefs.nudges !== false));
+}
+
+/** Settings that arrived from the server: they win over what this phone remembered. */
+function takePrefs(fromServer: Prefs): void {
+  prefs = mergePrefs(prefs, fromServer);
+  try {
+    window.localStorage.setItem(PREFS_STORE, JSON.stringify(prefs));
+  } catch {
+    // No storage: fine.
+  }
+  applyPrefs();
+}
+
+/** The player changed a setting: follow it at once, and keep it. */
+function savePrefs(change: Prefs): void {
+  takePrefs(change);
+  void ask<PrefsResponse>('/api/prefs', change, 8000).catch(() => undefined);
+}
+
+byId('set-motion').addEventListener('click', () => savePrefs({ motion: reduceMotion ? 'full' : 'less' }));
+byId('set-nudges').addEventListener('click', () => {
+  const on = prefs.nudges !== false;
+  savePrefs({ nudges: !on });
+  if (on) hideNudge();
+});
+applyPrefs();
+
+// ----- A gentle nudge when the player waits -----
+//
+// If nothing has been chipped for a while, a small bar offers a nudge. Tapping it
+// makes one cube glow that can safely be chipped. It shows a possible move, never
+// the answer, so the leaderboard stays fair. A first-time player gets one glow
+// without asking, so the first tap teaches the game.
+
+const nudgeBar = byId('nudge');
+/** When the player last chipped, undid, or was refused. */
+let lastMove = performance.now();
+let nudgesOffered = 0;
+let nudgeRefused = false;
+let firstHelpGiven = false;
+let nudgeTimer = 0;
+const NUDGE_WAIT_MS = 22000;
+const NUDGE_STAY_MS = 10000;
+const FIRST_HELP_MS = 7000;
+const NUDGE_MOST = 3;
+
+function hideNudge(): void {
+  window.clearTimeout(nudgeTimer);
+  nudgeBar.hidden = true;
+}
+
+/** The cube that can be chipped and is nearest to the eye, or -1 if nothing can go. */
+function cubeToNudge(): number {
+  let best = -1;
+  let nearest = Infinity;
+  const at = new THREE.Vector3();
+  sculpture.forEach((on, i) => {
+    if (!on || checkRemove(puzzle, sculpture, i) !== 'ok') return;
+    at.set(gap + (i % size) + 0.5, Math.floor(i / (size * size)) + 0.5, gap + (Math.floor(i / size) % size) + 0.5);
+    const far = at.distanceToSquared(camera.position);
+    if (far < nearest) {
+      nearest = far;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function glowOne(): boolean {
+  const cell = cubeToNudge();
+  if (cell < 0) return false;
+  nudgeCell = cell;
+  nudgeStart = performance.now();
+  kick();
+  return true;
+}
+
+byId('nudge-yes').addEventListener('click', () => {
+  hideNudge();
+  lastMove = performance.now();
+  if (glowOne()) say('This one can go.', false);
+  else say('Nothing more can go. Tap Done, or Undo to try another way.', true);
+});
+byId('nudge-no').addEventListener('click', () => {
+  // Not wanted in this game: do not offer again.
+  nudgeRefused = true;
+  hideNudge();
+});
+
+window.setInterval(() => {
+  if (finished || prefs.nudges === false || press || !confirmSheet.hidden || !dim.hidden) return;
+  const now = performance.now();
+  const still = Math.min(now - lastMove, now - lastTouch);
+  // A first-time player who has not chipped anything yet: one cube glows by itself.
+  if (!prefs.met && !firstHelpGiven && history.length === 0 && still > FIRST_HELP_MS) {
+    firstHelpGiven = true;
+    glowOne();
+    return;
+  }
+  if (!nudgeBar.hidden || nudgeRefused || nudgesOffered >= NUDGE_MOST || nudgeCell >= 0) return;
+  if (now - lastMove > NUDGE_WAIT_MS && now - lastTouch > 4000 && anyRemovable(puzzle, sculpture)) {
+    nudgesOffered++;
+    nudgeBar.hidden = false;
+    nudgeTimer = window.setTimeout(hideNudge, NUDGE_STAY_MS);
+    // Wait the full time again before the next offer.
+    lastMove = now;
+  }
+}, 1000);
 
 /**
  * Ask the server about this day: the goal right now, and whether I already
@@ -1748,6 +1904,7 @@ async function loadToday(attempt = 0): Promise<void> {
     const data = await ask<TodayResponse>('/api/today?day=' + dayNumber, undefined, 8000);
     if (typeof data.goal !== 'number') throw new Error('no answer');
     loggedIn = data.loggedIn !== false;
+    if (data.prefs) takePrefs(data.prefs);
     unmakeButton.hidden = !data.mine;
     alreadyShared = data.shared === true;
     if (data.goal < bestKnown) {

@@ -114,30 +114,38 @@
     <div class="cover" id="cover">
       <div class="cover-block"></div>
       <div class="cover-name">Umbra</div>
-      <div class="cover-line" id="cover-line">Getting ready&hellip;</div>
+      <div class="cover-line" id="cover-line">Setting out today&rsquo;s block&hellip;</div>
       <!-- Shown by the style rules alone after 15 seconds, or at once when the game
            reports that it cannot start. Needs no script, so it works even when the
            game's own files did not arrive. -->
       <div class="cover-late">
-        <p id="cover-why">This is taking long. Check your connection.</p>
+        <p id="cover-why">This is taking a while. Is your connection all right?</p>
         <a class="cover-again" href="">Try again</a>
       </div>
     </div>
     <canvas id="stage"></canvas>
+    <header class="topbar">
+      <div class="topbar-name"><b id="title-name"></b><span id="title-sub"></span></div>
+      <button class="round" id="how-open" type="button" aria-label="How to play"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7.4 7.6a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2" /><path d="M10 15v.1" /></svg></button>
+      <button class="round" id="settings-open" type="button" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6.3" stroke-width="3" stroke-dasharray="2.47 2.47" /><circle cx="10" cy="10" r="4.6" stroke-width="1.8" /><circle cx="10" cy="10" r="1.6" stroke-width="1.6" /></svg></button>
+    </header>
     <div class="counter">
-      <span class="counter-label">cubes left</span><span id="count">0</span>
-      <span class="counter-best">goal: <b id="best">0</b> or fewer</span>
+      <b id="count">0</b><span class="counter-label">cubes left</span>
+      <span class="goal">Goal <b id="best">0</b></span>
     </div>
-    <button class="size" id="size" type="button">Block</button>
-    <!-- Only shown to the player who made this puzzle. Two taps, so it cannot happen by accident. -->
-    <button class="unmake" id="unmake" type="button" hidden>Delete my puzzle</button>
-    <button class="undo" id="undo" type="button" disabled>Undo</button>
-    <button class="done" id="done" type="button" disabled>Done</button>
-    <p class="title" id="title"></p>
-    <p class="hint" id="hint">Tap a cube to chip it. Drag to turn.</p>
-    <p class="rules">Keep both shadows &middot; Keep it in one piece &middot; Fewest cubes wins</p>
+    <p class="hint" id="hint">Tap a cube to chip it away. Drag to look around.</p>
+    <!-- Only appears when the player has done nothing for a while. It never shows the answer. -->
+    <div class="nudge" id="nudge" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l1.7 4.3L14 7l-4.3 1.7L8 13 6.3 8.7 2 7l4.3-1.7z" fill="currentColor" /></svg>
+      <button class="nudge-yes" id="nudge-yes" type="button">Stuck? <b>Get a nudge</b></button>
+      <button class="nudge-no" id="nudge-no" type="button" aria-label="No thanks">&times;</button>
+    </div>
+    <div class="playfoot">
+      <button class="undo" id="undo" type="button" disabled>Undo</button>
+      <button class="done" id="done" type="button" disabled>Done</button>
+    </div>
     <div class="sheet" id="confirm" hidden>
-      <p class="sheet-title">Finish with <b id="confirm-count">0</b> cubes?</p>
+      <p class="sheet-title">Put the chisel down?</p>
       <p class="sheet-note" id="confirm-note"></p>
       <div class="sheet-buttons">
         <button class="plain" id="confirm-no" type="button">Keep chipping</button>
@@ -194,6 +202,42 @@
         <button class="main" id="share-yes" type="button">Share</button>
       </div>
     </div>
+    <div class="scrim" id="dim" hidden></div>
+    <!-- How to play: four short lines, each with a small drawing of our own. Never opens by itself. -->
+    <div class="sheet" id="how" hidden>
+      <p class="sheet-title">How to play</p>
+      <ul class="how">
+        <li>
+          <svg viewBox="0 0 34 34" aria-hidden="true"><polygon points="17,6 27,11 17,16 7,11" fill="#ffffff" stroke="#bdb5aa" stroke-width="0.8" stroke-linejoin="round" /><polygon points="7,11 17,16 17,27 7,22" fill="#ebe6de" stroke="#bdb5aa" stroke-width="0.8" stroke-linejoin="round" /><polygon points="27,11 17,16 17,27 27,22" fill="#d8d1c7" stroke="#bdb5aa" stroke-width="0.8" stroke-linejoin="round" /><path d="M25 2l1 2.6L28.6 6 26 7l-1 2.6L24 7l-2.6-1L24 4.6z" fill="#f8bd35" /></svg>
+          <span><b>Tap a cube</b> to chip it away. Drag to look around.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="6" width="24" height="22" rx="3" class="how-wall" /><path d="M11 28V14h5v-4h6v18z" class="how-shade" /></svg>
+          <span>Both <b>shadows</b> must stay whole.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="25.5" width="24" height="3" rx="1.5" fill="#d9d2c8" /><g fill="#f3efe9" stroke="#bdb5aa" stroke-width="0.9" stroke-linejoin="round"><rect x="8" y="17" width="8.5" height="8.5" rx="1.4" /><rect x="16.5" y="17" width="8.5" height="8.5" rx="1.4" /><rect x="16.5" y="8.5" width="8.5" height="8.5" rx="1.4" /></g></svg>
+          <span>It must stay in <b>one piece</b>, standing on the floor.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M11 7h12v6c0 5-2.5 8-6 8s-6-3-6-8z" fill="#f8bd35" /><rect x="15.5" y="21" width="3" height="4" fill="#c4830a" /><rect x="11" y="25" width="12" height="3" rx="1.5" fill="#c4830a" /></svg>
+          <span><b>Fewest cubes</b> wins.</span>
+        </li>
+      </ul>
+      <div class="sheet-buttons"><button class="main" id="how-close" type="button">Got it</button></div>
+    </div>
+    <div class="sheet" id="settings" hidden>
+      <p class="sheet-title">Settings</p>
+      <button class="set" id="set-motion" type="button" role="switch" aria-checked="false"><span>Less motion</span><i class="toggle"></i></button>
+      <button class="set" id="set-nudges" type="button" role="switch" aria-checked="true"><span>Gentle nudges</span><i class="toggle"></i></button>
+      <button class="set" id="set-how" type="button"><span>How to play</span><b class="set-go">&rsaquo;</b></button>
+      <div class="set-extra" id="set-extra">
+        <!-- Only shown to the player who made this puzzle. Two taps, so it cannot happen by accident. -->
+        <button class="unmake" id="unmake" type="button" hidden>Delete my puzzle</button>
+        <button class="size" id="size" type="button">Day</button>
+      </div>
+      <div class="sheet-buttons"><button class="plain" id="settings-close" type="button">Close</button></div>
+    </div>
     <!-- The screen after the finish moment: my result, the leaderboard, the Perfect
          cut, my week, and more puzzles. It may scroll; nothing here is play. -->
     <div class="board" id="board" hidden>
@@ -202,6 +246,7 @@
         <button class="board-next" id="board-next" type="button">
           <span id="next-label">next puzzle in</span> <b id="result-next"></b>
         </button>
+        <button class="round small" id="settings-open-board" type="button" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6.3" stroke-width="3" stroke-dasharray="2.47 2.47" /><circle cx="10" cy="10" r="4.6" stroke-width="1.8" /><circle cx="10" cy="10" r="1.6" stroke-width="1.6" /></svg></button>
       </div>
       <div class="board-me" id="board-me">
         <div class="board-words">
