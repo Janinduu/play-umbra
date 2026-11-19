@@ -470,8 +470,29 @@ body.finished .next {
 .trophy .cup-dark-line {
   fill: none;
   stroke: var(--cup-dark);
-  stroke-width: 3;
+  stroke-width: 2.6;
   stroke-linecap: round;
+}
+
+/* The side of the cup that is turned away from the light, and a glint on the side that faces it. */
+.trophy .cup-shade {
+  fill: var(--cup-dark);
+  opacity: 0.42;
+}
+
+.trophy .cup-glint {
+  fill: none;
+  stroke: var(--cup-light);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.line-stone {
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 22px;
 }
 
 /* A band of light that crosses the cup now and then. */

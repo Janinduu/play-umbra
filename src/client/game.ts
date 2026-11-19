@@ -1134,13 +1134,18 @@ function showCells(cells: number[]): void {
 /** A small trophy for a row or a headline. Drawn by us; its colour comes from the style file. */
 const CUP =
   '<svg viewBox="0 0 48 48" aria-hidden="true">' +
-  '<path class="cup-dark-line" d="M14 11H7.5c0 7 3 11 8.5 12"/>' +
-  '<path class="cup-dark-line" d="M34 11h6.5c0 7-3 11-8.5 12"/>' +
-  '<rect class="cup-dark" x="21.5" y="28" width="5" height="8"/>' +
-  '<path class="cup" d="M13 7h22v9c0 8-4.5 13-11 13s-11-5-11-13z"/>' +
-  '<path class="cup" d="M15 35h18l2 6H13z"/>' +
-  '<rect class="cup-light" x="13" y="7" width="22" height="2.5"/>' +
-  '<rect class="cup-dark" x="11" y="40.5" width="26" height="3.5" rx="1.5"/></svg>';
+  '<path class="cup-dark-line" d="M13 11.200c-5-.7-7 1.900-6 5.400.9 3 3.600 4.800 7.200 5.100" />' +
+  '<path class="cup-dark-line" d="M35 11.200c5-.7 7 1.900 6 5.400-.9 3-3.600 4.800-7.200 5.100" />' +
+  '<path class="cup-dark" d="M21.400 25.600h5.200l-.7 6.200h-3.800z" />' +
+  '<ellipse class="cup" cx="24" cy="31.600" rx="3.800" ry="1.500" />' +
+  '<path class="cup" d="M17.200 33.400h13.600l1.800 5H15.400z" />' +
+  '<rect class="cup-dark" x="12.600" y="38.200" width="22.800" height="4.600" rx="1.500" />' +
+  '<rect class="cup-light" x="19.800" y="35" width="8.400" height="2" rx=".7" opacity=".75" />' +
+  '<path class="cup" d="M12.6 8h22.8c.4 7.4-1.7 14-6.8 17.2-1.5.9-3.1 1.4-4.6 1.4s-3.1-.5-4.6-1.4C14.3 22 12.2 15.400 12.6 8z" />' +
+  '<path class="cup-shade" d="M28.200 9h7.200c.2 6.800-1.700 12.800-6.200 15.800-.9.600-1.900 1-2.900 1.200 2.900-4.300 3.900-10.600 1.900-17z" />' +
+  '<path class="cup-glint" d="M16.300 11.400c0 4.800 1.100 8.800 3.300 11.600" />' +
+  '<rect class="cup-light" x="11.800" y="6.600" width="24.400" height="3" rx="1.500" />' +
+  '</svg>';
 
 function setCup(spot: HTMLElement, medal: Medal): void {
   spot.className = 'trophy still ' + medal;
