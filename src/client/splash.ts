@@ -1,12 +1,13 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
 import { dayNumberAt } from '../shared/daily';
-import { fullBlock, type Sculpture } from '../shared/puzzle';
+import { countCubes, fullBlock, type Sculpture } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
 import { readPrefs } from '../shared/prefs';
 import { nightRoom, nightWash, roomFor, wash } from '../shared/rooms';
 import { pagePlay } from './day';
 import { drawRoom } from './model';
+import { loadProgress } from './progress';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
 // It shows the post's puzzle as a small model: the block in its corner and both
@@ -45,7 +46,6 @@ if (play.custom) {
   // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
   byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
 }
-drawRoom(room, puzzle, fullBlock(puzzle), look, 0, night);
 
 // ----- The button and the line under it -----
 
@@ -55,42 +55,82 @@ startButton.addEventListener('click', (e) => {
 });
 
 const TROPHY: Record<Medal, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: '' };
+const status = byId('status');
+/** The line the card starts with, before anything is known. */
+const FIRST_LINE = status.textContent ?? '';
+/** A post from an earlier day says so. */
+const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
+/** What the server last said about this player and everyone else. Null until it has answered. */
+let today: TodayResponse | null = null;
 
-/** Ask the server how this player and everyone else is doing, and say it in one line. */
+/**
+ * Show what is true right now. In this order:
+ * 1. finished: the player's own sculpture and "See my result";
+ * 2. begun but not finished: the sculpture as they left it and "Continue";
+ * 3. not begun: the whole block and "Play".
+ */
+function render(): void {
+  if (today?.result) {
+    const mine: Sculpture = new Array<boolean>(size ** 3).fill(false);
+    for (const c of today.result.kept) mine[c] = true;
+    drawRoom(room, puzzle, mine, look, 0, night);
+
+    startButton.textContent = 'See my result';
+    const parts = [today.result.cubes + ' cubes'];
+    const trophy = TROPHY[today.result.medal];
+    if (trophy) parts.push(trophy);
+    if (today.streak > 1) parts.push(today.streak + ' day streak');
+    status.textContent = '';
+    const strong = document.createElement('b');
+    strong.textContent = 'Done: ';
+    status.append(strong, parts.join(' · '));
+    return;
+  }
+
+  const block = fullBlock(puzzle);
+  const chipped = loadProgress(puzzle);
+  for (const c of chipped) block[c] = false;
+  drawRoom(room, puzzle, block, look, 0, night);
+  if (chipped.length > 0) {
+    startButton.textContent = 'Continue';
+    status.textContent = countCubes(block) + ' cubes left. Your sculpture is waiting.';
+    return;
+  }
+  startButton.textContent = 'Play';
+  if (today && today.players === 1) status.textContent = '1 player has finished. Can you match them?';
+  else if (today && today.players > 1) status.textContent = today.players + ' players have finished. Your turn.';
+  else if (pastPuzzle) status.textContent = 'From an earlier day. You can still play it.';
+  else status.textContent = FIRST_LINE;
+}
+
+let lastAsked = 0;
+/** Ask the server how this player and everyone else is doing. */
 async function loadStatus(): Promise<void> {
+  lastAsked = Date.now();
   try {
     const reply = await fetch('/api/today?day=' + (play.day ?? -1));
-    const data = (await reply.json()) as TodayResponse;
-    const status = byId('status');
-    if (data.result) {
-      // Already finished: the model shows the player's own sculpture.
-      const mine: Sculpture = new Array<boolean>(size ** 3).fill(false);
-      for (const c of data.result.kept) mine[c] = true;
-      drawRoom(room, puzzle, mine, look, 0, night);
-
-      startButton.textContent = 'See my result';
-      const parts = [data.result.cubes + ' cubes'];
-      const trophy = TROPHY[data.result.medal];
-      if (trophy) parts.push(trophy);
-      if (data.streak > 1) parts.push(data.streak + ' day streak');
-      status.textContent = '';
-      const strong = document.createElement('b');
-      strong.textContent = 'Done: ';
-      status.append(strong, parts.join(' · '));
-    } else if (data.players === 1) {
-      status.textContent = '1 player has finished. Can you match them?';
-    } else if (data.players > 1) {
-      status.textContent = data.players + ' players have finished. Your turn.';
-    }
+    today = (await reply.json()) as TodayResponse;
+    render();
   } catch {
-    // No connection: the card still works, it just keeps its first line.
+    // No connection: the card still works with what it knows.
   }
 }
-// A post from an earlier day says so, until we know more from the server.
-if (play.day !== null && play.day < dayNumberAt(Date.now())) {
-  byId('status').textContent = 'From an earlier day. You can still play it.';
-}
+render();
 void loadStatus();
+
+// Coming back to the feed from the game: the card may be out of date (a sculpture
+// begun, or finished). Show what the phone knows at once, and ask the server again.
+function refresh(): void {
+  render();
+  if (Date.now() - lastAsked > 2500) void loadStatus();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh();
+});
+window.addEventListener('focus', refresh);
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) refresh();
+});
 
 // While the player looks at this card, quietly fetch the game's files, so the
 // game opens faster when they tap Play. If this fails, nothing is lost.

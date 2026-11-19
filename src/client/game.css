@@ -2036,3 +2036,90 @@ body.calm *::after {
 div.set {
   min-height: 54px;
 }
+
+/* ----- After the first phone test of the new look (19 Nov, E-055) ----- */
+
+/* "How to play" in words, like a link, so nobody has to guess what a "?" does. */
+.how-link {
+  flex: none;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.how-link:active {
+  opacity: 0.55;
+}
+
+/* The line under the picture catches the eye when it changes: a small hop for
+   good news, a bigger one for a great moment, a shake of the head for "not this
+   one". Only the place moves, never the see-through, so a fading line still fades. */
+.hint.good {
+  animation: hint-good 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.hint.great {
+  color: var(--gold-ink);
+  animation: hint-great 620ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.hint.no {
+  color: var(--warn);
+  animation: hint-no 460ms ease-in-out both;
+}
+
+@keyframes hint-good {
+  from {
+    transform: translateY(8px) scale(0.9);
+  }
+  60% {
+    transform: translateY(-2px) scale(1.07);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes hint-great {
+  from {
+    transform: scale(0.6);
+  }
+  40% {
+    transform: scale(1.26);
+  }
+  70% {
+    transform: scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes hint-no {
+  0%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: translateX(-9px);
+  }
+  32% {
+    transform: translateX(8px);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+  68% {
+    transform: translateX(4px);
+  }
+  85% {
+    transform: translateX(-2px);
+  }
+}

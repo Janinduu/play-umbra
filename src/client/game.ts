@@ -15,6 +15,7 @@ import {
 import { FIRST_DAY_UTC, dayCount, dayNumberAt, weekdayName } from '../shared/daily';
 import { ask, coverFailed, coverProgress, liftCover } from './ask';
 import { pagePlay } from './day';
+import { loadProgress, saveProgress } from './progress';
 import { navigateTo } from '@devvit/web/client';
 import { setUpMaker } from './make';
 import { journeyForDone, trackChip, trackReady } from './track';
@@ -117,6 +118,14 @@ const sculpture: Sculpture = fullBlock(puzzle);
 const startCubes = countCubes(sculpture);
 /** Cells chipped so far, newest last, for Undo. */
 const history: number[] = [];
+// Pick up where the player left off: the cubes they had chipped on this puzzle
+// before the page went away (another app, a lost picture, a fresh start).
+for (const cell of loadProgress(puzzle)) {
+  sculpture[cell] = false;
+  history.push(cell);
+}
+/** True when this visit began with work from before. */
+const resumed = history.length > 0;
 /** True once the player has tapped Done for this day. Nothing can be chipped after that. */
 let finished = false;
 /** After Done: the player's own cube count. The big number keeps showing it. */
@@ -150,7 +159,7 @@ const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
 /** The puzzle's name in one line, for the board. */
 const TITLE = play.name + ' \u00b7 ' + play.sub;
 (document.getElementById('title-name') as HTMLElement).textContent = play.name;
-(document.getElementById('title-sub') as HTMLElement).textContent = play.sub + (pastPuzzle ? ' \u00b7 from an earlier day' : '');
+(document.getElementById('title-sub') as HTMLElement).textContent = play.sub + (pastPuzzle ? ' \u00b7 earlier day' : '');
 if (play.day === null) (document.getElementById('cover-line') as HTMLElement).textContent = 'Setting out the block\u2026';
 
 const phoneAsksForLess = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -159,16 +168,29 @@ let reduceMotion = prefs.motion ? prefs.motion === 'less' : phoneAsksForLess;
 
 const HINT_START = 'Tap a cube to chip it away. Drag to look around.';
 /** The line that is shown when no short message is on screen. */
-let steadyLine = HINT_START;
+let steadyLine = resumed ? '' : HINT_START;
+if (resumed) hint.textContent = '';
 let hintTimer = 0;
 const MESSAGE_MS = 2400;
 const FADE_MS = 350;
 
+/**
+ * How a line arrives, so the eye goes to it: 'good' hops a little, 'great' hops
+ * more and turns gold, 'no' shakes its head. 'plain' just appears.
+ */
+type Tone = 'plain' | 'good' | 'great' | 'no';
+const TONES: Tone[] = ['good', 'great', 'no'];
+
 /** Show a line under the picture. Short messages fade away by themselves. */
-function say(text: string, stay: boolean): void {
+function say(text: string, stay: boolean, tone: Tone = 'plain'): void {
   window.clearTimeout(hintTimer);
   hint.textContent = text;
-  hint.classList.remove('faded');
+  hint.classList.remove('faded', ...TONES);
+  if (tone !== 'plain' && text) {
+    // Reading the width makes the browser start the little motion again from the top.
+    void hint.offsetWidth;
+    hint.classList.add(tone);
+  }
   if (stay) {
     steadyLine = text;
     return;
@@ -177,7 +199,7 @@ function say(text: string, stay: boolean): void {
     hint.classList.add('faded');
     hintTimer = window.setTimeout(() => {
       hint.textContent = steadyLine;
-      hint.classList.remove('faded');
+      hint.classList.remove('faded', ...TONES);
     }, FADE_MS);
   }, MESSAGE_MS);
 }
@@ -203,13 +225,38 @@ function makeRenderer(): THREE.WebGLRenderer {
   }
 }
 const renderer = makeRenderer();
-// If the phone takes the picture away for a moment (it happens when apps are
-// switched), wait for it to come back and draw again.
-canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+// If the phone takes the picture away (it happens when apps are switched), wait
+// for it to come back and draw again. If it does not come back by itself, start
+// the page again: the sculpture is kept on the phone, so nothing is lost.
+let pictureCheck = 0;
+function watchLostPicture(): void {
+  window.clearTimeout(pictureCheck);
+  pictureCheck = window.setTimeout(() => {
+    if (document.hidden || !renderer.getContext().isContextLost()) return;
+    startAgainOnce();
+  }, 2500);
+}
+/** Start the page again, but never twice in a row: a phone that keeps losing the picture must not loop. */
+function startAgainOnce(): void {
+  try {
+    const last = Number(window.sessionStorage.getItem('umbra-restart') ?? 0);
+    if (Date.now() - last < 30_000) return;
+    window.sessionStorage.setItem('umbra-restart', String(Date.now()));
+  } catch {
+    // No way to remember that we tried: better a still picture than a page that restarts forever.
+    return;
+  }
+  window.location.reload();
+}
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  watchLostPicture();
+});
 canvas.addEventListener('webglcontextrestored', () => {
+  window.clearTimeout(pictureCheck);
   rebuildBlock();
   paintShadows();
-  draw();
+  resize();
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -770,7 +817,14 @@ function setTouched(cell: number): void {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (press) return;
+  if (press) {
+    // A second finger while the first is still down: not ours.
+    if (!e.isPrimary) return;
+    // Otherwise the first finger never told us that it lifted (the phone took the
+    // touch away, for example to switch apps). Forget it, or no tap would work again.
+    press = null;
+    touchedCell = -1;
+  }
   lastTouch = performance.now();
   try {
     canvas.setPointerCapture(e.pointerId);
@@ -832,6 +886,7 @@ function tryChip(cell: number): void {
   if (result === 'ok') {
     sculpture[cell] = false;
     history.push(cell);
+    saveProgress(puzzle, history);
     paintShadows();
     popCube(cell);
     bumpCounter();
@@ -851,7 +906,7 @@ function tryChip(cell: number): void {
       preview,
     });
     run = 0;
-    say('A shadow needs this cube.', false);
+    say('A shadow needs this cube.', false, 'no');
   } else if (result === 'falls-apart') {
     const loose = looseAfterRemove(size, sculpture, cell);
     showRefusal({
@@ -862,7 +917,7 @@ function tryChip(cell: number): void {
       preview: null,
     });
     run = 0;
-    say('It would fall apart.', false);
+    say('It would fall apart.', false, 'no');
   }
 }
 
@@ -904,21 +959,21 @@ function cheer(): void {
   const left = countCubes(sculpture);
   steadyLine = '';
   if (!anyRemovable(puzzle, sculpture)) {
-    if (left < bestKnown) say('Below the goal! Tap Done.', true);
-    else if (left === bestKnown) say('A perfect cut. Tap Done.', true);
-    else say('Nothing more can go. Tap Done, or Undo to try another way.', true);
+    if (left < bestKnown) say('Below the goal! Tap Done.', true, 'great');
+    else if (left === bestKnown) say('A perfect cut. Tap Done.', true, 'great');
+    else say('Nothing more can go. Tap Done, or Undo to try another way.', true, 'good');
     return;
   }
-  if (left === bestKnown) say('A perfect cut!', false);
-  else if (left < bestKnown) say('Below the goal!', false);
-  else if (left <= bestKnown + 2) say('Almost there.', false);
-  else if (run === 5) say('On a roll.', false);
-  else if (run === 10) say('Unstoppable.', false);
+  if (left === bestKnown) say('A perfect cut!', false, 'great');
+  else if (left < bestKnown) say('Below the goal!', false, 'great');
+  else if (left <= bestKnown + 2) say('Almost there.', false, 'great');
+  else if (run === 5) say('On a roll.', false, 'great');
+  else if (run === 10) say('Unstoppable.', false, 'great');
   else {
     let pick = Math.floor(Math.random() * CHEERS.length);
     if (pick === lastCheer) pick = (pick + 1) % CHEERS.length;
     lastCheer = pick;
-    say(CHEERS[pick] ?? '', false);
+    say(CHEERS[pick] ?? '', false, 'good');
   }
 }
 
@@ -939,9 +994,12 @@ type Flying = {
   start: number;
   life: number;
   scale: number;
+  /** The chipped cube itself leaves in the warm colour of a touched cube and cools to marble as it flies. */
+  warm: THREE.MeshStandardMaterial | null;
 };
 const flying: Flying[] = [];
 const crumbMaterial = new THREE.MeshStandardMaterial({ color: COLORS.marble, roughness: 0.6 });
+const MARBLE_COLOR = new THREE.Color(COLORS.marble);
 
 function popCube(cell: number): void {
   if (reduceMotion) return;
@@ -957,8 +1015,10 @@ function popCube(cell: number): void {
   if (away.lengthSq() < 0.01) away.set(1, 0, 1);
   away.normalize();
   const now = performance.now();
-  const add = (scale: number, speed: THREE.Vector3, life: number): void => {
-    const mesh = new THREE.Mesh(crumbGeometry, crumbMaterial);
+  const add = (scale: number, speed: THREE.Vector3, life: number, warm = false): void => {
+    // Every chip shows the same thing, however quick the tap was: the cube lights up warm and breaks off.
+    const own = warm ? new THREE.MeshStandardMaterial({ color: TOUCH_COLOR, roughness: 0.6 }) : null;
+    const mesh = new THREE.Mesh(crumbGeometry, own ?? crumbMaterial);
     mesh.position.copy(centre);
     mesh.scale.setScalar(scale);
     scene.add(mesh);
@@ -970,9 +1030,10 @@ function popCube(cell: number): void {
       start: now,
       life,
       scale,
+      warm: own,
     });
   };
-  add(1, away.clone().multiplyScalar(2.2).setY(2.4), 380);
+  add(1, away.clone().multiplyScalar(2.2).setY(2.4), 440, true);
   for (let i = 0; i < 6; i++) {
     const dir = away
       .clone()
@@ -992,9 +1053,12 @@ function moveFlying(now: number): boolean {
     const age = (now - f.start) / f.life;
     if (age >= 1) {
       scene.remove(f.mesh);
+      f.warm?.dispose();
       flying.splice(i, 1);
       continue;
     }
+    // Warm for the first moment, then cooling to plain marble.
+    f.warm?.color.copy(TOUCH_COLOR).lerp(MARBLE_COLOR, Math.max(0, (age - 0.3) / 0.7));
     f.mesh.position.set(
       f.from.x + f.speed.x * t,
       Math.max(0.05, f.from.y + f.speed.y * t - 9 * t * t),
@@ -1056,6 +1120,44 @@ function frame(): void {
 
 canvas.addEventListener('pointerup', (e) => endPress(e, true));
 canvas.addEventListener('pointercancel', (e) => endPress(e, false));
+canvas.addEventListener('lostpointercapture', (e) => endPress(e, false));
+
+// ----- Going away and coming back (the player answers a message in another app) -----
+//
+// A phone can take a finger away without telling the page, and it can throw the
+// picture away while the game is out of sight. Neither may leave the game stuck.
+
+/** Forget a finger that is still "down" when the game goes out of sight. */
+function dropPress(): void {
+  if (!press && touchedCell < 0) return;
+  press = null;
+  touchedCell = -1;
+  rebuildBlock();
+  draw();
+}
+
+/** The game is in front again. */
+function comeBack(): void {
+  // The time away is not "waiting": no nudge the moment the player returns.
+  lastTouch = performance.now();
+  lastMove = lastTouch;
+  if (renderer.getContext().isContextLost()) {
+    watchLostPicture();
+    return;
+  }
+  // The phone may have dropped the last picture while we were away: draw it again.
+  resize();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) dropPress();
+  else comeBack();
+});
+window.addEventListener('pagehide', dropPress);
+window.addEventListener('blur', dropPress);
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) comeBack();
+});
 
 undoButton.addEventListener('click', () => {
   const cell = history.pop();
@@ -1063,6 +1165,7 @@ undoButton.addEventListener('click', () => {
   lastMove = performance.now();
   hideNudge();
   sculpture[cell] = true;
+  saveProgress(puzzle, history);
   refusal = null;
   run = 0;
   say(history.length === 0 ? HINT_START : '', true);
@@ -1216,6 +1319,8 @@ function renderShare(): void {
 function showResult(result: PlayerResult, saved: boolean, fresh: boolean, streak: number): void {
   finished = true;
   history.length = 0;
+  // The puzzle is finished: there is no unfinished work to keep any more.
+  saveProgress(puzzle, []);
   myResult = result;
   myCubes = result.cubes;
   resultSaved = saved;
@@ -1254,7 +1359,7 @@ function openMoment(result: PlayerResult): void {
   resultSheet.hidden = false;
   // The picture ends exactly where the card begins, whatever the card's height is.
   makeRoom(resultSheet);
-  // The paper falls once, at the moment of finishing.
+  // The paper bursts once, at the moment of finishing.
   celebrate(result.medal);
   turning = true;
   lastTouch = performance.now();
@@ -1660,37 +1765,69 @@ function showCountdown(): void {
   window.setTimeout(showCountdown, 30_000);
 }
 
-// ----- Celebration: paper pieces in many colours fall from the top, once -----
+// ----- Celebration: for a Perfect cut, paper bursts like small firecrackers -----
 
 /** One colour from each room of the week, and gold: the deep tones by day, the light walls by night. */
 const paperColors = (): string[] => [...ROOMS.map((r) => (night ? r.wallLeft : r.deep)), '#f8bd35', '#f8bd35'];
-/** Paper falls for gold only, so it stays special. */
-const PAPER_COUNT = 110;
+
+/**
+ * A short buzz in the hand, where the phone lets a page do that. Android phones
+ * do. iPhones give pages no way to buzz; flipping a small unseen switch makes a
+ * soft tick on newer ones, and does nothing at all on the others.
+ */
+function buzz(ms: number): void {
+  try {
+    if (typeof navigator.vibrate === 'function' && navigator.vibrate(ms)) return;
+  } catch {
+    // Not allowed here: try the other way.
+  }
+  try {
+    const label = document.createElement('label');
+    label.setAttribute('aria-hidden', 'true');
+    label.style.display = 'none';
+    const tick = document.createElement('input');
+    tick.type = 'checkbox';
+    tick.setAttribute('switch', '');
+    label.appendChild(tick);
+    document.head.appendChild(label);
+    label.click();
+    label.remove();
+  } catch {
+    // No buzz on this phone. The paper still flies.
+  }
+}
 
 type Paper = {
-  x: number;
-  y: number;
+  /** Where its pop goes off, and when (milliseconds after the start). */
+  x0: number;
+  y0: number;
+  at: number;
+  /** The speed it leaves with, in screen points per second. */
+  vx: number;
+  vy: number;
   w: number;
   h: number;
-  /** Falling speed, in screen points per second. */
-  fall: number;
-  /** How far it drifts left and right, and how fast. */
-  sway: number;
-  swayAt: number;
-  swaySpeed: number;
   turn: number;
   turnSpeed: number;
-  /** Paper flips over as it falls, so it flashes thin and wide. */
+  /** Paper flips over as it flies, so it flashes thin and wide. */
   flip: number;
   flipSpeed: number;
   color: string;
-  /** Milliseconds before this piece starts, so they do not all drop at once. */
-  wait: number;
+  /** How long it is seen, in seconds. */
+  life: number;
 };
 
+/** The air slows the paper down quickly; then it sinks. */
+const PAPER_DRAG = 2.4;
+const PAPER_FALL = 190;
+
+/** Paper bursts for gold only, so it stays special: four pops, the last one the biggest. */
 function celebrate(medal: Medal): void {
-  if (reduceMotion || medal !== 'gold') return;
-  const count = PAPER_COUNT;
+  if (medal !== 'gold') return;
+  if (reduceMotion) {
+    buzz(30);
+    return;
+  }
   const paper = byId('confetti') as HTMLCanvasElement;
   const g = paper.getContext('2d');
   if (!g) return;
@@ -1701,50 +1838,89 @@ function celebrate(medal: Medal): void {
   paper.height = Math.round(h * ratio);
   paper.hidden = false;
 
-  const PAPER_COLORS = paperColors();
+  const colors = paperColors();
+  // Left, right, then higher up, and the biggest one last: around the sculpture, above the card.
+  const pops = [
+    { x: 0.24, y: 0.3, at: 250, count: 34, push: 1 },
+    { x: 0.78, y: 0.22, at: 560, count: 34, push: 1 },
+    { x: 0.36, y: 0.14, at: 900, count: 36, push: 1.05 },
+    { x: 0.6, y: 0.2, at: 1300, count: 52, push: 1.3 },
+  ].map((p) => ({
+    ...p,
+    x: (p.x + (Math.random() - 0.5) * 0.08) * w,
+    y: (p.y + (Math.random() - 0.5) * 0.06) * h,
+    heard: false,
+  }));
+
   const pieces: Paper[] = [];
-  for (let i = 0; i < count; i++) {
-    pieces.push({
-      x: Math.random() * w,
-      y: -12 - Math.random() * 40,
-      w: 6 + Math.random() * 6,
-      h: 3 + Math.random() * 4,
-      fall: 70 + Math.random() * 90,
-      sway: 12 + Math.random() * 26,
-      swayAt: Math.random() * Math.PI * 2,
-      swaySpeed: 1.5 + Math.random() * 2,
-      turn: Math.random() * Math.PI * 2,
-      turnSpeed: (Math.random() - 0.5) * 6,
-      flip: Math.random() * Math.PI * 2,
-      flipSpeed: 4 + Math.random() * 6,
-      color: PAPER_COLORS[i % PAPER_COLORS.length] ?? '#f8bd35',
-      wait: Math.random() * 3200,
-    });
-  }
+  pops.forEach((pop, n) => {
+    for (let i = 0; i < pop.count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      // Most pieces fly far and a few stay near, so a burst looks full and not like a ring.
+      const speed = (120 + Math.random() * 330) * pop.push * (Math.random() < 0.25 ? 0.5 : 1);
+      pieces.push({
+        x0: pop.x,
+        y0: pop.y,
+        at: pop.at,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 60,
+        w: 5 + Math.random() * 6,
+        h: 3 + Math.random() * 4,
+        turn: Math.random() * Math.PI * 2,
+        turnSpeed: (Math.random() - 0.5) * 9,
+        flip: Math.random() * Math.PI * 2,
+        flipSpeed: 5 + Math.random() * 7,
+        color: colors[(i + n) % colors.length] ?? '#f8bd35',
+        life: 1.5 + Math.random() * 0.9,
+      });
+    }
+  });
 
   const began = performance.now();
   const step = (now: number): void => {
+    const ms = now - began;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.clearRect(0, 0, w, h);
-    let falling = false;
-    for (const p of pieces) {
-      const t = (now - began - p.wait) / 1000;
+    let busy = false;
+    for (const pop of pops) {
+      const t = ms - pop.at;
       if (t < 0) {
-        falling = true;
+        busy = true;
         continue;
       }
-      const y = p.y + p.fall * t + 10 * t * t;
-      if (y > h + 20) continue;
-      falling = true;
+      if (!pop.heard) {
+        pop.heard = true;
+        buzz(pop.push > 1.2 ? 40 : 22);
+      }
+      // The pop itself: a ring of light that opens and is gone in a blink.
+      if (t < 260) {
+        busy = true;
+        const k = t / 260;
+        g.globalAlpha = (1 - k) * 0.7;
+        g.strokeStyle = '#f8bd35';
+        g.lineWidth = 3 * (1 - k) + 0.5;
+        g.beginPath();
+        g.arc(pop.x, pop.y, 6 + 46 * pop.push * Math.sqrt(k), 0, Math.PI * 2);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+    }
+    for (const p of pieces) {
+      const t = (ms - p.at) / 1000;
+      if (t < 0 || t > p.life) continue;
+      busy = true;
+      const reach = (1 - Math.exp(-PAPER_DRAG * t)) / PAPER_DRAG;
+      const age = t / p.life;
       g.save();
-      g.translate(p.x + Math.sin(p.swayAt + t * p.swaySpeed) * p.sway, y);
+      g.globalAlpha = age < 0.6 ? 1 : Math.max(0, 1 - (age - 0.6) / 0.4);
+      g.translate(p.x0 + p.vx * reach, p.y0 + p.vy * reach + PAPER_FALL * t * t * 0.5);
       g.rotate(p.turn + t * p.turnSpeed);
       g.scale(1, Math.cos(p.flip + t * p.flipSpeed));
       g.fillStyle = p.color;
       g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       g.restore();
     }
-    if (falling) requestAnimationFrame(step);
+    if (busy) requestAnimationFrame(step);
     else paper.hidden = true;
   };
   requestAnimationFrame(step);
@@ -1881,21 +2057,25 @@ applyPrefs();
 
 // ----- A gentle nudge when the player waits -----
 //
-// If nothing has been chipped for a while, a small bar offers a nudge. Tapping it
-// makes one cube glow that can safely be chipped. It shows a possible move, never
-// the answer, so the leaderboard stays fair. A first-time player gets one glow
-// without asking, so the first tap teaches the game.
+// A small bar offers a nudge in two moments: at the start, when the block is
+// there and nothing at all has been touched for a few seconds, and later, when
+// nothing has been chipped for a while. Tapping it makes one cube glow that can
+// safely be chipped. It shows a possible move, never the answer, so the
+// leaderboard stays fair. Someone who has never chipped a cube gets that glow
+// at the start without being asked, so the first tap teaches the game.
 
 const nudgeBar = byId('nudge');
 /** When the player last chipped, undid, or was refused. */
 let lastMove = performance.now();
 let nudgesOffered = 0;
 let nudgeRefused = false;
-let firstHelpGiven = false;
+let startHelpGiven = false;
 let nudgeTimer = 0;
+/** False while the loading screen still covers the game: nobody can be "waiting" yet. */
+let playable = false;
 const NUDGE_WAIT_MS = 22000;
 const NUDGE_STAY_MS = 10000;
-const FIRST_HELP_MS = 7000;
+const START_HELP_MS = 6000;
 const NUDGE_MOST = 3;
 
 function hideNudge(): void {
@@ -1932,7 +2112,7 @@ function glowOne(): boolean {
 byId('nudge-yes').addEventListener('click', () => {
   hideNudge();
   lastMove = performance.now();
-  if (glowOne()) say('This one can go.', false);
+  if (glowOne()) say('This one can go.', false, 'good');
   else say('Nothing more can go. Tap Done, or Undo to try another way.', true);
 });
 byId('nudge-no').addEventListener('click', () => {
@@ -1941,24 +2121,32 @@ byId('nudge-no').addEventListener('click', () => {
   hideNudge();
 });
 
+/** Put the bar on screen, worded for the start of a puzzle or for being stuck later. */
+function offerNudge(atStart: boolean): void {
+  byId('nudge-ask').textContent = atStart ? 'Not sure where to start?' : 'Stuck?';
+  byId('nudge-do').textContent = atStart ? 'Show me a cube' : 'Get a nudge';
+  nudgesOffered++;
+  nudgeBar.hidden = false;
+  nudgeTimer = window.setTimeout(hideNudge, NUDGE_STAY_MS);
+  // Wait the full time again before the next offer.
+  lastMove = performance.now();
+}
+
 window.setInterval(() => {
-  if (finished || prefs.nudges === false || press || !confirmSheet.hidden || !dim.hidden) return;
+  if (!playable || finished || prefs.nudges === false || press || document.hidden) return;
+  if (!confirmSheet.hidden || !dim.hidden) return;
   const now = performance.now();
   const still = Math.min(now - lastMove, now - lastTouch);
-  // A first-time player who has not chipped anything yet: one cube glows by itself.
-  if (!prefs.met && !firstHelpGiven && history.length === 0 && still > FIRST_HELP_MS) {
-    firstHelpGiven = true;
-    glowOne();
+  // The start of a puzzle: the block is there and nothing at all has been touched for a few seconds.
+  if (!startHelpGiven && history.length === 0 && still > START_HELP_MS) {
+    startHelpGiven = true;
+    // Someone who has never chipped a cube: one cube glows by itself. Everyone else is asked first.
+    if (!prefs.met) glowOne();
+    else if (!nudgeRefused && anyRemovable(puzzle, sculpture)) offerNudge(true);
     return;
   }
   if (!nudgeBar.hidden || nudgeRefused || nudgesOffered >= NUDGE_MOST || nudgeCell >= 0) return;
-  if (now - lastMove > NUDGE_WAIT_MS && now - lastTouch > 4000 && anyRemovable(puzzle, sculpture)) {
-    nudgesOffered++;
-    nudgeBar.hidden = false;
-    nudgeTimer = window.setTimeout(hideNudge, NUDGE_STAY_MS);
-    // Wait the full time again before the next offer.
-    lastMove = now;
-  }
+  if (now - lastMove > NUDGE_WAIT_MS && now - lastTouch > 4000 && anyRemovable(puzzle, sculpture)) offerNudge(false);
 }, 1000);
 
 /**
@@ -1999,8 +2187,14 @@ coverProgress(80);
 // said whether this player already finished, so the first thing they see is the
 // right one. Never longer than two and a half seconds.
 void Promise.race([loadToday(), new Promise((r) => window.setTimeout(r, 2500))]).then(() => {
-  coverProgress(100);
-  liftCover();
-  // The game can be played now. (Not the same as a player starting: that is the first chip.)
-  trackReady();
+  // The cover waits for the falling stones to land, then fades. Only then can the game be seen.
+  liftCover(() => {
+    playable = true;
+    // "Waiting" starts now, not while the loading screen was up.
+    lastMove = performance.now();
+    lastTouch = lastMove;
+    if (resumed && !finished) say('Welcome back. Your sculpture is as you left it.', false, 'good');
+    // The game can be played now. (Not the same as a player starting: that is the first chip.)
+    trackReady();
+  });
 });

@@ -33,7 +33,7 @@ function stub(mode, day) {
       if (!s.includes('/api/')) return j({});
       if (m === 'offline') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
       if (s.includes('/api/today')) {
-        if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0 });
+        if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0, prefs: window.__met ? { met: true } : undefined });
         if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0 });
         if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0 });
         return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3 });
@@ -62,7 +62,13 @@ function stub(mode, day) {
       return j({ ok: false });
     };
     const get = Storage.prototype.getItem;
-    Storage.prototype.getItem = function (k) { return k === 'umbra-test-day' ? ${JSON.stringify(String(day))} : get.call(this, k); };
+    Storage.prototype.getItem = function (k) {
+      if (k === 'umbra-test-day') return ${JSON.stringify(String(day))};
+      // Work from an earlier preview page must not show up in the next one, unless the page is about that.
+      if (k === 'umbra-progress' && !window.__keepProgress) return null;
+      if (k === 'umbra-prefs' && window.__noPrefs) return null;
+      return get.call(this, k);
+    };
     if (window.__mode === 'no3d') HTMLCanvasElement.prototype.getContext = function () { return null; };
   `;
   // Sheets slide in and the board's parts rise. A picture taken by a hidden browser can
@@ -115,6 +121,37 @@ add('all', 'how', tail(head(game, 'new', 2), after(3200, 'document.getElementByI
 add('all', 'settings', tail(head(game, 'new', 2), after(3200, 'document.getElementById("settings-open").click()')), 393, 621);
 add('all', 'nudge', tail(head(game, 'new', 2), after(3200, 'document.getElementById("nudge").hidden=false')), 393, 621);
 add('all', 'confirm', tail(head(game, 'new', 2), '<script>window.__finish=false</script>' + PLAY), 393, 621);
+
+// The start of a puzzle, nothing touched for six seconds: a returning player is asked, a first-time player sees one cube glow.
+add('all', 'nudge-start', head(game, 'new', 2).replace('<head>', '<head><script>window.__met=true</script>'), 393, 621);
+add('all', 'glow-first', head(game, 'new', 2).replace('<head>', '<head><script>window.__noPrefs=true</script>'), 393, 621);
+// The line under the picture in its three moods (the motion itself cannot be seen in a still picture).
+const mood = (tone, words) => after(3400, 'const h=document.getElementById("hint");h.textContent=' + JSON.stringify(words) + ';h.classList.add("' + tone + '")');
+add('all', 'msg-good', tail(head(game, 'new', 2), mood('good', 'Clean cut.')), 393, 621);
+add('all', 'msg-great', tail(head(game, 'new', 2), mood('great', 'A perfect cut!')), 393, 621);
+add('all', 'msg-no', tail(head(game, 'new', 2), mood('no', 'A shadow needs this cube.')), 393, 621);
+// Coming back to unfinished work: chip a few cubes, start the page again, and the sculpture must be as it was.
+const CHIP_THEN_AGAIN = `<script>
+  window.__keepProgress = true;
+  setTimeout(() => {
+    if (sessionStorage.getItem('again')) return;
+    const c = document.getElementById('stage');
+    const r = c.getBoundingClientRect();
+    const count = document.getElementById('count');
+    const first = Number(count.textContent);
+    const tap = (x, y) => {
+      for (const type of ['pointerdown', 'pointerup'])
+        c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true }));
+    };
+    for (let fy = 0.3; fy < 0.8; fy += 0.04)
+      for (let fx = 0.3; fx < 0.7; fx += 0.04) if (Number(count.textContent) > first - 3) tap(r.left + r.width * fx, r.top + r.height * fy);
+    sessionStorage.setItem('again', '1');
+    setTimeout(() => location.reload(), 400);
+  }, 3600);
+</script>`;
+add('all', 'resume', head(game, 'new', 1).replace('<head>', '<head>' + CHIP_THEN_AGAIN), 393, 621);
+// The feed card of the same puzzle after that: "Continue". (Open the page "resume" first.)
+add('all', 'splash-continue', head(splash, 'new', 1).replace('<head>', '<head><script>window.__keepProgress=true</script>'), 360, 510);
 
 // The seven rooms of the week, each on the play screen.
 for (let d = 0; d < 7; d++) add('all', 'room-' + d, head(game, 'new', d), 393, 621);

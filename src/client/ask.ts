@@ -40,7 +40,7 @@ export function flash(button: HTMLButtonElement, text: string, after: () => void
  * Move the loading bar on. It has been creeping by itself; from the first call
  * the game says how far it really is (0 to 100).
  */
-export function coverProgress(percent: number): void {
+export function coverProgress(percent: number, overMs = 500): void {
   const fill = document.getElementById('cover-fill');
   if (!fill) return;
   if (fill.style.animation !== 'none') {
@@ -49,12 +49,49 @@ export function coverProgress(percent: number): void {
     fill.style.animation = 'none';
     void fill.offsetWidth;
   }
+  fill.style.transition = 'width ' + Math.round(overMs) + 'ms ' + (overMs > 600 ? 'linear' : 'ease-out');
   fill.style.width = Math.max(0, Math.min(100, percent)) + '%';
 }
 
-/** The game is ready: take the cover away. */
-export function liftCover(): void {
-  document.getElementById('cover')?.classList.add('gone');
+/** The three stones of the loading screen have all landed and come to rest this long after they start. */
+const STONES_REST_MS = 2400;
+
+/**
+ * How long until the falling stones have come to rest, in milliseconds. 0 when
+ * they already have, or when they do not move at all (a phone that asks for
+ * less motion).
+ */
+function untilStonesRest(): number {
+  try {
+    const stone = document.querySelector('.fall-stone');
+    if (!stone || typeof stone.getAnimations !== 'function') {
+      // An old phone that cannot tell: go by the time since the page began.
+      return stone ? Math.max(0, STONES_REST_MS + 150 - performance.now()) : 0;
+    }
+    const fall = stone.getAnimations()[0];
+    const at = Number(fall?.currentTime);
+    if (!fall || !Number.isFinite(at)) return 0;
+    return Math.max(0, STONES_REST_MS - at);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The game is ready. On a fast phone that is long before the stones have
+ * fallen, and the loading screen was gone before anyone could see it. So let
+ * the stones land first while the bar runs to its end, then fade the cover away
+ * gently. On a slow connection, where the stones have landed long ago, nothing
+ * is added. `then` runs at the moment the game can be seen.
+ */
+export function liftCover(then?: () => void): void {
+  const cover = document.getElementById('cover');
+  const wait = cover && !cover.classList.contains('gone') ? untilStonesRest() : 0;
+  coverProgress(100, Math.max(350, wait));
+  window.setTimeout(() => {
+    cover?.classList.add('gone');
+    then?.();
+  }, wait);
 }
 
 /** The game cannot start at all: say why on the cover, with a way to try again. */

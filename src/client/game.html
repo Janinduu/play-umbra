@@ -31,7 +31,7 @@
         background: #f7f5f0;
         color: #25282a;
         font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        transition: opacity 250ms ease-out;
+        transition: opacity 650ms ease;
       }
       .cover.gone {
         opacity: 0;
@@ -224,8 +224,8 @@
     <canvas id="stage"></canvas>
     <header class="topbar">
       <div class="topbar-name"><b id="title-name"></b><span id="title-sub"></span></div>
-      <button class="round" id="how-open" type="button" aria-label="How to play"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7.4 7.6a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2" /><path d="M10 15v.1" /></svg></button>
-      <button class="round" id="settings-open" type="button" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6.3" stroke-width="3" stroke-dasharray="2.47 2.47" /><circle cx="10" cy="10" r="4.6" stroke-width="1.8" /><circle cx="10" cy="10" r="1.6" stroke-width="1.6" /></svg></button>
+      <button class="how-link" id="how-open" type="button">How to play</button>
+      <button class="round" id="settings-open" type="button" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" d="M8.58 3.61L8.73 1.19A8.9 8.9 0 0 1 11.27 1.19L11.42 3.61A6.55 6.55 0 0 1 13.52 4.48L15.33 2.87A8.9 8.9 0 0 1 17.13 4.67L15.52 6.48A6.55 6.55 0 0 1 16.39 8.58L18.81 8.73A8.9 8.9 0 0 1 18.81 11.27L16.39 11.42A6.55 6.55 0 0 1 15.52 13.52L17.13 15.33A8.9 8.9 0 0 1 15.33 17.13L13.52 15.52A6.55 6.55 0 0 1 11.42 16.39L11.27 18.81A8.9 8.9 0 0 1 8.73 18.81L8.58 16.39A6.55 6.55 0 0 1 6.48 15.52L4.67 17.13A8.9 8.9 0 0 1 2.87 15.33L4.48 13.52A6.55 6.55 0 0 1 3.61 11.42L1.19 11.27A8.9 8.9 0 0 1 1.19 8.73L3.61 8.58A6.55 6.55 0 0 1 4.48 6.48L2.87 4.67A8.9 8.9 0 0 1 4.67 2.87L6.48 4.48A6.55 6.55 0 0 1 8.58 3.61ZM12.75 10a2.75 2.75 0 1 0 -5.5 0a2.75 2.75 0 1 0 5.5 0Z" /></svg></button>
     </header>
     <div class="counter">
       <b id="count">0</b><span class="counter-label">cubes left</span>
@@ -235,7 +235,7 @@
     <!-- Only appears when the player has done nothing for a while. It never shows the answer. -->
     <div class="nudge" id="nudge" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l1.7 4.3L14 7l-4.3 1.7L8 13 6.3 8.7 2 7l4.3-1.7z" fill="currentColor" /></svg>
-      <button class="nudge-yes" id="nudge-yes" type="button">Stuck? <b>Get a nudge</b></button>
+      <button class="nudge-yes" id="nudge-yes" type="button"><span id="nudge-ask">Stuck?</span> <b id="nudge-do">Get a nudge</b></button>
       <button class="nudge-no" id="nudge-no" type="button" aria-label="No thanks">&times;</button>
     </div>
     <div class="playfoot">
@@ -340,7 +340,7 @@
         <button class="board-next" id="board-next" type="button">
           <span id="next-label">next puzzle in</span> <b id="result-next"></b>
         </button>
-        <button class="round small" id="settings-open-board" type="button" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6.3" stroke-width="3" stroke-dasharray="2.47 2.47" /><circle cx="10" cy="10" r="4.6" stroke-width="1.8" /><circle cx="10" cy="10" r="1.6" stroke-width="1.6" /></svg></button>
+        <button class="round small" id="settings-open-board" type="button" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" d="M8.58 3.61L8.73 1.19A8.9 8.9 0 0 1 11.27 1.19L11.42 3.61A6.55 6.55 0 0 1 13.52 4.48L15.33 2.87A8.9 8.9 0 0 1 17.13 4.67L15.52 6.48A6.55 6.55 0 0 1 16.39 8.58L18.81 8.73A8.9 8.9 0 0 1 18.81 11.27L16.39 11.42A6.55 6.55 0 0 1 15.52 13.52L17.13 15.33A8.9 8.9 0 0 1 15.33 17.13L13.52 15.52A6.55 6.55 0 0 1 11.42 16.39L11.27 18.81A8.9 8.9 0 0 1 8.73 18.81L8.58 16.39A6.55 6.55 0 0 1 6.48 15.52L4.67 17.13A8.9 8.9 0 0 1 2.87 15.33L4.48 13.52A6.55 6.55 0 0 1 3.61 11.42L1.19 11.27A8.9 8.9 0 0 1 1.19 8.73L3.61 8.58A6.55 6.55 0 0 1 4.48 6.48L2.87 4.67A8.9 8.9 0 0 1 4.67 2.87L6.48 4.48A6.55 6.55 0 0 1 8.58 3.61ZM12.75 10a2.75 2.75 0 1 0 -5.5 0a2.75 2.75 0 1 0 5.5 0Z" /></svg></button>
       </div>
       <div class="board-me" id="board-me">
         <div class="board-words">
