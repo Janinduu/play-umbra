@@ -50,6 +50,12 @@ await send('Page.enable');
 await send('Runtime.enable');
 // A phone-sized page.
 await send('Emulation.setDeviceMetricsOverride', { width: 393, height: 760, deviceScaleFactor: 1, mobile: true });
+// NIGHT=1 in front of the command checks the page as a dark Reddit shows it.
+// Without it the page is checked as a light Reddit shows it. Always say which:
+// a computer that is itself set to dark makes the hidden browser ask for the
+// dark look, and on 19 Nov that turned every "day" check into a night check.
+const scheme = process.env.NIGHT ? 'dark' : 'light';
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
 await send('Page.navigate', { url });
 await new Promise((r) => setTimeout(r, wait));
 
@@ -57,6 +63,7 @@ const state = await send('Runtime.evaluate', {
   expression: `JSON.stringify({
     coverOpacity: getComputedStyle(document.getElementById('cover')).opacity,
     page: document.body.className,
+    gallery: document.documentElement.dataset.gallery ?? '',
     place: document.getElementById('board-place')?.textContent ?? '',
     rows: document.querySelectorAll('#board-rows .row').length,
     // Anything that lies over the whole screen and is not one of the layers we know.
@@ -77,6 +84,8 @@ if (state.timeout) {
   const s = JSON.parse(state.result.result.value);
   console.log(s);
   if (s.coverOpacity !== '0') problems.push('The loading cover is still visible (opacity ' + s.coverOpacity + ').');
+  const asked = process.env.NIGHT ? 'night' : 'day';
+  if (s.gallery !== asked) problems.push('Asked for the ' + asked + ' gallery, but the page shows "' + s.gallery + '".');
   if (s.strays.length > 0) problems.push('Something lies over the whole screen that should not: ' + s.strays.join(', '));
 }
 const shot = await send('Page.captureScreenshot', { format: 'png' }, 10000);

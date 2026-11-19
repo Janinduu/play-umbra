@@ -15,6 +15,8 @@
   /* Paper and ink */
   --page: #f7f5f0;
   --card: #ffffff;
+  /* The card's colour, fully see-through: for a soft fade into a card. */
+  --card-clear: rgba(255, 255, 255, 0);
   /* A shallow dip inside a card. */
   --well: #f0ede7;
   --line: #e4dfd6;
@@ -36,6 +38,8 @@
   --room-deep: #6f6a62;
   --accent: #4d4a45;
   --on-accent: #ffffff;
+  /* Dark words on a patch of wall colour. The walls are light by day and by night. */
+  --on-room: #25282a;
   /* A light wash of the room's colour: "this is yours". */
   --tint: #efede9;
 
@@ -46,9 +50,79 @@
   --gold-tint: #fff8e5;
   --gold-line: #ffe08a;
 
+  /* The small cubes of the week that are not won yet. */
+  --cube-top: #ffffff;
+  --cube-left: #f3f0ea;
+  --cube-right: #e6e1d9;
+  --cube-edge: #cfc8bd;
+
   /* Something is wrong, or cannot be undone. */
   --warn: #b3412a;
   --warn-tint: #fbeae4;
 
   --font: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* ----- The night gallery: the same names, a second set of colours -----
+   It is on when the player chose "Night", or chose nothing and their Reddit is
+   dark. The page marks itself with data-gallery as soon as its code runs; the
+   first rule covers the moment before that. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-gallery='day']) {
+    --page: #1c242b;
+    --card: #242e37;
+    --card-clear: rgba(36, 46, 55, 0);
+    --well: #1a2128;
+    --line: #33404a;
+    --press: #2c3742;
+    --off: #2c3742;
+    --ink: #f3eee4;
+    --ink-2: #d6d1c7;
+    --soft: #97a3aa;
+    --faint: #66727b;
+    --room: #e2dcd1;
+    --room-2: #d5cec1;
+    --room-deep: #4d5054;
+    --accent: #e2b356;
+    --on-accent: #241b08;
+    --tint: #2f3c47;
+    --gold-ink: #f0b63c;
+    --gold-tint: #3a3323;
+    --gold-line: #6b5a2a;
+    --cube-top: #3a4753;
+    --cube-left: #2f3b46;
+    --cube-right: #27323b;
+    --cube-edge: #4a5965;
+    --warn: #ff9a70;
+    --warn-tint: #3a2620;
+    }
+}
+
+:root[data-gallery='night'] {
+  --page: #1c242b;
+  --card: #242e37;
+  --card-clear: rgba(36, 46, 55, 0);
+  --well: #1a2128;
+  --line: #33404a;
+  --press: #2c3742;
+  --off: #2c3742;
+  --ink: #f3eee4;
+  --ink-2: #d6d1c7;
+  --soft: #97a3aa;
+  --faint: #66727b;
+  --room: #e2dcd1;
+  --room-2: #d5cec1;
+  --room-deep: #4d5054;
+  --accent: #e2b356;
+  --on-accent: #241b08;
+  --tint: #2f3c47;
+  --gold-ink: #f0b63c;
+  --gold-tint: #3a3323;
+  --gold-line: #6b5a2a;
+  --cube-top: #3a4753;
+  --cube-left: #2f3b46;
+  --cube-right: #27323b;
+  --cube-edge: #4a5965;
+  --warn: #ff9a70;
+  --warn-tint: #3a2620;
 }

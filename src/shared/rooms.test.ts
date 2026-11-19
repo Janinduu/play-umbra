@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PAGE, ROOMS, STUDIO, contrast, mixHex, roomFor, wash } from './rooms.ts';
+import { BRASS, ON_BRASS, PAGE, ROOMS, STUDIO, contrast, mixHex, nightRoom, nightWash, roomFor, wash } from './rooms.ts';
 
 test('each weekday has its room, and player puzzles stand in the studio', () => {
   assert.equal(ROOMS.length, 7);
@@ -24,6 +24,18 @@ test('in every room the shadows are clear on both walls and buttons are readable
     // Dark words on the light wash of the player's own row.
     assert.ok(contrast('#25282a', wash(room)) >= 7, room.name + ': words on my row');
   }
+});
+
+test('by night the shadows and the words stay just as clear', () => {
+  for (const day of [...ROOMS, STUDIO]) {
+    const room = nightRoom(day);
+    assert.ok(contrast(room.deep, room.wallLeft) >= 3, day.name + ': shadow on the left wall by night');
+    assert.ok(contrast(room.deep, room.wallRight) >= 3, day.name + ': shadow on the right wall by night');
+    assert.equal(room.accent, BRASS);
+    // Light words on the dark wash of the player's own row.
+    assert.ok(contrast('#f3eee4', nightWash(day)) >= 7, day.name + ': words on my row by night');
+  }
+  assert.ok(contrast(ON_BRASS, BRASS) >= 7, 'dark words on the brass button');
 });
 
 test('colours mix as expected', () => {

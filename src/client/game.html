@@ -141,6 +141,40 @@
           pointer-events: auto;
         }
       }
+      /* A dark Reddit: the cover starts in the night gallery's colours. */
+      @media (prefers-color-scheme: dark) {
+        html,
+        body,
+        .cover {
+          background: #1c242b;
+        }
+        .cover {
+          color: #f3eee4;
+        }
+        .cover-bar {
+          background: #2c3742;
+        }
+        .cover-bar i {
+          background: linear-gradient(90deg, #55626d, #a9b4bb 45%, #f3eee4);
+          background-size: 200px 100%;
+        }
+        .cover-line {
+          color: #97a3aa;
+        }
+        .cover-late p {
+          color: #f3eee4;
+        }
+        .cover-again {
+          border-color: #f3eee4;
+          color: #f3eee4;
+        }
+        .fall-shade {
+          background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+        }
+        .fall-crumb {
+          background: #8f877b;
+        }
+      }
       /* For people who ask their phone for less motion: the stones simply lie there. */
       @media (prefers-reduced-motion: reduce) {
         .fall-stone,
@@ -282,6 +316,14 @@
       <p class="sheet-title">Settings</p>
       <button class="set" id="set-motion" type="button" role="switch" aria-checked="false"><span>Less motion</span><i class="toggle"></i></button>
       <button class="set" id="set-nudges" type="button" role="switch" aria-checked="true"><span>Gentle nudges</span><i class="toggle"></i></button>
+      <div class="set">
+        <span>Gallery</span>
+        <div class="set-choice" id="set-gallery">
+          <button type="button" data-gallery="auto" aria-pressed="true">Auto</button>
+          <button type="button" data-gallery="day" aria-pressed="false">Day</button>
+          <button type="button" data-gallery="night" aria-pressed="false">Night</button>
+        </div>
+      </div>
       <button class="set" id="set-how" type="button"><span>How to play</span><b class="set-go">&rsaquo;</b></button>
       <div class="set-extra" id="set-extra">
         <!-- Only shown to the player who made this puzzle. Two taps, so it cannot happen by accident. -->

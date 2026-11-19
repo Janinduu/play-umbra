@@ -33,7 +33,7 @@ import type {
 import type { Medal } from '../shared/result';
 import { ordinal } from '../shared/board';
 import { mergePrefs, readPrefs, type Prefs } from '../shared/prefs';
-import { FLOOR, PAGE, ROOMS, roomFor, wash } from '../shared/rooms';
+import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, nightRoom, nightWash, roomFor, wash } from '../shared/rooms';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
@@ -43,29 +43,69 @@ coverProgress(55);
 /** The puzzle of this post: the daily one, or one made by a player. */
 const play = pagePlay();
 
+// What the player chose in the settings. The phone remembers them between visits
+// (and the server too, because the phone forgets with every new version of the game).
+const PREFS_STORE = 'umbra-prefs';
+let prefs: Prefs = {};
+try {
+  prefs = readPrefs(window.localStorage.getItem(PREFS_STORE));
+} catch {
+  // No storage: the settings come from the server a moment later.
+}
+
 /** The room it stands in: the weekday's own, or the studio for a puzzle made by a player. */
-const room = roomFor(play.day);
+const dayRoom = roomFor(play.day);
 const hex = (colour: string): number => parseInt(colour.slice(1), 16);
+const darkReddit = window.matchMedia('(prefers-color-scheme: dark)');
+/** The night gallery is on when the player chose it, or chose nothing and their Reddit is dark. */
+const nightNow = (): boolean => prefs.gallery === 'night' || (prefs.gallery !== 'day' && darkReddit.matches);
+let night = nightNow();
+
+/** The colours of the 3D picture, by day or by night. Filled in by takeGallery(). */
 const COLORS = {
-  background: hex(PAGE),
-  wallLeft: hex(room.wallLeft),
-  wallRight: hex(room.wallRight),
+  background: 0,
+  wallLeft: 0,
+  wallRight: 0,
   /** The shadows painted on the walls: a deeper tone of the wall. */
-  wallShadow: hex(room.deep),
+  wallShadow: 0,
   /** A square of shadow that a move would lose, shown for a moment. */
   wallLeak: 0xe2603f,
-  floor: hex(FLOOR),
+  floor: 0,
   marble: 0xffffff,
+  /** The fine joints between the cubes. */
+  joint: 0,
+  /** The sculpture's own soft shadow on the floor. */
+  cast: 0,
+  castOpacity: 0,
+  /** How strong the light from all around is. */
+  sky: 0,
 };
-// The page wears the room's colours too: buttons, links, the player's own row.
-{
-  const page = document.documentElement.style;
-  page.setProperty('--room', room.wallLeft);
-  page.setProperty('--room-2', room.wallRight);
-  page.setProperty('--room-deep', room.deep);
-  page.setProperty('--accent', room.accent);
-  page.setProperty('--tint', wash(room));
+
+/** Take the colours of the day gallery or of the night gallery: for the page, and for the 3D picture. */
+function takeGallery(): void {
+  night = nightNow();
+  const room = night ? nightRoom(dayRoom) : dayRoom;
+  Object.assign(COLORS, {
+    background: hex(night ? NIGHT_PAGE : PAGE),
+    wallLeft: hex(room.wallLeft),
+    wallRight: hex(room.wallRight),
+    wallShadow: hex(room.deep),
+    floor: hex(night ? NIGHT_FLOOR : FLOOR),
+    joint: night ? 0x8f877b : 0x9a948b,
+    cast: night ? 0x1d140d : 0x4b5246,
+    castOpacity: night ? 0.45 : 0.26,
+    sky: night ? 1.2 : 1.3,
+  });
+  // The page wears the room's colours too: buttons, links, the player's own row.
+  const page = document.documentElement;
+  page.dataset.gallery = night ? 'night' : 'day';
+  page.style.setProperty('--room', room.wallLeft);
+  page.style.setProperty('--room-2', room.wallRight);
+  page.style.setProperty('--room-deep', room.deep);
+  page.style.setProperty('--accent', room.accent);
+  page.style.setProperty('--tint', night ? nightWash(dayRoom) : wash(dayRoom));
 }
+takeGallery();
 /** The day number we tell the server. On a player-made post the server ignores it. */
 const dayNumber = play.day ?? -1;
 const puzzle: Puzzle = play.puzzle;
@@ -113,15 +153,6 @@ const TITLE = play.name + ' \u00b7 ' + play.sub;
 (document.getElementById('title-sub') as HTMLElement).textContent = play.sub + (pastPuzzle ? ' \u00b7 from an earlier day' : '');
 if (play.day === null) (document.getElementById('cover-line') as HTMLElement).textContent = 'Setting out the block\u2026';
 
-// What the player chose in the settings. The phone remembers them between visits
-// (and the server too, because the phone forgets with every new version of the game).
-const PREFS_STORE = 'umbra-prefs';
-let prefs: Prefs = {};
-try {
-  prefs = readPrefs(window.localStorage.getItem(PREFS_STORE));
-} catch {
-  // No storage: the settings come from the server a moment later.
-}
 const phoneAsksForLess = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** True when motion should be calm: the player's own choice, or else what the phone asks for. */
 let reduceMotion = prefs.motion ? prefs.motion === 'less' : phoneAsksForLess;
@@ -189,7 +220,8 @@ scene.background = new THREE.Color(COLORS.background);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4ba, 1.3));
+const sky = new THREE.HemisphereLight(0xffffff, 0xcfc4ba, COLORS.sky);
+scene.add(sky);
 // One lamp from the front left and a little above, aimed at the middle of the block:
 // the top of a cube is lightest, its left side a little darker, its right side darker still.
 const lamp = new THREE.DirectionalLight(0xfff3e2, 2.7);
@@ -228,7 +260,7 @@ floor.position.set(span / 2, 0, span / 2);
 
 const shadowCatcher = new THREE.Mesh(
   new THREE.PlaneGeometry(span, span),
-  new THREE.ShadowMaterial({ color: 0x4b5246, opacity: 0.26 })
+  new THREE.ShadowMaterial({ color: COLORS.cast, opacity: COLORS.castOpacity })
 );
 shadowCatcher.rotation.x = -Math.PI / 2;
 shadowCatcher.position.set(span / 2, 0.003, span / 2);
@@ -392,7 +424,7 @@ renderer.debug.onShaderError = (gl, program, vertexPart, fragmentPart) => {
 };
 
 /** The fine dark joints between neighbouring cubes: thin slabs, all drawn in one go. */
-const jointMaterial = new THREE.MeshBasicMaterial({ color: 0x9a948b });
+const jointMaterial = new THREE.MeshBasicMaterial({ color: COLORS.joint });
 const joints = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), jointMaterial, size ** 3 * 3);
 scene.add(joints);
 
@@ -548,6 +580,24 @@ function rebuildBlock(): void {
   undoButton.disabled = history.length === 0;
   doneButton.disabled = history.length === 0;
 }
+
+/** The gallery changed (the setting, or Reddit went dark or light): repaint the room. */
+function repaintRoom(): void {
+  takeGallery();
+  (scene.background as THREE.Color).setHex(COLORS.background);
+  (floor.material as THREE.MeshBasicMaterial).color.setHex(COLORS.floor);
+  (frontWall.material as THREE.MeshBasicMaterial).color.setHex(COLORS.wallRight);
+  (sideWall.material as THREE.MeshBasicMaterial).color.setHex(COLORS.wallLeft);
+  shadowCatcher.material.color.setHex(COLORS.cast);
+  shadowCatcher.material.opacity = COLORS.castOpacity;
+  jointMaterial.color.setHex(COLORS.joint);
+  sky.intensity = COLORS.sky;
+  paintShadows();
+  draw();
+}
+darkReddit.addEventListener('change', () => {
+  if (nightNow() !== night) repaintRoom();
+});
 
 // ----- Camera: turns around the block, and fits block plus shadows on screen -----
 
@@ -1612,8 +1662,8 @@ function showCountdown(): void {
 
 // ----- Celebration: paper pieces in many colours fall from the top, once -----
 
-/** One colour from each room of the week, and gold. */
-const PAPER_COLORS = [...ROOMS.map((r) => r.deep), '#f8bd35', '#f8bd35'];
+/** One colour from each room of the week, and gold: the deep tones by day, the light walls by night. */
+const paperColors = (): string[] => [...ROOMS.map((r) => (night ? r.wallLeft : r.deep)), '#f8bd35', '#f8bd35'];
 /** Paper falls for gold only, so it stays special. */
 const PAPER_COUNT = 110;
 
@@ -1651,6 +1701,7 @@ function celebrate(medal: Medal): void {
   paper.height = Math.round(h * ratio);
   paper.hidden = false;
 
+  const PAPER_COLORS = paperColors();
   const pieces: Paper[] = [];
   for (let i = 0; i < count; i++) {
     pieces.push({
@@ -1793,6 +1844,10 @@ function applyPrefs(): void {
   document.body.classList.toggle('calm', reduceMotion);
   byId('set-motion').setAttribute('aria-checked', String(reduceMotion));
   byId('set-nudges').setAttribute('aria-checked', String(prefs.nudges !== false));
+  for (const button of byId('set-gallery').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.gallery === (prefs.gallery ?? 'auto')));
+  }
+  if (nightNow() !== night) repaintRoom();
 }
 
 /** Settings that arrived from the server: they win over what this phone remembered. */
@@ -1813,6 +1868,10 @@ function savePrefs(change: Prefs): void {
 }
 
 byId('set-motion').addEventListener('click', () => savePrefs({ motion: reduceMotion ? 'full' : 'less' }));
+byId('set-gallery').addEventListener('click', (e) => {
+  const choice = (e.target as HTMLElement).closest('button')?.dataset.gallery;
+  if (choice === 'auto' || choice === 'day' || choice === 'night') savePrefs({ gallery: choice });
+});
 byId('set-nudges').addEventListener('click', () => {
   const on = prefs.nudges !== false;
   savePrefs({ nudges: !on });

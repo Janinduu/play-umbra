@@ -2,7 +2,7 @@
 // the layout can be looked at on this computer before it reaches a phone.
 //
 //   node tools/preview/make-pages.cjs dist/client <out folder>
-//   node tools/preview/serve.cjs <out folder>          (serves on port 5179)
+//   node tools/preview/serve.cjs <out folder>          (serves on port 5179, stops by itself after half an hour)
 //   then take a picture of http://127.0.0.1:5179/all.html or odd.html with a
 //   headless browser (Edge needs --enable-unsafe-swiftshader for the 3D picture).
 //   node tools/preview/live.mjs <page address> <picture file>   checks one page in real time.

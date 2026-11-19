@@ -1981,3 +1981,58 @@ body.calm *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001s !important;
 }
+
+/* ----- Night-ready: places that must not carry a colour of their own ----- */
+
+.goal {
+  color: var(--on-room);
+}
+
+.cube {
+  --top: var(--cube-top);
+  --left: var(--cube-left);
+  --right: var(--cube-right);
+  stroke: var(--cube-edge);
+}
+
+#board-card::after {
+  background: linear-gradient(var(--card-clear), var(--card));
+}
+
+/* The drawing screen is the studio, by day and by night. */
+:root[data-gallery='night'] .maker {
+  --room: #e2dcd1;
+  --room-2: #d5cec1;
+  --room-deep: #4d5054;
+  --accent: #e2b356;
+  --tint: #2f3c47;
+}
+
+/* A choice of three in the settings: follow the phone, day, night. */
+.set-choice {
+  flex: none;
+  display: flex;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.set-choice button {
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.set-choice button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+div.set {
+  min-height: 54px;
+}

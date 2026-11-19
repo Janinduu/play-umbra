@@ -31,6 +31,30 @@ export const STUDIO: Room = { name: 'studio', wallLeft: '#dedad2', wallRight: '#
 export const FLOOR = '#ece7df';
 export const PAGE = '#f7f5f0';
 
+/** The night gallery: the page, the floor (wood, under a lamp), and brass for the main button. */
+export const NIGHT_PAGE = '#1c242b';
+export const NIGHT_FLOOR = '#7d6650';
+export const BRASS = '#e2b356';
+/** Dark words on brass. */
+export const ON_BRASS = '#241b08';
+
+/**
+ * The same room after closing time, lit by a lamp: the paint a little warmer
+ * and quieter, the shadows deeper, and brass for the buttons whatever the day.
+ */
+export function nightRoom(room: Room): Room {
+  return {
+    name: room.name,
+    wallLeft: mixHex(room.wallLeft, '#e9e0cf', 0.4),
+    wallRight: mixHex(room.wallRight, '#dcd1bd', 0.4),
+    deep: mixHex(room.deep, '#2b3542', 0.55),
+    accent: BRASS,
+  };
+}
+
+/** "This is yours" by night: the dark page with a breath of the room's colour. */
+export const nightWash = (room: Room): string => mixHex(room.wallLeft, NIGHT_PAGE, 0.8);
+
 /** The room of a daily puzzle (day 0 was a Monday), or the studio for a puzzle made by a player. */
 export function roomFor(day: number | null): Room {
   if (day === null || !Number.isInteger(day)) return STUDIO;

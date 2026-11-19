@@ -284,7 +284,7 @@ api.post('/done', async (c) => {
         subredditName: context.subredditName,
         username: name,
         text: flairText(streakOn(streak, play.day), trophies),
-        backgroundColor: '#1D2A33',
+        backgroundColor: '#4D4A45',
         textColor: 'light',
       });
     } catch (error) {

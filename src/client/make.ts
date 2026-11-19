@@ -8,7 +8,7 @@ import type { MakeResponse } from '../shared/api';
 import { DRAFT_SIZES, PROBLEM_TEXT, checkDraft, draftPuzzle, type Draft } from '../shared/custom';
 import { fullBlock } from '../shared/puzzle';
 import { ask } from './ask';
-import { STUDIO } from '../shared/rooms';
+import { STUDIO, nightRoom } from '../shared/rooms';
 import { drawRoom } from './model';
 
 /** How hard the quick carver tries while the player is still drawing. The server tries harder. */
@@ -81,7 +81,9 @@ export function setUpMaker(openButton: HTMLButtonElement): void {
 
   function drawModel(): void {
     const puzzle = draftPuzzle(draft());
-    drawRoom(room, puzzle, fullBlock(puzzle), STUDIO, turn);
+    // The studio, by day or by night, as the page is right now.
+    const night = document.documentElement.dataset.gallery === 'night';
+    drawRoom(room, puzzle, fullBlock(puzzle), night ? nightRoom(STUDIO) : STUDIO, turn, night);
   }
 
   /** Make the box jump and shake once, so the eye goes to it. */

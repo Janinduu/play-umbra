@@ -6,19 +6,19 @@
 // shadows are never hidden behind it. Seen from the same side as the game starts.
 
 import { cellIndex, type Puzzle, type Sculpture } from '../shared/puzzle';
-import { FLOOR, type Room } from '../shared/rooms';
+import { FLOOR, NIGHT_FLOOR, type Room } from '../shared/rooms';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const ACROSS = Math.cos(Math.PI / 6);
 
 /** The colours of the model: the walls and shadows of the room it stands in, and plain white stone. */
-const coloursOf = (room: Room) => ({
-  floor: FLOOR,
+const coloursOf = (room: Room, night: boolean) => ({
+  floor: night ? NIGHT_FLOOR : FLOOR,
   wallLeft: room.wallLeft,
   wallRight: room.wallRight,
   shade: room.deep,
   /** Where the block stands, the floor is a little darker. */
-  foot: 'rgba(60, 55, 48, 0.1)',
+  foot: night ? 'rgba(20, 14, 9, 0.3)' : 'rgba(60, 55, 48, 0.1)',
   top: '#ffffff',
   right: '#e9e4dc',
   left: '#d8d1c7',
@@ -30,10 +30,17 @@ type Point = [number, number, number];
 /**
  * Draw the room, the two shadows the puzzle asks for, and the cubes of a sculpture.
  * `look` is the room it stands in. `turn` spins the room around its middle, in radians;
- * 0 is the view the game starts with.
+ * 0 is the view the game starts with. `night` lays the night gallery's wooden floor.
  */
-export function drawRoom(room: SVGSVGElement, puzzle: Puzzle, sculpture: Sculpture, look: Room, turn = 0): void {
-  const COLORS = coloursOf(look);
+export function drawRoom(
+  room: SVGSVGElement,
+  puzzle: Puzzle,
+  sculpture: Sculpture,
+  look: Room,
+  turn = 0,
+  night = false
+): void {
+  const COLORS = coloursOf(look, night);
   const size = puzzle.size;
   const gap = size;
   const span = size * 2 + 0.5;
