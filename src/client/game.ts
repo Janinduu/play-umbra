@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import marbleUrl from './textures/marble.jpg';
 import {
   anyRemovable,
   castShadows,
@@ -49,7 +51,7 @@ const COLORS = {
   /** A square of shadow that a move would lose, shown for a moment. */
   wallLeak: 0xe2603f,
   floor: hex(FLOOR),
-  marble: 0xf7f4ee,
+  marble: 0xffffff,
 };
 // The page wears the room's colours too: buttons, links, the player's own row.
 {
@@ -162,19 +164,31 @@ canvas.addEventListener('webglcontextrestored', () => {
   draw();
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(COLORS.background);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4ba, 1.25));
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4ba, 1.3));
 // One lamp from the front left and a little above, aimed at the middle of the block:
 // the top of a cube is lightest, its left side a little darker, its right side darker still.
-const lamp = new THREE.DirectionalLight(0xfff3e2, 2.5);
+const lamp = new THREE.DirectionalLight(0xfff3e2, 2.7);
 const blockMiddle = new THREE.Vector3(gap + size / 2, size / 2, gap + size / 2);
 lamp.position.copy(blockMiddle).add(new THREE.Vector3(3.4, 11, 5.4).multiplyScalar(size / 4));
 lamp.target.position.copy(blockMiddle);
+lamp.castShadow = true;
+lamp.shadow.mapSize.set(1024, 1024);
+{
+  // The lamp's shadow only has to cover the block and the floor around it.
+  const reach = size * 1.9;
+  Object.assign(lamp.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: size * 8 });
+}
+lamp.shadow.radius = 4;
+lamp.shadow.bias = -0.0008;
+lamp.shadow.normalBias = 0.02;
 scene.add(lamp, lamp.target);
 
 // ----- Room: floor and two walls -----
@@ -194,6 +208,15 @@ const span = size * 2 + margin;
 const floor = addPanel(span, span, COLORS.floor);
 floor.rotation.x = -Math.PI / 2;
 floor.position.set(span / 2, 0, span / 2);
+
+const shadowCatcher = new THREE.Mesh(
+  new THREE.PlaneGeometry(span, span),
+  new THREE.ShadowMaterial({ color: 0x4b5246, opacity: 0.26 })
+);
+shadowCatcher.rotation.x = -Math.PI / 2;
+shadowCatcher.position.set(span / 2, 0.003, span / 2);
+shadowCatcher.receiveShadow = true;
+scene.add(shadowCatcher);
 
 // Wall at logic y = 0 (three z = 0), carries the front shadow.
 const wallHeight = size + 0.6;
@@ -255,54 +278,190 @@ function paintCell(cell: ShadowCell | undefined, wanted: boolean, dark: boolean)
 }
 
 // ----- The marble block -----
+//
+// Every cube is its own stone: a little smaller than its place, with softly
+// rounded edges, its own piece of the marble, and a fine dark joint to each
+// neighbour. Inside corners are a little darker, so steps and holes are easy
+// to read. All cubes are drawn in one go.
 
-/** A plain face with a thin darker line round the edge, drawn by our own code. */
-function makeFaceTexture(): THREE.CanvasTexture {
-  const px = 128;
-  const c = document.createElement('canvas');
-  c.width = px;
-  c.height = px;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, px, px);
-  g.strokeStyle = 'rgba(124, 114, 102, 0.5)';
-  g.lineWidth = 5;
-  g.strokeRect(0, 0, px, px);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
+/** How big a stone is in a place of size 1. */
+const STONE = 0.962;
+const stoneGeometry = new RoundedBoxGeometry(STONE, STONE, STONE, 2, 0.065);
+/** The small pieces that fly off when a cube is chipped. */
+const crumbGeometry = new THREE.BoxGeometry(1, 1, 1);
 
-// Full-size cubes, so there are no gaps to see through.
-const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
-const cubeMaterial = new THREE.MeshStandardMaterial({
-  color: 0xffffff,
-  roughness: 0.55,
-  map: makeFaceTexture(),
+const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+/** The same stone without any extras, in case a phone cannot draw the fine one. */
+const plainStoneMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+
+// The marble: a photo of real stone (see ASSETS.md). Until it has arrived the cubes are plain white.
+new THREE.TextureLoader().load(marbleUrl, (photo) => {
+  photo.colorSpace = THREE.SRGBColorSpace;
+  photo.wrapS = photo.wrapT = THREE.RepeatWrapping;
+  photo.anisotropy = 4;
+  stoneMaterial.map = photo;
+  stoneMaterial.needsUpdate = true;
+  draw();
 });
-const cubes = new THREE.InstancedMesh(cubeGeometry, cubeMaterial, size ** 3);
+
+// Two extras are worked into the stone's own drawing program:
+//  - each cube, and each of its six sides, shows its own piece of the marble photo;
+//  - each side is shaded by how much light reaches its four corners.
+// The corner light of a cube is 24 small numbers (0 to 3), packed into three.
+stoneMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+attribute vec3 aPatch;
+attribute vec3 aCorners;
+varying float vCornerLight;
+float cornerLevel( int v ) { return v == 0 ? 0.6 : ( v == 1 ? 0.77 : ( v == 2 ? 0.9 : 1.0 ) ); }`
+    )
+    .replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+{
+  vec3 an = abs( normal );
+  int side;
+  vec2 across;
+  if ( an.x >= an.y && an.x >= an.z ) { side = normal.x > 0.0 ? 0 : 1; across = normal.x > 0.0 ? position.yz : position.zy; }
+  else if ( an.y >= an.z ) { side = normal.y > 0.0 ? 2 : 3; across = normal.y > 0.0 ? position.zx : position.xz; }
+  else { side = normal.z > 0.0 ? 4 : 5; across = normal.z > 0.0 ? position.xy : position.yx; }
+  vec2 t = clamp( across / ${STONE.toFixed(3)} + 0.5, 0.0, 1.0 );
+  int pair = side / 2;
+  float cornerValue = pair == 0 ? aCorners.x : ( pair == 1 ? aCorners.y : aCorners.z );
+  int cornerBits = int( cornerValue + 0.5 );
+  int shift = ( side - pair * 2 ) * 8;
+  float l0 = cornerLevel( ( cornerBits >> shift ) & 3 );
+  float l1 = cornerLevel( ( cornerBits >> ( shift + 2 ) ) & 3 );
+  float l2 = cornerLevel( ( cornerBits >> ( shift + 4 ) ) & 3 );
+  float l3 = cornerLevel( ( cornerBits >> ( shift + 6 ) ) & 3 );
+  vCornerLight = l0 * ( 1.0 - t.x ) * ( 1.0 - t.y ) + l1 * t.x * ( 1.0 - t.y ) + l2 * t.x * t.y + l3 * ( 1.0 - t.x ) * t.y;
+#ifdef USE_MAP
+  vec2 piece = uv * 0.3;
+  if ( aPatch.z > 0.5 ) piece = piece.yx;
+  vMapUv = piece + aPatch.xy + float( side ) * vec2( 0.137, 0.071 );
+#endif
+}`
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vCornerLight;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCornerLight;');
+};
+
+const cubes = new THREE.InstancedMesh(stoneGeometry, stoneMaterial, size ** 3);
+cubes.castShadow = true;
+cubes.receiveShadow = true;
+const patchOfCube = new THREE.InstancedBufferAttribute(new Float32Array(size ** 3 * 3), 3);
+const cornersOfCube = new THREE.InstancedBufferAttribute(new Float32Array(size ** 3 * 3), 3);
+stoneGeometry.setAttribute('aPatch', patchOfCube);
+stoneGeometry.setAttribute('aCorners', cornersOfCube);
 scene.add(cubes);
+
+// If a phone cannot build the fine stone, fall back to the plain one instead of showing nothing.
+renderer.debug.onShaderError = (gl, program, vertexPart, fragmentPart) => {
+  if (cubes.material === plainStoneMaterial) return;
+  // Say why, in a few words, so it can be found in a log.
+  const why = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertexPart), gl.getShaderInfoLog(fragmentPart)]
+    .filter(Boolean)
+    .join(' | ')
+    .slice(0, 400);
+  console.error('The fine stone could not be drawn on this device. Using the plain one. ' + why);
+  window.setTimeout(() => {
+    cubes.material = plainStoneMaterial;
+    draw();
+  }, 0);
+};
+
+/** The fine dark joints between neighbouring cubes: thin slabs, all drawn in one go. */
+const jointMaterial = new THREE.MeshBasicMaterial({ color: 0x9a948b });
+const joints = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), jointMaterial, size ** 3 * 3);
+scene.add(joints);
 
 /** instance slot -> cell index, so a tap can be traced back to a cube. */
 const slotToCell: number[] = [];
 /** The cube currently under the finger, or -1. It is shown in a warm tint. */
 let touchedCell = -1;
+/** A cube that glows for a moment, as a nudge: one that can safely be chipped. -1 for none. */
+let nudgeCell = -1;
+// (It is set when a nudge is given; that part comes with the nudges.)
+// eslint-disable-next-line prefer-const
+let nudgeStart = 0;
+const NUDGE_MS = 4200;
 const TOUCH_COLOR = new THREE.Color(0xf2c46b);
 const REFUSE_COLOR = new THREE.Color(0xd9705a);
 const SPLIT_COLOR = new THREE.Color(0x9db3c8);
+const NUDGE_COLOR = new THREE.Color(0xf8bd35);
+
+/** A number between 0 and 1 that is always the same for the same cube. */
+function chance(index: number, salt: number): number {
+  const n = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
 
 function tintFor(index: number): THREE.Color {
   // Small fixed variation per cube so the block does not look like plastic.
-  const n = Math.sin(index * 12.9898) * 43758.5453;
-  const f = 0.94 + (n - Math.floor(n)) * 0.06;
-  return new THREE.Color(COLORS.marble).multiplyScalar(f);
+  return new THREE.Color(COLORS.marble).multiplyScalar(0.965 + chance(index, 0) * 0.035);
+}
+
+// The six sides of a cube, in the picture's own directions (its "up" is the game's z):
+// which way a side faces, and the two directions that span it.
+const SIDES: { n: [number, number, number]; u: [number, number, number]; v: [number, number, number] }[] = [
+  { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+  { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
+  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
+];
+const CORNERS: [number, number][] = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+];
+
+/** Is there stone at this place? The floor counts as stone; outside the block there is none. */
+function stoneAt(X: number, Y: number, Z: number): boolean {
+  if (Y < 0) return true;
+  if (X < 0 || Z < 0 || X >= size || Y >= size || Z >= size) return false;
+  return sculpture[cellIndex(size, X, Z, Y)] === true;
+}
+
+/**
+ * How much light reaches the corners of a cube's six sides: 3 is open, 0 is a
+ * deep inside corner. Packed two sides to a number, as the stone's drawing
+ * program expects.
+ */
+function cornerLight(X: number, Y: number, Z: number): [number, number, number] {
+  const packed: [number, number, number] = [0, 0, 0];
+  SIDES.forEach((s, k) => {
+    const ox = X + s.n[0];
+    const oy = Y + s.n[1];
+    const oz = Z + s.n[2];
+    // A side that touches a neighbour is never seen.
+    if (stoneAt(ox, oy, oz)) return;
+    CORNERS.forEach(([a, b], c) => {
+      const one = stoneAt(ox + a * s.u[0], oy + a * s.u[1], oz + a * s.u[2]);
+      const two = stoneAt(ox + b * s.v[0], oy + b * s.v[1], oz + b * s.v[2]);
+      const far = stoneAt(ox + a * s.u[0] + b * s.v[0], oy + a * s.u[1] + b * s.v[1], oz + a * s.u[2] + b * s.v[2]);
+      const open = one && two ? 0 : 3 - (Number(one) + Number(two) + Number(far));
+      const pair = k >> 1;
+      packed[pair] = (packed[pair] ?? 0) + open * 4 ** ((k % 2) * 4 + c);
+    });
+  });
+  return packed;
 }
 
 function rebuildBlock(): void {
   const m = new THREE.Matrix4();
   slotToCell.length = 0;
   let slot = 0;
+  let joint = 0;
+  const now = performance.now();
+  /** A cube that is shaking or drifting right now has no joints for that moment. */
+  const moving = (i: number): boolean => !!refusal && (refusal.cells.has(i) || refusal.split.has(i));
   for (let z = 0; z < size; z++)
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
@@ -312,8 +471,13 @@ function rebuildBlock(): void {
         let dy = 0;
         let dz = 0;
         let color = i === touchedCell ? TOUCH_COLOR : tintFor(i);
+        if (i === nudgeCell && i !== touchedCell) {
+          // A slow, soft glow: look here.
+          const glow = 0.5 + 0.5 * Math.sin((now - nudgeStart) / 190);
+          color = tintFor(i).lerp(NUDGE_COLOR, 0.25 + 0.5 * glow);
+        }
         if (refusal) {
-          const age = Math.min(1, (performance.now() - refusal.start) / REFUSAL_MS);
+          const age = Math.min(1, (now - refusal.start) / REFUSAL_MS);
           const drift = refusal.split.get(i);
           if (drift) {
             // The part that would break away drifts out and comes back.
@@ -334,13 +498,37 @@ function rebuildBlock(): void {
         m.makeTranslation(gap + x + 0.5 + dx, z + 0.5 + dz, gap + y + 0.5 + dy);
         cubes.setMatrixAt(slot, m);
         cubes.setColorAt(slot, color);
+        // Its own piece of the marble, always the same for the same cube.
+        patchOfCube.setXYZ(slot, chance(i, 1), chance(i, 2), chance(i, 3) < 0.5 ? 1 : 0);
+        const light = cornerLight(x, z, y);
+        cornersOfCube.setXYZ(slot, light[0], light[1], light[2]);
         slotToCell.push(i);
         slot++;
+        // A joint to the neighbour on each of three sides (the other three belong to those neighbours).
+        if (moving(i)) continue;
+        const near: [number, number, number, number, number, number][] = [
+          [x + 1, y, z, 0.05, 0.9, 0.9],
+          [x, y + 1, z, 0.9, 0.9, 0.05],
+          [x, y, z + 1, 0.9, 0.05, 0.9],
+        ];
+        for (const [nx, ny, nz, wx, wy, wz] of near) {
+          if (nx >= size || ny >= size || nz >= size) continue;
+          const other = cellIndex(size, nx, ny, nz);
+          if (!sculpture[other] || moving(other)) continue;
+          m.makeScale(wx, wy, wz);
+          m.setPosition(gap + (x + nx) / 2 + 0.5, (z + nz) / 2 + 0.5, gap + (y + ny) / 2 + 0.5);
+          joints.setMatrixAt(joint, m);
+          joint++;
+        }
       }
   cubes.count = slot;
   cubes.instanceMatrix.needsUpdate = true;
   if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
+  patchOfCube.needsUpdate = true;
+  cornersOfCube.needsUpdate = true;
   cubes.computeBoundingSphere();
+  joints.count = joint;
+  joints.instanceMatrix.needsUpdate = true;
   countLabel.textContent = String(myCubes ?? countCubes(sculpture));
   undoButton.disabled = history.length === 0;
   doneButton.disabled = history.length === 0;
@@ -710,7 +898,7 @@ function popCube(cell: number): void {
   away.normalize();
   const now = performance.now();
   const add = (scale: number, speed: THREE.Vector3, life: number): void => {
-    const mesh = new THREE.Mesh(cubeGeometry, crumbMaterial);
+    const mesh = new THREE.Mesh(crumbGeometry, crumbMaterial);
     mesh.position.copy(centre);
     mesh.scale.setScalar(scale);
     scene.add(mesh);
@@ -793,6 +981,11 @@ function frame(): void {
     } else {
       busy = true;
     }
+    rebuildBlock();
+  }
+  if (nudgeCell >= 0) {
+    if (now - nudgeStart >= NUDGE_MS || !sculpture[nudgeCell]) nudgeCell = -1;
+    else busy = true;
     rebuildBlock();
   }
   if (moveFlying(now)) busy = true;
