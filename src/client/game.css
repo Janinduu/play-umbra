@@ -4,6 +4,15 @@
   padding: 0;
 }
 
+/* On a phone everything runs from edge to edge. On a wide screen (a tablet, a
+   computer) the words and buttons stay one calm column in the middle; only the
+   3D picture uses the whole width. --side is the space left and right of that column. */
+:root {
+  --column: 520px;
+  --side: max(14px, calc((100vw - var(--column)) / 2));
+  --sheet-side: max(0px, calc((100vw - var(--column)) / 2));
+}
+
 html,
 body {
   height: 100%;
@@ -149,8 +158,8 @@ body {
   min-height: 22px;
   transition: opacity 350ms ease;
   position: fixed;
-  left: 12px;
-  right: 12px;
+  left: var(--side);
+  right: var(--side);
   bottom: 44px;
   text-align: center;
   font-size: 18px;
@@ -191,8 +200,8 @@ body {
 
 .sheet {
   position: fixed;
-  left: 0;
-  right: 0;
+  left: var(--sheet-side);
+  right: var(--sheet-side);
   bottom: 0;
   z-index: 3;
   padding: 18px 18px 16px;
@@ -598,7 +607,7 @@ body.finished .rules {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 16px 12px;
+  padding: 12px max(16px, var(--side)) 12px;
   background: var(--page);
   --room: #dedad2;
   --room-2: #d1ccc3;
@@ -961,7 +970,7 @@ body.moment .result .sheet-line {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px 28px;
+  padding: 12px var(--side) 28px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--page);
@@ -1452,8 +1461,8 @@ body.viewing .board {
 body.viewing #stage {
   z-index: 3;
   top: 56px;
-  left: 14px;
-  width: calc(100vw - 28px);
+  left: var(--side);
+  width: calc(100vw - 2 * var(--side));
   height: calc(100vh - 56px - 148px);
   border-radius: 18px 18px 0 0;
   animation: pop-up 240ms cubic-bezier(0.2, 1.2, 0.4, 1);
@@ -1461,8 +1470,8 @@ body.viewing #stage {
 
 .viewer {
   position: fixed;
-  left: 14px;
-  right: 14px;
+  left: var(--side);
+  right: var(--side);
   bottom: 40px;
   z-index: 3;
   display: flex;
@@ -1649,8 +1658,8 @@ body.viewing #stage,
 .topbar {
   position: fixed;
   top: 10px;
-  left: 14px;
-  right: 14px;
+  left: var(--side);
+  right: var(--side);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1713,8 +1722,8 @@ body.viewing #stage,
 
 .counter {
   top: 56px;
-  left: 14px;
-  right: 14px;
+  left: var(--side);
+  right: var(--side);
   flex-direction: row;
   align-items: baseline;
   gap: 7px;
@@ -1757,8 +1766,8 @@ body.viewing #stage,
 
 .playfoot {
   position: fixed;
-  left: 14px;
-  right: 14px;
+  left: var(--side);
+  right: var(--side);
   bottom: 16px;
   display: flex;
   gap: 10px;
@@ -1777,8 +1786,8 @@ body.viewing #stage,
 /* A friendly tip, only when the player has waited a while. */
 .nudge {
   position: fixed;
-  left: 14px;
-  right: 14px;
+  left: var(--side);
+  right: var(--side);
   bottom: 104px;
   z-index: 1;
   display: flex;
