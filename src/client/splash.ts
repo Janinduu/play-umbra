@@ -3,6 +3,7 @@ import type { TodayResponse } from '../shared/api';
 import { dayNumberAt } from '../shared/daily';
 import { fullBlock, type Sculpture } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
+import { roomFor, wash } from '../shared/rooms';
 import { pagePlay } from './day';
 import { drawRoom } from './model';
 
@@ -16,6 +17,14 @@ const { puzzle } = play;
 const size = puzzle.size;
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 const room = document.getElementById('room') as unknown as SVGSVGElement;
+// The card wears the colours of the puzzle's room: the weekday's own, or the studio.
+const look = roomFor(play.day);
+const page = document.documentElement.style;
+page.setProperty('--room', look.wallLeft);
+page.setProperty('--room-2', look.wallRight);
+page.setProperty('--room-deep', look.deep);
+page.setProperty('--accent', look.accent);
+page.setProperty('--tint', wash(look));
 
 if (play.custom) {
   byId('day').textContent = 'Player puzzle #' + play.custom.id;
@@ -25,7 +34,7 @@ if (play.custom) {
   // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
   byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
 }
-drawRoom(room, puzzle, fullBlock(puzzle));
+drawRoom(room, puzzle, fullBlock(puzzle), look);
 
 // ----- The button and the line under it -----
 
@@ -46,7 +55,7 @@ async function loadStatus(): Promise<void> {
       // Already finished: the model shows the player's own sculpture.
       const mine: Sculpture = new Array<boolean>(size ** 3).fill(false);
       for (const c of data.result.kept) mine[c] = true;
-      drawRoom(room, puzzle, mine);
+      drawRoom(room, puzzle, mine, look);
 
       startButton.textContent = 'See my result';
       const parts = [data.result.cubes + ' cubes'];

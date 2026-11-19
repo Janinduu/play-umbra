@@ -13,8 +13,11 @@ const path = require('path');
 const dist = process.argv[2];
 const out = process.argv[3];
 fs.mkdirSync(out, { recursive: true });
+// Everything the build produced except the pages themselves: scripts, styles, and
+// the folders with the typeface and other files.
 for (const name of fs.readdirSync(dist)) {
-  if (/\.(js|css)$/.test(name)) fs.copyFileSync(path.join(dist, name), path.join(out, name));
+  if (/\.html$/.test(name)) continue;
+  fs.cpSync(path.join(dist, name), path.join(out, name), { recursive: true });
 }
 
 /** A script that replaces the page's calls to the server with made-up answers. */
@@ -102,6 +105,9 @@ const tail = (html, extra) => html.replace('</body>', extra + '</body>');
 add('all', 'splash-new', head(splash, 'new', 2), 360, 510);
 add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
 add('all', 'game-play', head(game, 'new', 1), 393, 621);
+// The seven rooms of the week, each on the play screen.
+for (let d = 0; d < 7; d++) add('all', 'room-' + d, head(game, 'new', d), 393, 621);
+
 // The board (a finished post opens here), with every row, and with nobody else yet.
 add('all', 'board', head(game, 'done', 0), 393, 900);
 add('all', 'board-alone', head(game, 'alone', 0), 393, 621);

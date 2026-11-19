@@ -1,0 +1,51 @@
+/* The look of the day gallery, shared by the feed card and the game:
+   one typeface, and colours that each have one job. Pages use the names below,
+   never a colour of their own, so a second set (the night gallery) can be
+   switched in later without touching them. */
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('./fonts/figtree.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Paper and ink */
+  --page: #f7f5f0;
+  --card: #ffffff;
+  /* A shallow dip inside a card. */
+  --well: #f0ede7;
+  --line: #e4dfd6;
+  /* A quiet button while a finger is on it. */
+  --press: #efece6;
+  /* A main button that cannot be used yet. */
+  --off: #e6e2db;
+  --ink: #25282a;
+  --ink-2: #4b4f52;
+  --soft: #6c7074;
+  /* Only for things that are switched off. Too light for words that matter. */
+  --faint: #9a9da0;
+
+  /* The room of the day: its two walls, the shadows painted on them, and a dark
+     tone of the same colour for buttons and links. These are the studio's;
+     each page sets the day's own (see src/shared/rooms.ts). */
+  --room: #dedad2;
+  --room-2: #d1ccc3;
+  --room-deep: #6f6a62;
+  --accent: #4d4a45;
+  --on-accent: #ffffff;
+  /* A light wash of the room's colour: "this is yours". */
+  --tint: #efede9;
+
+  /* What you win. */
+  --gold: #f8bd35;
+  --gold-ink: #9c6b08;
+
+  /* Something is wrong, or cannot be undone. */
+  --warn: #b3412a;
+  --warn-tint: #fbeae4;
+
+  --font: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

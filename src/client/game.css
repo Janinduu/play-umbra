@@ -8,9 +8,9 @@ html,
 body {
   height: 100%;
   overflow: hidden;
-  background: #1d2a33;
-  font-family: Georgia, 'Times New Roman', serif;
-  color: #fbf3e1;
+  background: var(--page);
+  font-family: var(--font);
+  color: var(--ink);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -39,14 +39,14 @@ body {
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 #count {
   font-size: 40px;
-  font-weight: bold;
+  font-weight: 800;
   line-height: 1.05;
-  color: #ffc93c;
+  color: var(--ink);
   transform-origin: left center;
 }
 
@@ -68,11 +68,11 @@ body {
 
 .counter-best {
   font-size: 14px;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 .counter-best b {
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .undo,
@@ -101,39 +101,36 @@ body {
   padding: 0 14px;
   border: 0;
   border-radius: 19px;
-  background: #ff7a45;
-  color: #2a1408;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: inherit;
   font-size: 15px;
   font-weight: bold;
-  box-shadow: 0 3px 0 #b84a1f;
 }
 
 .done:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #b84a1f;
+  transform: scale(0.97);
 }
 
 .done:disabled {
-  background: #55626a;
-  color: #1d2a33;
-  box-shadow: 0 3px 0 #3a454c;
+  background: var(--off);
+  color: var(--faint);
 }
 
 .undo {
   right: 92px;
-  border: 1.5px solid #8c9aa1;
+  border: 1.5px solid var(--ink);
   background: transparent;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .undo:active {
-  background: #2c3d48;
+  background: var(--press);
 }
 
 .undo:disabled {
-  border-color: #46545c;
-  color: #5f6d75;
+  border-color: var(--line);
+  color: var(--faint);
 }
 
 /* Test only: switches between the 4 and 5 block. */
@@ -141,9 +138,9 @@ body {
   top: 62px;
   height: 24px;
   padding: 0 10px;
-  border: 1px dashed #6f7d85;
+  border: 1px dashed var(--faint);
   background: transparent;
-  color: #9aa7ad;
+  color: var(--soft);
   font-size: 11.5px;
   font-weight: normal;
 }
@@ -158,8 +155,7 @@ body {
   text-align: center;
   font-size: 18px;
   font-weight: bold;
-  color: #fbf3e1;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: var(--ink);
   pointer-events: none;
 }
 
@@ -171,8 +167,7 @@ body {
   padding: 0 10px;
   text-align: center;
   font-size: 12.5px;
-  color: #c9d3d6;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: var(--soft);
   pointer-events: none;
 }
 
@@ -184,8 +179,7 @@ body {
   top: 92px;
   text-align: center;
   font-size: 13px;
-  font-style: italic;
-  color: #c9d3d6;
+  color: var(--soft);
   pointer-events: none;
 }
 
@@ -203,8 +197,8 @@ body {
   z-index: 3;
   padding: 18px 18px 16px;
   border-radius: 18px 18px 0 0;
-  background: #263743;
-  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+  background: var(--card);
+  box-shadow: 0 -6px 22px rgba(38, 35, 43, 0.12);
   animation: sheet-up 220ms ease-out;
 }
 
@@ -226,23 +220,23 @@ body {
 .sheet-title {
   font-size: 22px;
   font-weight: bold;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .sheet-title b {
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .sheet-line {
   margin-top: 3px;
   font-size: 16px;
-  color: #dfe6e8;
+  color: var(--ink-2);
 }
 
 .sheet-note {
   margin-top: 8px;
   font-size: 14px;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 .sheet-buttons {
@@ -261,16 +255,15 @@ body {
 }
 
 .sheet-buttons .plain {
-  border: 2px solid #8c9aa1;
+  border: 1.5px solid var(--ink);
   background: transparent;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .sheet-buttons .main {
   border: 0;
-  background: #ff7a45;
-  color: #2a1408;
-  box-shadow: 0 4px 0 #b84a1f;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .sheet-buttons .main:disabled {
@@ -282,10 +275,10 @@ body {
   display: block;
   margin: 12px auto 0;
   padding: 6px 12px;
-  border: 1px dashed #8c9aa1;
+  border: 1px dashed var(--faint);
   border-radius: 14px;
   background: transparent;
-  color: #aebbc1;
+  color: var(--soft);
   font-family: inherit;
   font-size: 13px;
 }
@@ -359,7 +352,7 @@ body.finished .next {
   margin-top: 3px;
   font-size: 16px;
   font-weight: bold;
-  color: #dfe6e8;
+  color: var(--ink-2);
 }
 
 /* Days in a row, at the right end of the result card. */
@@ -369,7 +362,7 @@ body.finished .next {
   flex-direction: column;
   align-items: center;
   padding-left: 12px;
-  border-left: 1px solid #3a4c58;
+  border-left: 1px solid var(--line);
 }
 
 .streak[hidden] {
@@ -379,14 +372,14 @@ body.finished .next {
 .streak b {
   font-size: 22px;
   line-height: 1.1;
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .streak span {
   font-size: 10.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 /* A small, quiet button on the result card. */
@@ -394,17 +387,17 @@ body.finished .next {
   flex: 1 1 auto;
   height: 38px;
   padding: 0 14px;
-  border: 1.5px solid #8c9aa1;
+  border: 1.5px solid var(--ink);
   border-radius: 19px;
   background: transparent;
-  color: #fbf3e1;
+  color: var(--ink);
   font-family: inherit;
   font-size: 14.5px;
   font-weight: bold;
 }
 
 .quiet:active {
-  background: #2c3d48;
+  background: var(--press);
 }
 
 .quiet:disabled {
@@ -490,7 +483,7 @@ body.finished .next {
 }
 
 .trophy-twinkle {
-  fill: #ffffff;
+  fill: var(--gold);
   transform-box: fill-box;
   transform-origin: center;
   transform: scale(0);
@@ -585,7 +578,12 @@ body.finished .rules {
   flex-direction: column;
   align-items: center;
   padding: 12px 16px 12px;
-  background: #1d2a33;
+  background: var(--page);
+  --room: #dedad2;
+  --room-2: #d1ccc3;
+  --room-deep: #6f6a62;
+  --accent: #4d4a45;
+  --tint: #efede9;
 }
 
 .maker[hidden] {
@@ -607,8 +605,8 @@ body.finished .rules {
 
 .maker-title {
   font-size: 20px;
-  font-weight: bold;
-  color: #ffc93c;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 /* The block the two shadows would make. It takes whatever height is left over. */
@@ -636,8 +634,9 @@ body.finished .rules {
 }
 
 .maker-sizes .chosen {
-  border-color: #ffc93c;
-  color: #ffc93c;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .maker-walls {
@@ -659,7 +658,7 @@ body.finished .rules {
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 /* A piece of wall to paint on. Each square is big enough for a fingertip. */
@@ -669,24 +668,24 @@ body.finished .rules {
   aspect-ratio: 1;
   padding: 6px;
   border-radius: 4px;
-  background: #e3d6bd;
+  background: var(--room);
   touch-action: none;
 }
 
 .maker-grid i {
   display: block;
   border-radius: 2px;
-  background: rgba(57, 64, 90, 0.1);
+  background: rgba(0, 0, 0, 0.07);
 }
 
 .maker-grid i.dark {
-  background: #444b63;
+  background: var(--room-deep);
 }
 
 .maker-tip {
   margin: -2px 0 6px;
   font-size: 11.5px;
-  color: #8c9aa1;
+  color: var(--soft);
 }
 
 /* What is still wrong with the drawing, or that it is ready. A clear box, so the eye finds it. */
@@ -700,19 +699,19 @@ body.finished .rules {
   text-align: center;
   font-size: 15px;
   font-weight: bold;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 .maker-status.bad {
-  border-color: #ff7a45;
-  background: rgba(255, 122, 69, 0.14);
-  color: #ffd9c9;
+  border-color: var(--warn);
+  background: var(--warn-tint);
+  color: var(--warn);
 }
 
 .maker-status.good {
-  border-color: #ffc93c;
-  background: rgba(255, 201, 60, 0.12);
-  color: #ffc93c;
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--accent);
 }
 
 /* A new problem makes the box jump and shake once, so it is noticed. */
@@ -755,27 +754,25 @@ body.finished .rules {
   height: 48px;
   border: 0;
   border-radius: 24px;
-  background: #ff7a45;
-  color: #2a1408;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: inherit;
   font-size: 17px;
   font-weight: bold;
-  box-shadow: 0 4px 0 #b84a1f;
 }
 
 /* Not ready yet: the button looks switched off, but a tap on it points at what is wrong. */
 .maker-post.off,
 .maker-post:disabled {
-  background: #55626a;
-  color: #1d2a33;
-  box-shadow: 0 4px 0 #3a454c;
+  background: var(--off);
+  color: var(--faint);
 }
 
 .maker-note {
   margin-top: 8px;
   text-align: center;
   font-size: 12.5px;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 /* "Delete my puzzle": small and quiet, only for the maker, where the test day switch sits on daily posts. */
@@ -787,7 +784,7 @@ body.finished .rules {
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: #9aa7ad;
+  color: var(--soft);
   font-family: inherit;
   font-size: 12px;
   text-decoration: underline;
@@ -798,7 +795,7 @@ body.finished .rules {
 }
 
 .unmake.sure {
-  color: #ff9a70;
+  color: var(--warn);
   font-weight: bold;
 }
 
@@ -811,7 +808,7 @@ body.finished .rules {
   padding: 24px;
   text-align: center;
   font-size: 18px;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 /* The exact words that will be posted, shown before the player agrees. */
@@ -819,9 +816,9 @@ body.finished .rules {
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #1d2a33;
+  background: var(--well);
   font-size: 15px;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 /* ----- A calmer result card: two buttons. "Make your own" lives at the top right. ----- */
@@ -833,8 +830,8 @@ body.finished .rules {
 
 /* "Shared", waiting for a second tap to take the comment back. */
 .quiet.sure {
-  border-color: #ff9a70;
-  color: #ff9a70;
+  border-color: var(--warn);
+  color: var(--warn);
 }
 
 .next-make {
@@ -842,7 +839,7 @@ body.finished .rules {
   padding: 3px 0;
   border: 0;
   background: transparent;
-  color: #ffc93c;
+  color: var(--accent);
   font-family: inherit;
   font-size: 13.5px;
   font-weight: bold;
@@ -868,7 +865,7 @@ body.finished .unmake {
   position: fixed;
   inset: 0;
   z-index: 4;
-  background: #1d2a33;
+  background: var(--page);
   opacity: 0;
   pointer-events: none;
   transition: opacity 1100ms ease;
@@ -946,7 +943,7 @@ body.moment .result .sheet-line {
   padding: 12px 14px 28px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  background: #1d2a33;
+  background: var(--page);
 }
 
 .board[hidden] {
@@ -963,7 +960,7 @@ body.moment .result .sheet-line {
   justify-content: space-between;
   gap: 10px;
   font-size: 12.5px;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 .board-name {
@@ -971,7 +968,6 @@ body.moment .result .sheet-line {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-style: italic;
 }
 
 .board-next {
@@ -984,12 +980,12 @@ body.moment .result .sheet-line {
 }
 
 .board-next b {
-  color: #dfe6e8;
+  color: var(--ink-2);
 }
 
 .board-next.go,
 .board-next.go b {
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .board-me {
@@ -1008,13 +1004,13 @@ body.moment .result .sheet-line {
   font-size: 26px;
   font-weight: bold;
   line-height: 1.1;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .board-line {
   margin-top: 3px;
   font-size: 15px;
-  color: #dfe6e8;
+  color: var(--ink-2);
 }
 
 .board-me .quiet {
@@ -1024,7 +1020,7 @@ body.moment .result .sheet-line {
 .board-place {
   font-size: 15px;
   font-weight: bold;
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .board-head {
@@ -1032,7 +1028,7 @@ body.moment .result .sheet-line {
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 .board-head[hidden] {
@@ -1063,7 +1059,7 @@ body.moment .result .sheet-line {
 
 .card {
   border-radius: 14px;
-  background: #263743;
+  background: var(--card);
   overflow: hidden;
 }
 
@@ -1094,7 +1090,7 @@ body.moment .result .sheet-line {
   right: 0;
   bottom: 0;
   height: 28px;
-  background: linear-gradient(rgba(38, 55, 67, 0), #263743);
+  background: linear-gradient(rgba(255, 255, 255, 0), var(--card));
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms ease;
@@ -1112,9 +1108,9 @@ body.moment .result .sheet-line {
   min-height: 46px;
   padding: 0 14px;
   border: 0;
-  border-bottom: 1px solid #31434f;
+  border-bottom: 1px solid var(--line);
   background: transparent;
-  color: #fbf3e1;
+  color: var(--ink);
   font-family: inherit;
   font-size: 15.5px;
   text-align: left;
@@ -1122,11 +1118,11 @@ body.moment .result .sheet-line {
 
 .row:active,
 .line:active {
-  background: #2c3d48;
+  background: var(--press);
 }
 
 .row.me {
-  background: #3a4640;
+  background: var(--tint);
   font-weight: bold;
 }
 
@@ -1134,11 +1130,11 @@ body.moment .result .sheet-line {
   flex: none;
   width: 28px;
   font-size: 14px;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 .row.me .row-place {
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .row-name {
@@ -1156,9 +1152,9 @@ body.moment .result .sheet-line {
 
 .row-gap {
   padding: 2px 0;
-  border-bottom: 1px solid #31434f;
+  border-bottom: 1px solid var(--line);
   text-align: center;
-  color: #6f7d85;
+  color: var(--faint);
 }
 
 /* A line that goes somewhere: the Perfect cut, "Make your own", another puzzle. */
@@ -1171,13 +1167,13 @@ body.moment .result .sheet-line {
   padding: 16px 14px;
   border: 0;
   background: transparent;
-  color: #fbf3e1;
+  color: var(--ink);
   font-family: inherit;
   text-align: left;
 }
 
 .card.line {
-  background: #263743;
+  background: var(--card);
 }
 
 .card.line[hidden] {
@@ -1185,7 +1181,7 @@ body.moment .result .sheet-line {
 }
 
 .card .line {
-  border-bottom: 1px solid #31434f;
+  border-bottom: 1px solid var(--line);
 }
 
 .card > .line:last-child,
@@ -1207,18 +1203,18 @@ body.moment .result .sheet-line {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 13.5px;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 .line-go {
   flex: none;
   font-size: 14px;
   font-weight: bold;
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .line-go.dim {
-  color: #8c9aa1;
+  color: var(--soft);
 }
 
 /* Only an arrow: it leads somewhere. */
@@ -1244,14 +1240,14 @@ body.moment .result .sheet-line {
 .streak-big {
   flex: 1;
   font-size: 16px;
-  color: #dfe6e8;
+  color: var(--ink-2);
 }
 
 .streak-big b {
   margin-right: 3px;
   font-size: 28px;
   line-height: 1;
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 .streak-side {
@@ -1265,22 +1261,22 @@ body.moment .result .sheet-line {
 .streak-side b {
   font-size: 18px;
   line-height: 1.15;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .streak-side span {
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #aebbc1;
+  color: var(--soft);
 }
 
 /* A small cube seen from a corner. Dark and outlined until it is won, then lit like gold. */
 .cube {
-  --top: #33464f;
-  --left: #263743;
-  --right: #202e38;
-  stroke: #54676f;
+  --top: #ffffff;
+  --left: #f3f0ea;
+  --right: #e6e1d9;
+  stroke: #cfc8bd;
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
@@ -1328,17 +1324,17 @@ body.moment .result .sheet-line {
 .week text {
   font-family: inherit;
   font-size: 11px;
-  fill: #8c9aa1;
+  fill: var(--soft);
 }
 
 .week text.now {
   font-weight: bold;
-  fill: #fbf3e1;
+  fill: var(--ink);
 }
 
 /* The line that joins the days. Between two won days it lights up, drawn from left to right. */
 .link {
-  stroke: #3a4c58;
+  stroke: var(--line);
   stroke-width: 3;
   stroke-linecap: round;
 }
@@ -1359,7 +1355,7 @@ body.moment .result .sheet-line {
 
 /* Today, not yet won: it waits, glowing softly. */
 .week .cube.open.now {
-  stroke: #ffc93c;
+  stroke: var(--accent);
   animation: cube-wait 1.6s ease-in-out infinite;
 }
 
@@ -1401,10 +1397,10 @@ body.moment .result .sheet-line {
 
 .board-foot .test {
   padding: 6px 12px;
-  border: 1px dashed #8c9aa1;
+  border: 1px dashed var(--soft);
   border-radius: 14px;
   background: transparent;
-  color: #aebbc1;
+  color: var(--soft);
   font-family: inherit;
   font-size: 13px;
 }
@@ -1420,7 +1416,7 @@ body.moment .result .sheet-line {
   position: fixed;
   inset: 0;
   z-index: 2;
-  background: rgba(13, 20, 25, 0.42);
+  background: rgba(38, 35, 43, 0.3);
 }
 
 .shade[hidden] {
@@ -1455,7 +1451,7 @@ body.viewing #stage {
   height: 108px;
   padding: 12px 14px;
   border-radius: 0 0 18px 18px;
-  background: #263743;
+  background: var(--card);
   animation: pop-up 240ms cubic-bezier(0.2, 1.2, 0.4, 1);
 }
 
@@ -1472,12 +1468,12 @@ body.viewing #stage {
 .viewer-name {
   font-size: 17px;
   font-weight: bold;
-  color: #fbf3e1;
+  color: var(--ink);
 }
 
 .viewer-line {
   font-size: 13.5px;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 .viewer-buttons {
@@ -1576,4 +1572,47 @@ body.moment .sheet.result {
   .link.won {
     stroke-dashoffset: 0;
   }
+}
+
+/* ----- The day gallery: what a light page needs on top of the rules above ----- */
+
+.sheet-title,
+.board-title,
+.viewer-name {
+  font-weight: 800;
+}
+
+/* White cards on a light page want a fine edge. */
+.card {
+  border: 1px solid var(--line);
+}
+
+/* "This is yours": a light wash of the room's colour, and a bar in its dark tone. */
+.row.me {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* The streak is something you won: its number is gold, not the room's colour. */
+.streak-big b {
+  color: var(--gold-ink);
+}
+
+.week .cube.open.now {
+  stroke: var(--gold-ink);
+}
+
+.quiet:active,
+.sheet-buttons .plain:active {
+  background: var(--press);
+}
+
+.sheet-buttons .main:active,
+.maker-post:active {
+  transform: scale(0.98);
+}
+
+/* The pop-up of one sculpture: a card with a soft shadow, over the dimmed board. */
+body.viewing #stage,
+.viewer {
+  box-shadow: 0 10px 30px rgba(38, 35, 43, 0.18);
 }

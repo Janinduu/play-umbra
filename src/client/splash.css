@@ -1,3 +1,7 @@
+/* The small card in the feed. The colours and the typeface come from theme.css;
+   the room's own colours are set by splash.ts. Its real design is still to come
+   (TASK.md 6.H); this is the day gallery's colours on the stand-in. */
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -7,10 +11,10 @@
 html,
 body {
   height: 100%;
-  /* A soft pool of light behind the model, like a lamp over a workbench. */
-  background: radial-gradient(ellipse 85% 60% at 50% 36%, #2e4250 0%, #1d2a33 62%, #162028 100%);
-  color: #fbf3e1;
-  font-family: Georgia, 'Times New Roman', serif;
+  /* A soft wash of the room's colour behind the model. */
+  background: radial-gradient(ellipse 85% 60% at 50% 36%, var(--tint) 0%, var(--page) 72%);
+  color: var(--ink);
+  font-family: var(--font);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -27,9 +31,10 @@ body {
 
 .day {
   font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 /* The model takes whatever height is left over, up to a comfortable size. */
@@ -50,16 +55,15 @@ body {
 
 .name {
   font-size: 34px;
+  font-weight: 800;
   line-height: 1.05;
-  color: #ffc93c;
-  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.32);
+  color: var(--ink);
 }
 
 .shadows {
   margin-top: 3px;
   font-size: 15px;
-  font-style: italic;
-  color: #fbf3e1;
+  color: var(--ink-2);
 }
 
 .play {
@@ -70,28 +74,26 @@ body {
   padding: 0 26px;
   border: 0;
   border-radius: 24px;
-  background: #ff7a45;
-  color: #2a1408;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: inherit;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: bold;
-  box-shadow: 0 5px 0 #b84a1f;
 }
 
 .play:active {
-  transform: translateY(4px);
-  box-shadow: 0 1px 0 #b84a1f;
+  transform: scale(0.97);
 }
 
 .status {
   min-height: 17px;
   margin-top: 13px;
   font-size: 13px;
-  color: #c9d3d6;
+  color: var(--soft);
 }
 
 .status b {
-  color: #ffc93c;
+  color: var(--accent);
 }
 
 /* A short card: everything a little tighter. */
@@ -116,7 +118,6 @@ body {
     height: 40px;
     margin-top: 6px;
     font-size: 17px;
-    box-shadow: 0 4px 0 #b84a1f;
   }
 
   .status {

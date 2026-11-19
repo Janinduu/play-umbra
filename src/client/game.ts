@@ -29,21 +29,37 @@ import type {
 } from '../shared/api';
 import type { Medal } from '../shared/result';
 import { ordinal } from '../shared/board';
+import { FLOOR, PAGE, ROOMS, roomFor, wash } from '../shared/rooms';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
 
-const COLORS = {
-  background: 0x1d2a33,
-  wall: 0xe3d6bd,
-  wallShadow: 0x39405a,
-  wallLeak: 0xffc93c,
-  floor: 0xa9825c,
-  marble: 0xf6f1e7,
-};
-
 /** The puzzle of this post: the daily one, or one made by a player. */
 const play = pagePlay();
+
+/** The room it stands in: the weekday's own, or the studio for a puzzle made by a player. */
+const room = roomFor(play.day);
+const hex = (colour: string): number => parseInt(colour.slice(1), 16);
+const COLORS = {
+  background: hex(PAGE),
+  wallLeft: hex(room.wallLeft),
+  wallRight: hex(room.wallRight),
+  /** The shadows painted on the walls: a deeper tone of the wall. */
+  wallShadow: hex(room.deep),
+  /** A square of shadow that a move would lose, shown for a moment. */
+  wallLeak: 0xe2603f,
+  floor: hex(FLOOR),
+  marble: 0xf7f4ee,
+};
+// The page wears the room's colours too: buttons, links, the player's own row.
+{
+  const page = document.documentElement.style;
+  page.setProperty('--room', room.wallLeft);
+  page.setProperty('--room-2', room.wallRight);
+  page.setProperty('--room-deep', room.deep);
+  page.setProperty('--accent', room.accent);
+  page.setProperty('--tint', wash(room));
+}
 /** The day number we tell the server. On a player-made post the server ignores it. */
 const dayNumber = play.day ?? -1;
 const puzzle: Puzzle = play.puzzle;
@@ -152,17 +168,21 @@ scene.background = new THREE.Color(COLORS.background);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xfff6e6, 0x6a5a48, 1.25));
-const lamp = new THREE.DirectionalLight(0xfff0d8, 2.0);
-lamp.position.set(size * 1.2, size * 2.2, size * 0.7);
-scene.add(lamp);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4ba, 1.25));
+// One lamp from the front left and a little above, aimed at the middle of the block:
+// the top of a cube is lightest, its left side a little darker, its right side darker still.
+const lamp = new THREE.DirectionalLight(0xfff3e2, 2.5);
+const blockMiddle = new THREE.Vector3(gap + size / 2, size / 2, gap + size / 2);
+lamp.position.copy(blockMiddle).add(new THREE.Vector3(3.4, 11, 5.4).multiplyScalar(size / 4));
+lamp.target.position.copy(blockMiddle);
+scene.add(lamp, lamp.target);
 
 // ----- Room: floor and two walls -----
 
 function addPanel(w: number, h: number, color: number): THREE.Mesh {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.95 })
+    new THREE.MeshBasicMaterial({ color })
   );
   scene.add(mesh);
   return mesh;
@@ -177,11 +197,11 @@ floor.position.set(span / 2, 0, span / 2);
 
 // Wall at logic y = 0 (three z = 0), carries the front shadow.
 const wallHeight = size + 0.6;
-const frontWall = addPanel(span, wallHeight, COLORS.wall);
+const frontWall = addPanel(span, wallHeight, COLORS.wallRight);
 frontWall.position.set(span / 2, wallHeight / 2, 0);
 
 // Wall at logic x = 0 (three x = 0), carries the side shadow.
-const sideWall = addPanel(span, wallHeight, COLORS.wall);
+const sideWall = addPanel(span, wallHeight, COLORS.wallLeft);
 sideWall.rotation.y = Math.PI / 2;
 sideWall.position.set(0, wallHeight / 2, span / 2);
 
@@ -231,7 +251,7 @@ function paintCell(cell: ShadowCell | undefined, wanted: boolean, dark: boolean)
   // its shadow shows as a patch of light: that is the "leak".
   cell.mesh.visible = wanted || dark;
   cell.mat.color.setHex(dark ? COLORS.wallShadow : COLORS.wallLeak);
-  cell.mat.opacity = dark ? 0.92 : 0.85;
+  cell.mat.opacity = dark ? 1 : 0.9;
 }
 
 // ----- The marble block -----
@@ -245,7 +265,7 @@ function makeFaceTexture(): THREE.CanvasTexture {
   const g = c.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, px, px);
-  g.strokeStyle = 'rgba(96, 78, 58, 0.55)';
+  g.strokeStyle = 'rgba(124, 114, 102, 0.5)';
   g.lineWidth = 5;
   g.strokeRect(0, 0, px, px);
   const t = new THREE.CanvasTexture(c);
@@ -1376,7 +1396,8 @@ function showCountdown(): void {
 
 // ----- Celebration: paper pieces in many colours fall from the top, once -----
 
-const PAPER_COLORS = ['#ffc93c', '#ff7a45', '#43c0c4', '#f0577a', '#8ccf68', '#7f8ff2', '#fbf3e1'];
+/** One colour from each room of the week, and gold. */
+const PAPER_COLORS = [...ROOMS.map((r) => r.deep), '#f8bd35', '#f8bd35'];
 /** Paper falls for gold only, so it stays special. */
 const PAPER_COUNT = 110;
 
@@ -1429,7 +1450,7 @@ function celebrate(medal: Medal): void {
       turnSpeed: (Math.random() - 0.5) * 6,
       flip: Math.random() * Math.PI * 2,
       flipSpeed: 4 + Math.random() * 6,
-      color: PAPER_COLORS[i % PAPER_COLORS.length] ?? '#ffc93c',
+      color: PAPER_COLORS[i % PAPER_COLORS.length] ?? '#f8bd35',
       wait: Math.random() * 3200,
     });
   }
