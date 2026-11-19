@@ -20,6 +20,7 @@ import {
   madeTodayKey,
   makerPostsKey,
 } from '../core/keys';
+import { POST_STYLES } from '../core/post';
 import { deletePuzzlePost, rememberPost } from '../core/tidy';
 
 // "Make your own": a player draws two shadows, and the drawing becomes a post
@@ -88,7 +89,7 @@ make.post('/make', async (c) => {
     };
     // The answer stays on the server. The post itself only carries the puzzle.
     await redis.set(customBestKey(id), JSON.stringify(checked.cells));
-    const post = await reddit.submitCustomPost({ title: customTitle(id, name), postData });
+    const post = await reddit.submitCustomPost({ title: customTitle(id, name), postData, styles: POST_STYLES });
     await redis.hSet(CUSTOM_SEEN_KEY, { [draftKey(draft)]: post.id });
     // What this post is, so everything about it can be cleaned up if it is ever deleted.
     await rememberPost(post.id, { kind: 'custom', id, drawing: draftKey(draft), by: name });

@@ -106,6 +106,9 @@ const tail = (html, extra) => html.replace('</body>', extra + '</body>');
 add('all', 'splash-new', head(splash, 'new', 2), 360, 510);
 add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
 add('all', 'game-play', head(game, 'new', 1), 393, 621);
+// The loading cover on its own: the game's own file never runs, so the cover stays and the stones keep falling.
+add('all', 'loading', game.replace(/<script type="module"[^>]*><\/script>/, ''), 393, 621);
+
 // The play screen's extras: how to play, the settings, the nudge bar, the finish question.
 const after = (ms, js) => '<script>setTimeout(()=>{' + js + '},' + ms + ')</script>';
 add('all', 'how', tail(head(game, 'new', 2), after(3200, 'document.getElementById("how-open").click()')), 393, 621);

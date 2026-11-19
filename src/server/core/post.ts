@@ -6,6 +6,12 @@ import { rememberPost } from './tidy';
 /** '1' while the daily timer is allowed to make posts. Anything else means off. */
 const SWITCH_KEY = 'daily:on';
 
+/**
+ * What Reddit shows in a post before the game's page has arrived: the page's own
+ * colour, for a light Reddit and for a dark one, so nothing flashes.
+ */
+export const POST_STYLES = { backgroundColor: '#F7F5F0FF', backgroundColorDark: '#1C242BFF' };
+
 export async function dailyPostsOn(): Promise<boolean> {
   return (await redis.get(SWITCH_KEY)) === '1';
 }
@@ -37,6 +43,7 @@ export async function ensureDailyPost(day: number): Promise<DailyPost> {
       title: postTitle(day),
       // The post remembers which day it is, so an old post keeps showing its own puzzle.
       postData: { day },
+      styles: POST_STYLES,
     });
     await redis.set(key, post.id);
     await rememberPost(post.id, { kind: 'daily', day });

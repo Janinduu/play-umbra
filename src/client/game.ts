@@ -13,7 +13,7 @@ import {
   type Sculpture,
 } from '../shared/puzzle';
 import { FIRST_DAY_UTC, dayCount, dayNumberAt, weekdayName } from '../shared/daily';
-import { ask, coverFailed, liftCover } from './ask';
+import { ask, coverFailed, coverProgress, liftCover } from './ask';
 import { pagePlay } from './day';
 import { navigateTo } from '@devvit/web/client';
 import { setUpMaker } from './make';
@@ -37,6 +37,8 @@ import { FLOOR, PAGE, ROOMS, roomFor, wash } from '../shared/rooms';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
+
+coverProgress(55);
 
 /** The puzzle of this post: the daily one, or one made by a player. */
 const play = pagePlay();
@@ -1928,10 +1930,12 @@ rebuildBlock();
 paintShadows();
 window.addEventListener('resize', resize);
 resize();
+coverProgress(80);
 // The first picture is drawn. Keep the cover a moment longer, until the server has
 // said whether this player already finished, so the first thing they see is the
 // right one. Never longer than two and a half seconds.
 void Promise.race([loadToday(), new Promise((r) => window.setTimeout(r, 2500))]).then(() => {
+  coverProgress(100);
   liftCover();
   // The game can be played now. (Not the same as a player starting: that is the first chip.)
   trackReady();

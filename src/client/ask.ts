@@ -36,6 +36,22 @@ export function flash(button: HTMLButtonElement, text: string, after: () => void
   }, 2200);
 }
 
+/**
+ * Move the loading bar on. It has been creeping by itself; from the first call
+ * the game says how far it really is (0 to 100).
+ */
+export function coverProgress(percent: number): void {
+  const fill = document.getElementById('cover-fill');
+  if (!fill) return;
+  if (fill.style.animation !== 'none') {
+    // Take over from where the creeping has come to, without a jump.
+    fill.style.width = window.getComputedStyle(fill).width;
+    fill.style.animation = 'none';
+    void fill.offsetWidth;
+  }
+  fill.style.width = Math.max(0, Math.min(100, percent)) + '%';
+}
+
 /** The game is ready: take the cover away. */
 export function liftCover(): void {
   document.getElementById('cover')?.classList.add('gone');
