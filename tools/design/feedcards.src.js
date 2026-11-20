@@ -51,8 +51,8 @@ drawer.outputColorSpace = THREE.SRGBColorSpace;
 const ratio = Math.min(window.devicePixelRatio || 1, 2);
 
 /** A stone with its own piece of the marble. */
-function stone(material) {
-  const g = proto.clone();
+function stone(material, shape = proto) {
+  const g = shape.clone();
   const uv = g.attributes.uv, n = g.attributes.normal;
   const ou = rnd(), ov = rnd();
   for (let i = 0; i < uv.count; i++) {
@@ -69,6 +69,22 @@ function stone(material) {
   return m;
 }
 
+/** A small broken piece of marble: angular, every one a little different. */
+const shardProto = new THREE.DodecahedronGeometry(0.5, 0);
+function shard(material, size) {
+  const m = new THREE.Mesh(shardProto, material);
+  m.scale.set(size * (0.75 + rnd() * 0.6), size * (0.55 + rnd() * 0.5), size * (0.75 + rnd() * 0.6));
+  m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+const roughCut = (material) => {
+  const m = material.clone();
+  m.flatShading = true;
+  return m;
+};
+
 /**
  * A room in a corner: two painted walls with the puzzle's two shadows on them,
  * a floor, a lamp, and the sculpture. Logic (x, y, z) with z up becomes (x, z, y) here.
@@ -79,10 +95,14 @@ function room(opts) {
   const scene = new THREE.Scene();
   const span = size + gap + 0.9;
   const H = size + 0.6;
+  // "bleed": walls and floor run on far past the picture, so the room fills every corner of a square icon.
+  const far = opts.bleed ? span * 8 : span;
+  const tall = opts.bleed ? H * 8 : H;
   const sky = new THREE.HemisphereLight(0xffffff, night ? 0x6b5a48 : 0xcfc4ba, night ? 1.0 : 1.3);
   const lamp = new THREE.DirectionalLight(night ? 0xffe2b8 : 0xfff3e2, night ? 3.0 : 2.6);
   const middle = new THREE.Vector3(gap + size / 2, size / 2, gap + size / 2);
-  lamp.position.copy(middle).add(new THREE.Vector3(3.4, 11, 5.4).multiplyScalar(size / 4 + 0.4));
+  const lampOff = new THREE.Vector3(3.4, 11, 5.4).multiplyScalar(size / 4 + 0.4);
+  lamp.position.copy(middle).add(lampOff);
   lamp.target.position.copy(middle);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(1024, 1024);
@@ -94,22 +114,23 @@ function room(opts) {
 
   // Walls and floor show their paint exactly, as in the game; a see-through layer on the floor catches the stones' shadows.
   const paint = (color) => new THREE.MeshBasicMaterial({ color });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span), paint(night ? NIGHT_FLOOR : FLOOR));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(far, far), paint(opts.floor ?? (night ? NIGHT_FLOOR : FLOOR)));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(span / 2, 0, span / 2);
+  floor.position.set(far / 2, 0, far / 2);
   scene.add(floor);
-  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.ShadowMaterial({ color: night ? 0x1d140d : 0x4b5246, opacity: night ? 0.45 : 0.3 }));
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(far, far), new THREE.ShadowMaterial({ color: night ? 0x1d140d : 0x4b5246, opacity: night ? 0.45 : 0.3 }));
   catcher.rotation.x = -Math.PI / 2;
-  catcher.position.set(span / 2, 0.003, span / 2);
+  catcher.position.set(far / 2, 0.003, far / 2);
   catcher.receiveShadow = true;
   scene.add(catcher);
+  const marks = [];
   if (walls) {
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(span, H), paint(look.wallRight));
-    back.position.set(span / 2, H / 2, 0);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(far, tall), paint(look.wallRight));
+    back.position.set(far / 2, tall / 2, 0);
     back.receiveShadow = true;
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(span, H), paint(look.wallLeft));
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(far, tall), paint(look.wallLeft));
     side.rotation.y = Math.PI / 2;
-    side.position.set(0, H / 2, span / 2);
+    side.position.set(0, tall / 2, far / 2);
     side.receiveShadow = true;
     scene.add(back, side);
     // The two shadows, painted on: a deeper tone of the wall.
@@ -121,6 +142,7 @@ function room(opts) {
           const m = new THREE.Mesh(cell, deep);
           m.position.set(gap + i + 0.5, z + 0.5, 0.004);
           m.receiveShadow = true;
+          marks.push({ mesh: m, z });
           scene.add(m);
         }
         if (puzzle.side[z][i]) {
@@ -128,6 +150,7 @@ function room(opts) {
           m.rotation.y = Math.PI / 2;
           m.position.set(0.004, z + 0.5, gap + i + 0.5);
           m.receiveShadow = true;
+          marks.push({ mesh: m, z });
           scene.add(m);
         }
       }
@@ -151,7 +174,7 @@ function room(opts) {
   const dir = opts.dir ?? new THREE.Vector3(1, 0.86, 1);
   camera.position.copy(aim).add(dir.clone().normalize().multiplyScalar(opts.distance ?? span * 3.45));
   camera.lookAt(aim);
-  return { scene, camera, stones, home, material, size, gap, lamp, puzzle, cells };
+  return { scene, camera, stones, home, material, size, gap, lamp, lampOff, middle, marks, puzzle, cells };
 }
 
 /** Which cube a viewer sees best: the one nearest the camera that the rule allows (or refuses). */
@@ -226,7 +249,29 @@ function cardScene(idea, state, night, data = {}) {
     r.scene.add(m);
     r.single = m;
     r.singleY = m.position.y;
+    r.singleSize = k * S;
     if (idea === 'land') r.length = 1.5;
+    if (idea === 'turn') r.length = 3.0;
+    if (idea === 'light') r.length = 3.4;
+    if (idea === 'hop') r.length = 1.9;
+    if (idea === 'touch') {
+      m.material = r.material.clone();
+      const rough = roughCut(r.material);
+      r.bits = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const c = shard(rough, 0.16 + (i % 3) * 0.07);
+        c.visible = false;
+        r.scene.add(c);
+        return c;
+      });
+      r.length = 2.6;
+    }
+    if (idea === 'paint') {
+      for (const k2 of r.marks) {
+        k2.mesh.material = k2.mesh.material.clone();
+        k2.mesh.material.transparent = true;
+      }
+      r.length = 2.6;
+    }
   }
   if (idea === 'chip') {
     r.target = nearest(r, 'ok');
@@ -272,6 +317,46 @@ function pose(r, t, card) {
     else if (p < 0.72) { const q = (p - 0.42) / 0.3; up = 0.5 * 4 * q * (1 - q); }
     r.single.visible = p >= 0;
     r.single.position.y = r.singleY + up;
+  }
+  if (r.idea === 'turn' && r.single) {
+    // A quarter turn, as on a slow turntable. A cube looks the same again when it ends.
+    const p = ease(clamp((t - 0.4) / 2.3));
+    r.single.rotation.y = 0.28 - (1 - p) * (Math.PI / 2);
+  }
+  if (r.idea === 'light' && r.single) {
+    // The lamp comes round and rises: the stone's own shadow swings across the floor and shortens.
+    const p = ease(clamp((t - 0.3) / 2.8));
+    const off = r.lampOff.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (1 - p) * 0.87);
+    off.y *= 0.4 + 0.6 * p;
+    r.lamp.position.copy(r.middle).add(off);
+  }
+  if (r.idea === 'hop' && r.single) {
+    // One hop and a smaller one, then rest.
+    const p = t - 0.5;
+    let up = 0;
+    if (p > 0 && p < 0.5) { const q = p / 0.5; up = 1.0 * 4 * q * (1 - q); }
+    else if (p >= 0.5 && p < 0.8) { const q = (p - 0.5) / 0.3; up = 0.3 * 4 * q * (1 - q); }
+    r.single.position.y = r.singleY + up;
+  }
+  if (r.idea === 'touch' && r.single) {
+    // It warms as if tapped, a few small pieces fall from its corner, and it cools again.
+    const warm = clamp((t - 0.5) / 0.2) * (1 - clamp((t - 1.1) / 0.7));
+    r.single.material.color.set(0xffffff).lerp(TOUCH, warm);
+    const h = r.singleSize / 2;
+    const corner = r.single.position.clone().add(new THREE.Vector3(h * 0.75, h, h * 0.95));
+    r.bits.forEach((c, i) => {
+      const p = clamp((t - 0.72 - i * 0.03) / 0.75);
+      c.visible = p > 0 && p < 1;
+      const a = 0.2 + i * 0.26;
+      const out = p * (0.7 + (i % 3) * 0.35);
+      c.position.set(corner.x + Math.cos(a) * out, Math.max(0.06, corner.y + p * 0.9 - p * p * (corner.y + 0.9)), corner.z + Math.sin(a) * out);
+      c.rotation.x = p * 5 + i;
+      c.rotation.z = p * 3 + i * 2;
+    });
+  }
+  if (r.idea === 'paint' && r.single) {
+    // The two shadows are painted up the walls, row by row.
+    for (const k of r.marks) k.mesh.material.opacity = clamp((t - 0.35 - k.z * 0.24) / 0.4);
   }
   if (r.idea === 'chip') {
     const m = r.stones.get(r.target);
@@ -413,13 +498,106 @@ function iconScene(kind, day, night) {
   return r;
 }
 
-const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0].join('|');
+/**
+ * Board v7: small sculptures for the icon. "stones" are the cubes that stay (x, y, z with z up),
+ * "gone" is where the leaving stone stood, "fly" how far it has gone (right, up, towards us).
+ */
+const SCULPTURES = {
+  ell: { size: 2, stones: [[0, 0, 0], [1, 0, 0], [0, 0, 1]], gone: [1, 0, 1], fly: [1.25, 0.85, -0.1] },
+  pair: { size: 2, stones: [[0, 0, 0], [0, 0, 1]], gone: [1, 0, 1], fly: [1.15, 0.6, -0.05] },
+  corner: { size: 2, stones: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], gone: [1, 0, 1], fly: [1.25, 0.85, -0.1] },
+  gate: { size: 3, stones: [[0, 0, 0], [2, 0, 0], [0, 0, 1], [1, 0, 1], [2, 0, 1]], gone: [1, 0, 0], fly: [1.5, 0.25, 1.6] },
+  block: { size: 2, stones: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]], gone: [1, 1, 1], fly: [1.45, 1.0, -0.3] },
+};
+/** Colours for an icon that is the same every day. All deeper than any weekday's room, or with no colour at all. */
+const TONES = {
+  ink: { wallLeft: '#40566f', wallRight: '#35495f', deep: '#1a2636' },
+  terracotta: { wallLeft: '#c8795b', wallRight: '#ba6b4e', deep: '#783a26' },
+  plum: { wallLeft: '#72506f', wallRight: '#644461', deep: '#371f38' },
+  forest: { wallLeft: '#4b6c5c', wallRight: '#3f5e4f', deep: '#1d3228' },
+  slate: { wallLeft: '#5b6166', wallRight: '#4e5459', deep: '#24282b' },
+  plaster: { wallLeft: '#f0ece4', wallRight: '#e3ded4', deep: '#8f897e', floor: '#d9d3c8' },
+};
+const halfProto = new RoundedBoxGeometry(S, S, S * 0.47, 3, 0.055);
+
+function sculptScene(kind, data) {
+  const spec = SCULPTURES[kind];
+  const size = spec.size;
+  seed = 11 + kind.length * 97;
+  const night = data.night === '1';
+  const tone = TONES[data.tone];
+  const look = tone ?? (night ? nightRoom(roomFor(Number(data.room || 0))) : roomFor(Number(data.room || 0)));
+  const blank = () => Array.from({ length: size }, () => new Array(size).fill(false));
+  const puzzle = { size, front: blank(), side: blank() };
+  const cells = new Array(size ** 3).fill(false);
+  for (const [x, y, z] of spec.stones) {
+    puzzle.front[z][x] = true;
+    puzzle.side[z][y] = true;
+    cells[cellAt(size, x, y, z)] = true;
+  }
+  const gap = size === 3 ? 0.85 : 0.7;
+  const place = ([x, y, z]) => new THREE.Vector3(gap + x + 0.5, z + 0.5, gap + y + 0.5);
+  const from = place(spec.gone);
+  const to = from.clone().add(new THREE.Vector3(...spec.fly));
+  // Frame the stones and the leaving one together.
+  const box = new THREE.Box3();
+  for (const s of spec.stones) box.expandByPoint(place(s));
+  box.expandByPoint(to);
+  box.expandByScalar(0.55);
+  const aim = box.getCenter(new THREE.Vector3());
+  const reach = box.getSize(new THREE.Vector3()).length() / 2;
+  const r = room({ puzzle, cells, look, night, gap, fov: 24, bleed: true, floor: tone?.floor, aim, distance: (reach / Math.sin((12 * Math.PI) / 180)) * (spec.fit ?? 0.94) });
+  const how = data.break || 'none';
+  if (how === 'split') {
+    // The leaving stone has broken in two.
+    const pieces = new THREE.Group();
+    const a = stone(r.material, halfProto), b = stone(r.material, halfProto);
+    a.position.set(0, 0.03, 0.31);
+    a.rotation.set(0.14, 0.1, 0);
+    b.position.set(0, -0.03, -0.31);
+    b.rotation.set(-0.16, -0.12, 0.05);
+    pieces.add(a, b);
+    pieces.position.copy(to);
+    pieces.rotation.set(0.4, 0.55, -0.25);
+    pieces.scale.setScalar(0.9);
+    r.scene.add(pieces);
+  } else {
+    const m = stone(r.material);
+    m.position.copy(to);
+    m.rotation.set(0.4, 0.55, -0.25);
+    m.scale.setScalar(how === 'crumbs' ? 0.84 : 0.9);
+    r.scene.add(m);
+  }
+  if (how !== 'none') {
+    // Broken pieces in the air between the sculpture and the stone, and two that have come to rest.
+    const rough = roughCut(r.material);
+    const sizes = [0.44, 0.24, 0.36, 0.18, 0.3, 0.16];
+    const gapWay = to.clone().sub(from);
+    const across = new THREE.Vector3(0, 1, 0).cross(gapWay).normalize();
+    sizes.forEach((sz, i) => {
+      const c = shard(rough, sz);
+      const f = 0.12 + (i / (sizes.length - 1)) * 0.5;
+      c.position.copy(from).lerp(to, f).addScaledVector(across, 0.15 + (i % 2) * 0.3 - 0.1).add(new THREE.Vector3(0.2, ((i * 37) % 10) / 10 * 0.7 - 0.45, 0.2));
+      r.scene.add(c);
+    });
+    for (const [dx, dz, sz] of [[-0.18, 0.2, 0.2], [0.24, -0.05, 0.14]]) {
+      const c = shard(rough, sz);
+      c.position.set(from.x + dx, spec.gone[2] + sz * 0.3, from.z + dz);
+      r.scene.add(c);
+    }
+  }
+  r.scene.background = new THREE.Color(look.wallRight);
+  return r;
+}
+
+const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0, img.dataset.break || '', img.dataset.tone || ''].join('|');
 
 function drawIcon(img) {
   const night = img.dataset.night === '1';
-  const r = iconScene(img.dataset.icon, Number(img.dataset.room || 0), night);
-  // An icon is a full square: the page's own colour behind everything, no see-through corners.
-  r.scene.background = new THREE.Color(night ? '#1c242b' : '#f7f5f0');
+  const mine = SCULPTURES[img.dataset.icon];
+  const r = mine ? sculptScene(img.dataset.icon, img.dataset) : iconScene(img.dataset.icon, Number(img.dataset.room || 0), night);
+  // An icon is a full square: no see-through corners.
+  if (!mine) r.scene.background = new THREE.Color(night ? '#1c242b' : '#f7f5f0');
   const sizePx = 512;
   drawer.setPixelRatio(1);
   drawer.setSize(sizePx, sizePx, false);
@@ -462,10 +640,10 @@ function start() {
         continue;
       }
       const moving = p.r.length && p.began >= 0;
-      const t = moving ? (now - p.began) / 1000 : 99;
+      const t = typeof window.umbraCards.hold === 'number' && p.r.length ? window.umbraCards.hold : moving ? (now - p.began) / 1000 : 99;
       if (moving && t > p.r.length + 0.2) p.began = -2; // finished: stays on its last picture
-      if (moving || p.dirty) {
-        paint(p, moving ? t : 99);
+      if (moving || p.dirty || typeof window.umbraCards.hold === 'number') {
+        paint(p, t);
         p.dirty = false;
       }
     }
