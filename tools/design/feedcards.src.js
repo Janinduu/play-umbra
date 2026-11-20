@@ -237,6 +237,106 @@ function lookFor(state, night) {
 }
 
 /**
+ * Cuts a shape with a flat cut and keeps the part on the plane's front side. The cut face is closed with a
+ * shallow dent ("dent" > 0 goes into the kept part), so a broken face looks broken, not sawn.
+ */
+function cutShape(geo, plane, dent) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, R = g.attributes.raw;
+  const pos = [], nor = [], uvs = [], raws = [], rim = [];
+  const at = (i) => ({ p: new THREE.Vector3().fromBufferAttribute(P, i), n: new THREE.Vector3().fromBufferAttribute(N, i), u: new THREE.Vector2().fromBufferAttribute(U, i), r: R ? R.getX(i) : 0 });
+  const put = (q) => { pos.push(q.p.x, q.p.y, q.p.z); nor.push(q.n.x, q.n.y, q.n.z); uvs.push(q.u.x, q.u.y); raws.push(q.r); };
+  for (let i = 0; i < P.count; i += 3) {
+    const tri = [at(i), at(i + 1), at(i + 2)];
+    const out = [];
+    for (let k = 0; k < 3; k++) {
+      const a = tri[k], b = tri[(k + 1) % 3];
+      const da = plane.distanceToPoint(a.p), db = plane.distanceToPoint(b.p);
+      if (da >= 0) out.push(a);
+      if (da >= 0 !== db >= 0) {
+        const f = da / (da - db);
+        const m = { p: a.p.clone().lerp(b.p, f), n: a.n.clone().lerp(b.n, f).normalize(), u: a.u.clone().lerp(b.u, f), r: a.r };
+        out.push(m);
+        rim.push(m.p);
+      }
+    }
+    for (let k = 1; k + 1 < out.length; k++) { put(out[0]); put(out[k]); put(out[k + 1]); }
+  }
+  if (rim.length >= 3) {
+    const c = rim.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / rim.length);
+    const e1 = rim[0].clone().sub(c).normalize();
+    const e2 = plane.normal.clone().cross(e1).normalize();
+    const angle = (p) => Math.atan2(p.clone().sub(c).dot(e2), p.clone().sub(c).dot(e1));
+    rim.sort((a, b) => angle(a) - angle(b));
+    const mid = c.clone().addScaledVector(plane.normal, dent);
+    const outward = plane.normal.clone().negate();
+    for (let k = 0; k < rim.length; k++) {
+      let a = rim[k], b = rim[(k + 1) % rim.length];
+      if (a.distanceToSquared(b) < 1e-10) continue;
+      let n = a.clone().sub(mid).cross(b.clone().sub(mid));
+      if (n.dot(outward) < 0) { [a, b] = [b, a]; n.negate(); }
+      n.normalize();
+      for (const p of [mid, a, b]) put({ p, n, r: 1, u: new THREE.Vector2(p.clone().sub(c).dot(e1) * 0.3 + 0.37, p.clone().sub(c).dot(e2) * 0.3 + 0.61) });
+    }
+  }
+  const made = new THREE.BufferGeometry();
+  made.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  made.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  made.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  made.setAttribute('raw', new THREE.Float32BufferAttribute(raws, 1));
+  return made;
+}
+
+/** A cut shape as a thing in the room: its polished faces in marble, its broken faces in fresh, matt stone. */
+const freshBreak = new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 1 });
+function cutMesh(geo, material) {
+  const R = geo.attributes.raw;
+  const order = [[], []];
+  for (let i = 0; i < R.count; i += 3) order[R.getX(i) > 0.5 && R.getX(i + 1) > 0.5 && R.getX(i + 2) > 0.5 ? 1 : 0].push(i, i + 1, i + 2);
+  geo.setIndex([...order[0], ...order[1]]);
+  geo.addGroup(0, order[0].length, 0);
+  geo.addGroup(order[0].length, order[1].length, 1);
+  const m = new THREE.Mesh(geo, [material, freshBreak]);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/**
+ * Ways a stone can break. Each cut: the direction from the middle of the cube, how far out the cut lies
+ * (0.83 is the very corner, 0 the middle), and how fast the piece leaves.
+ */
+const BREAKS = {
+  // One corner has come off, and a small chip from another.
+  corner: [{ d: [1, 1, 0.85], h: 0.5, v: 1.7 }, { d: [-1, 0.9, 1], h: 0.68, v: 2.1 }],
+  // The stone has cracked right through into three lumps.
+  apart: [{ d: [0.35, 0.22, 1], h: 0.07, v: 1.0 }, { d: [1, 0.4, -0.3], h: 0.09, v: 1.0 }],
+  // Cracked in two, and a corner gone.
+  both: [{ d: [0.35, 0.22, 1], h: 0.05, v: 1.0 }, { d: [1, 1, -0.8], h: 0.54, v: 1.7 }, { d: [-1, 0.9, 1], h: 0.68, v: 2.1 }],
+};
+
+/** A stone with pieces broken off it. Returns the group and its pieces, each with the way it leaves. */
+function brokenStone(material, kind) {
+  const group = new THREE.Group();
+  let body = stone(material).geometry;
+  const pieces = [];
+  (BREAKS[kind] ?? BREAKS.corner).forEach((cut) => {
+    const d = new THREE.Vector3(...cut.d).normalize();
+    const off = cutShape(body, new THREE.Plane(d.clone(), -cut.h), -0.03);
+    body = cutShape(body, new THREE.Plane(d.clone().negate(), cut.h), 0.03);
+    off.computeBoundingBox();
+    const home = off.boundingBox.getCenter(new THREE.Vector3());
+    off.translate(-home.x, -home.y, -home.z);
+    const m = cutMesh(off, material);
+    m.position.copy(home);
+    group.add(m);
+    pieces.push({ mesh: m, home, dir: d, speed: cut.v, spin: new THREE.Vector3(rnd() * 2.4 - 1.2, rnd() * 2.4 - 1.2, rnd() * 2.4 - 1.2) });
+  });
+  group.add(cutMesh(body, material));
+  return { group, pieces };
+}
+
+/**
  * The game's own chip, copied from popCube and moveFlying in src/client/game.ts: the cube is pushed
  * away from the middle of the block at 2.2 a second and up at 2.4, falls at 9, tumbles, shrinks to
  * nothing in 0.44 seconds, and leaves warm and cools; six crumbs of a tenth to a fifth of a cube go the same way.
@@ -244,7 +344,7 @@ function lookFor(state, night) {
  */
 const WHITE = new THREE.Color(0xffffff);
 const crumbBox = new THREE.BoxGeometry(1, 1, 1);
-function gameChip(r, from, seedN, bold = 1) {
+function gameChip(r, from, seedN, bold = 1, more = {}) {
   const away = from.clone().sub(new THREE.Vector3(r.gap + r.size / 2, r.size / 2, r.gap + r.size / 2)).setY(0);
   if (away.lengthSq() < 0.01) away.set(1, 0, 1);
   away.normalize();
@@ -256,21 +356,33 @@ function gameChip(r, from, seedN, bold = 1) {
     r.scene.add(mesh);
     parts.push({ mesh, scale, speed, life, warm, spin: new THREE.Vector3(rnd() * 8 - 4, rnd() * 8 - 4, rnd() * 8 - 4) });
   };
-  add(stone(r.material.clone()), 1, away.clone().multiplyScalar(2.2).setY(2.4), 0.44, true);
+  const breaking = more.broken ? brokenStone(r.material, more.broken) : null;
+  add(breaking ? breaking.group : stone(r.material.clone()), 1, away.clone().multiplyScalar(2.2).setY(2.4), 0.44, !breaking && more.warm !== false);
+  const rough = more.shards ? roughCut(r.material) : null;
   for (let i = 0; i < 6; i++) {
     const dir = away.clone().add(new THREE.Vector3(rnd() - 0.5, 0, rnd() - 0.5)).multiplyScalar(2 + rnd() * 2.5).setY(2 + rnd() * 3);
-    add(new THREE.Mesh(crumbBox, r.material), (0.1 + rnd() * 0.1) * bold, dir, 0.42 + rnd() * 0.2, false);
+    const crumb = rough ? shard(rough, 1) : new THREE.Mesh(crumbBox, r.material);
+    add(crumb, (0.1 + rnd() * 0.1) * bold, dir, 0.42 + rnd() * 0.2, false);
+    if (rough) parts[parts.length - 1].squash = crumb.scale.clone();
   }
   const place = (t) => {
     for (const f of parts) {
       const age = t / f.life;
       const on = t >= 0 && age < 1;
       f.mesh.visible = on;
+      if (f.mesh.isGroup) f.mesh.traverse((o) => { o.castShadow = o.isMesh; });
       if (!on) continue;
       if (f.warm) f.mesh.material.color.copy(TOUCH).lerp(WHITE, Math.max(0, (age - 0.3) / 0.7));
       f.mesh.position.set(from.x + f.speed.x * t, Math.max(0.05, from.y + f.speed.y * t - 9 * t * t), from.z + f.speed.z * t);
       f.mesh.rotation.set(f.spin.x * t, f.spin.y * t, f.spin.z * t);
       f.mesh.scale.setScalar(f.scale * (1 - age * age));
+      if (f.squash) f.mesh.scale.multiply(f.squash);
+    }
+    // The broken pieces drift off the stone, each its own way.
+    if (breaking) for (const p of breaking.pieces) {
+      const s = Math.max(0, t);
+      p.mesh.position.copy(p.home).addScaledVector(p.dir, p.speed * s);
+      p.mesh.rotation.set(p.spin.x * s, p.spin.y * s, p.spin.z * s);
     }
   };
   place.away = away;
@@ -343,7 +455,13 @@ function cardScene(idea, state, night, data = {}) {
   let how = {};
   // Board v8: pictures where the shadows on the walls are exactly the shadows of what stands there.
   if (style === 'true1') { puzzle = { size: 1, front: [[true]], side: [[true]] }; how = { gap: 0.9, fov: 24 }; }
-  if (style === 'tiny') { puzzle = TINY; how = { gap: 0.8, fov: 24 }; }
+  if (style === 'tiny') {
+    puzzle = TINY;
+    how = { gap: 0.8, fov: 24 };
+    // "whole": every corner of the room inside the picture. "fill": the room runs on past the picture's edges.
+    if (data.fit === 'whole') how = { gap: 0.8, fov: 24, aim: new THREE.Vector3(1.85, 0.62, 1.85), distance: 13.6 };
+    if (data.fit === 'fill') how = { gap: 0.8, fov: 24, bleed: true, aim: new THREE.Vector3(1.75, 0.95, 1.75), distance: 11.4 };
+  }
   if (style === 'week') { puzzle = WEEK[day % 7]; how = { gap: puzzle.size === 2 ? 0.8 : 0.9, fov: 24 }; }
   if (style === 'model') { const m = modelOf(puzzle); puzzle = m.puzzle; own = m.cells; how = { gap: 0.9, fov: 25 }; }
   if (style === 'yesterday') { puzzle = daily(day - 1); own = finishedCells(puzzle); }
@@ -358,6 +476,15 @@ function cardScene(idea, state, night, data = {}) {
   const r = room(style === 'emblem' ? { puzzle, cells, look, night, gap: 0.8, fov: 24 } : { puzzle, cells, look, night, ...how });
   r.idea = idea;
   if (style === 'yesterday') r.capText = "Yesterday's best: " + cells.filter(Boolean).length + ' cubes';
+  if (style === 'tiny' && (idea === 'chip-plain' || idea === 'chip-break')) {
+    // No warm colour: the front cube simply chips off, whole or breaking.
+    const c = 1 + 1 * 2;
+    r.tapped = r.stones.get(c);
+    r.plain = true;
+    r.idea = 'gamechip';
+    r.chip = gameChip(r, r.home.get(c).clone(), 23, 1.9, { warm: false, shards: true, broken: idea === 'chip-break' ? (data.broken || 'corner') : '' });
+    r.length = 2.2;
+  }
   if (style === 'tiny' && idea === 'gamechip') {
     // The front cube is tapped and chips off exactly as in the game; both shadows stay whole.
     const c = 1 + 1 * 2;
@@ -436,7 +563,7 @@ function lessonScene(night) {
 function pose(r, t, card) {
   if (r.idea === 'gamechip' && r.chip) {
     // Finger down: the cube lights warm. Finger up: it chips off.
-    r.tapped.material.color.copy(t >= 0.5 && t < 0.85 ? TOUCH : WHITE);
+    if (!r.plain) r.tapped.material.color.copy(t >= 0.5 && t < 0.85 ? TOUCH : WHITE);
     r.tapped.visible = t < 0.85;
     r.chip(t - 0.85);
   }
@@ -758,13 +885,13 @@ function trueIconScene(kind, data) {
   const aim = box.getCenter(new THREE.Vector3());
   const reach = box.getSize(new THREE.Vector3()).length() / 2;
   const r = room({ puzzle, cells: after, look, gap, fov: 24, bleed: true, floor: look.floor, aim, distance: (reach / Math.sin((12 * Math.PI) / 180)) * 0.94 });
-  gameChip(r, from, Number(data.seed || 23), Number(data.bold || 1))(moment);
+  gameChip(r, from, Number(data.seed || 23), Number(data.bold || 1), { warm: data.warm !== '0', broken: data.broken || '', shards: data.shards === '1' })(moment);
   r.scene.background = new THREE.Color(look.wallRight);
   r.verdict = verdict;
   return r;
 }
 
-const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0, img.dataset.break || '', img.dataset.tone || '', img.dataset.moment || '', img.dataset.bold || '', img.dataset.seed || ''].join('|');
+const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0, img.dataset.break || '', img.dataset.tone || '', img.dataset.moment || '', img.dataset.bold || '', img.dataset.seed || '', img.dataset.warm || '', img.dataset.broken || '', img.dataset.shards || ''].join('|');
 
 function drawIcon(img) {
   const night = img.dataset.night === '1';
