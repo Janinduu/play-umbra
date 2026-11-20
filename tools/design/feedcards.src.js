@@ -69,6 +69,22 @@ function stone(material, shape = proto) {
   return m;
 }
 
+/** One cube of a block shown as a single piece of marble: no rounding, no joins, the veins run on from cube to cube. */
+function slab(material, cx, cy, cz) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const uv = g.attributes.uv, n = g.attributes.normal, p = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) {
+    const wx = p.getX(i) + cx, wy = p.getY(i) + cy, wz = p.getZ(i) + cz;
+    if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, wz * 0.21 + 0.13, wy * 0.21 + 0.4);
+    else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, wx * 0.21 + 0.55, wz * 0.21 + 0.2);
+    else uv.setXY(i, wx * 0.21 + 0.3, wy * 0.21 + 0.7);
+  }
+  const m = new THREE.Mesh(g, material);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
 /** A small broken piece of marble: angular, every one a little different. */
 const shardProto = new THREE.DodecahedronGeometry(0.5, 0);
 function shard(material, size) {
@@ -162,7 +178,7 @@ function room(opts) {
   cells.forEach((on, c) => {
     if (!on) return;
     const x = c % size, y = Math.floor(c / size) % size, z = Math.floor(c / (size * size));
-    const m = stone(material);
+    const m = opts.solid ? slab(material, gap + x + 0.5, z + 0.5, gap + y + 0.5) : stone(material);
     m.position.set(gap + x + 0.5, z + 0.5, gap + y + 0.5);
     home.set(c, m.position.clone());
     stones.set(c, m);
@@ -220,6 +236,98 @@ function lookFor(state, night) {
   return { day, look: night ? nightRoom(base) : base };
 }
 
+/**
+ * The game's own chip, copied from popCube and moveFlying in src/client/game.ts: the cube is pushed
+ * away from the middle of the block at 2.2 a second and up at 2.4, falls at 9, tumbles, shrinks to
+ * nothing in 0.44 seconds, and leaves warm and cools; six crumbs of a tenth to a fifth of a cube go the same way.
+ * Returns a function that puts every piece where it is "t" seconds after the tap.
+ */
+const WHITE = new THREE.Color(0xffffff);
+const crumbBox = new THREE.BoxGeometry(1, 1, 1);
+function gameChip(r, from, seedN, bold = 1) {
+  const away = from.clone().sub(new THREE.Vector3(r.gap + r.size / 2, r.size / 2, r.gap + r.size / 2)).setY(0);
+  if (away.lengthSq() < 0.01) away.set(1, 0, 1);
+  away.normalize();
+  seed = seedN;
+  const parts = [];
+  const add = (mesh, scale, speed, life, warm) => {
+    mesh.castShadow = true;
+    mesh.position.copy(from);
+    r.scene.add(mesh);
+    parts.push({ mesh, scale, speed, life, warm, spin: new THREE.Vector3(rnd() * 8 - 4, rnd() * 8 - 4, rnd() * 8 - 4) });
+  };
+  add(stone(r.material.clone()), 1, away.clone().multiplyScalar(2.2).setY(2.4), 0.44, true);
+  for (let i = 0; i < 6; i++) {
+    const dir = away.clone().add(new THREE.Vector3(rnd() - 0.5, 0, rnd() - 0.5)).multiplyScalar(2 + rnd() * 2.5).setY(2 + rnd() * 3);
+    add(new THREE.Mesh(crumbBox, r.material), (0.1 + rnd() * 0.1) * bold, dir, 0.42 + rnd() * 0.2, false);
+  }
+  const place = (t) => {
+    for (const f of parts) {
+      const age = t / f.life;
+      const on = t >= 0 && age < 1;
+      f.mesh.visible = on;
+      if (!on) continue;
+      if (f.warm) f.mesh.material.color.copy(TOUCH).lerp(WHITE, Math.max(0, (age - 0.3) / 0.7));
+      f.mesh.position.set(from.x + f.speed.x * t, Math.max(0.05, from.y + f.speed.y * t - 9 * t * t), from.z + f.speed.z * t);
+      f.mesh.rotation.set(f.spin.x * t, f.spin.y * t, f.spin.z * t);
+      f.mesh.scale.setScalar(f.scale * (1 - age * age));
+    }
+  };
+  place.away = away;
+  return place;
+}
+
+/** Shadows that a set of cubes really casts on the two walls. */
+function castBy(size, cells) {
+  const blank = () => Array.from({ length: size }, () => new Array(size).fill(false));
+  const front = blank(), side = blank();
+  cells.forEach((on, c) => {
+    if (!on) return;
+    const x = c % size, y = Math.floor(c / size) % size, z = Math.floor(c / (size * size));
+    front[z][x] = true;
+    side[z][y] = true;
+  });
+  return { size, front, side };
+}
+
+/** A shadow drawn smaller, on a 3 by 3 grid: a square is dark when at least half of it was. */
+function shrink(shadow, n = 3) {
+  const s = shadow.length, out = [];
+  for (let z = 0; z < n; z++) {
+    const row = [];
+    for (let i = 0; i < n; i++) {
+      let on = 0;
+      for (let a = 0; a < 12; a++)
+        for (let b = 0; b < 12; b++)
+          if (shadow[Math.floor(((z + (a + 0.5) / 12) / n) * s)][Math.floor(((i + (b + 0.5) / 12) / n) * s)]) on++;
+      row.push(on >= 72);
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+/** The day's puzzle as a small model: its two shadows drawn 3 wide, the block they allow, and the shadows that block really casts. */
+function modelOf(puzzle) {
+  const rough = { size: 3, front: shrink(puzzle.front), side: shrink(puzzle.side) };
+  const cells = fullBlock(rough);
+  return { puzzle: castBy(3, cells), cells };
+}
+
+/** The smallest real puzzle with something to carve: five cubes, both shadows an L, one cube that may go. */
+const TINY = { size: 2, front: parseShadow(['#.', '##']), side: parseShadow(['#.', '##']) };
+
+/** First sketches of a small real puzzle for each weekday, Monday first. Each is the whole block its two shadows allow. */
+const WEEK = [
+  TINY,
+  { size: 2, front: parseShadow(['#.', '##']), side: parseShadow(['##', '##']) },
+  { size: 3, front: parseShadow(['...', '###', '#.#']), side: parseShadow(['...', '#..', '#..']) },
+  { size: 3, front: parseShadow(['#..', '#..', '###']), side: parseShadow(['#..', '#..', '##.']) },
+  { size: 3, front: parseShadow(['#..', '##.', '###']), side: parseShadow(['#..', '#..', '#..']) },
+  { size: 3, front: parseShadow(['###', '.#.', '.#.']), side: parseShadow(['#..', '#..', '#..']) },
+  { size: 3, front: parseShadow(['#.#', '#.#', '###']), side: parseShadow(['#..', '#..', '##.']) },
+];
+
 /** A small sculpture of three stones, used where the day's own block would be too much to take in. */
 const EMBLEM = { size: 2, front: parseShadow(['#.', '##']), side: parseShadow(['#.', '#.']) };
 
@@ -230,16 +338,34 @@ function cardScene(idea, state, night, data = {}) {
     look = night ? nightRoom(roomFor(day)) : roomFor(day);
   }
   const style = data.style || 'real';
-  const puzzle = style === 'emblem' ? EMBLEM : day === null ? daily(9) : daily(day);
-  let cells = fullBlock(puzzle);
+  let puzzle = style === 'emblem' ? EMBLEM : day === null ? daily(9) : daily(day);
+  let own = null;
+  let how = {};
+  // Board v8: pictures where the shadows on the walls are exactly the shadows of what stands there.
+  if (style === 'true1') { puzzle = { size: 1, front: [[true]], side: [[true]] }; how = { gap: 0.9, fov: 24 }; }
+  if (style === 'tiny') { puzzle = TINY; how = { gap: 0.8, fov: 24 }; }
+  if (style === 'week') { puzzle = WEEK[day % 7]; how = { gap: puzzle.size === 2 ? 0.8 : 0.9, fov: 24 }; }
+  if (style === 'model') { const m = modelOf(puzzle); puzzle = m.puzzle; own = m.cells; how = { gap: 0.9, fov: 25 }; }
+  if (style === 'yesterday') { puzzle = daily(day - 1); own = finishedCells(puzzle); }
+  if (style === 'solid') how = { solid: true };
+  let cells = own ?? fullBlock(puzzle);
   if (state === 'progress') cells = partly(puzzle, 6);
   if (state === 'done' || state === 'done-night') cells = finishedCells(puzzle);
   // The whole block before any cut: a tidy cube.
   if (style === 'raw') cells = cells.map(() => true);
   // Only the two shadows, and one stone standing for the marble.
   if (style === 'one') cells = cells.map(() => false);
-  const r = room(style === 'emblem' ? { puzzle, cells, look, night, gap: 0.8, fov: 24 } : { puzzle, cells, look, night });
+  const r = room(style === 'emblem' ? { puzzle, cells, look, night, gap: 0.8, fov: 24 } : { puzzle, cells, look, night, ...how });
   r.idea = idea;
+  if (style === 'yesterday') r.capText = "Yesterday's best: " + cells.filter(Boolean).length + ' cubes';
+  if (style === 'tiny' && idea === 'gamechip') {
+    // The front cube is tapped and chips off exactly as in the game; both shadows stay whole.
+    const c = 1 + 1 * 2;
+    r.tapped = r.stones.get(c);
+    r.tapped.material = r.material.clone();
+    r.chip = gameChip(r, r.home.get(c).clone(), 23);
+    r.length = 2.2;
+  }
   if (style === 'one') {
     const m = stone(r.material);
     const k = puzzle.size * 0.44;
@@ -308,6 +434,12 @@ function lessonScene(night) {
 
 /** Moves the pieces of an idea to where they are `t` seconds after it starts. */
 function pose(r, t, card) {
+  if (r.idea === 'gamechip' && r.chip) {
+    // Finger down: the cube lights warm. Finger up: it chips off.
+    r.tapped.material.color.copy(t >= 0.5 && t < 0.85 ? TOUCH : WHITE);
+    r.tapped.visible = t < 0.85;
+    r.chip(t - 0.85);
+  }
   if (r.idea === 'land' && r.single) {
     // It drops, gives one small bounce, and rests.
     const p = t - 0.3;
@@ -590,14 +722,56 @@ function sculptScene(kind, data) {
   return r;
 }
 
-const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0, img.dataset.break || '', img.dataset.tone || ''].join('|');
+/**
+ * Board v8: the same block of five every time (both shadows an L); "gone" is the cube that chips off.
+ * Each is checked with the game's own rule before it is drawn.
+ */
+const TRUE_ICONS = {
+  'true-front': { size: 2, stones: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], gone: [1, 1, 0] },
+  'true-right': { size: 2, stones: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1]], gone: [1, 0, 0] },
+  'true-left': { size: 2, stones: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 0, 1]], gone: [0, 1, 0] },
+  'true-flat': { size: 2, stones: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], gone: [1, 1, 0] },
+};
+
+function trueIconScene(kind, data) {
+  const spec = TRUE_ICONS[kind];
+  const size = spec.size;
+  const look = TONES[data.tone] ?? TONES.terracotta;
+  const before = new Array(size ** 3).fill(false);
+  for (const [x, y, z] of spec.stones) before[cellAt(size, x, y, z)] = true;
+  const after = before.slice();
+  const goneCell = cellAt(size, ...spec.gone);
+  before[goneCell] = true;
+  // The walls carry the shadows of what stays. The rule must allow the chip, or the picture would lie.
+  const puzzle = castBy(size, after);
+  const verdict = checkRemove(puzzle, before, goneCell);
+  if (verdict !== 'ok') console.error('icon ' + kind + ': the game would refuse this chip (' + verdict + ')');
+  const gap = 0.7;
+  const place = ([x, y, z]) => new THREE.Vector3(gap + x + 0.5, z + 0.5, gap + y + 0.5);
+  const from = place(spec.gone);
+  const moment = Number(data.moment || 0.2);
+  const away = from.clone().sub(new THREE.Vector3(gap + size / 2, size / 2, gap + size / 2)).setY(0).normalize();
+  const box = new THREE.Box3();
+  for (const s of spec.stones) box.expandByPoint(place(s));
+  box.expandByPoint(from.clone().addScaledVector(away, 0.75));
+  box.expandByScalar(0.55);
+  const aim = box.getCenter(new THREE.Vector3());
+  const reach = box.getSize(new THREE.Vector3()).length() / 2;
+  const r = room({ puzzle, cells: after, look, gap, fov: 24, bleed: true, floor: look.floor, aim, distance: (reach / Math.sin((12 * Math.PI) / 180)) * 0.94 });
+  gameChip(r, from, Number(data.seed || 23), Number(data.bold || 1))(moment);
+  r.scene.background = new THREE.Color(look.wallRight);
+  r.verdict = verdict;
+  return r;
+}
+
+const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0, img.dataset.break || '', img.dataset.tone || '', img.dataset.moment || '', img.dataset.bold || '', img.dataset.seed || ''].join('|');
 
 function drawIcon(img) {
   const night = img.dataset.night === '1';
   const mine = SCULPTURES[img.dataset.icon];
-  const r = mine ? sculptScene(img.dataset.icon, img.dataset) : iconScene(img.dataset.icon, Number(img.dataset.room || 0), night);
+  const r = TRUE_ICONS[img.dataset.icon] ? trueIconScene(img.dataset.icon, img.dataset) : mine ? sculptScene(img.dataset.icon, img.dataset) : iconScene(img.dataset.icon, Number(img.dataset.room || 0), night);
   // An icon is a full square: no see-through corners.
-  if (!mine) r.scene.background = new THREE.Color(night ? '#1c242b' : '#f7f5f0');
+  if (!mine && !TRUE_ICONS[img.dataset.icon]) r.scene.background = new THREE.Color(night ? '#1c242b' : '#f7f5f0');
   const sizePx = 512;
   drawer.setPixelRatio(1);
   drawer.setSize(sizePx, sizePx, false);
@@ -608,13 +782,26 @@ function drawIcon(img) {
   for (const same of document.querySelectorAll('img[data-icon]')) if (iconKey(same) === iconKey(img)) same.src = url;
 }
 
+/** A day's shadow as a small flat sign, to stand beside its name. */
+function drawMark(c) {
+  const p = daily(Number(c.dataset.day));
+  const shadow = p[c.dataset.mark];
+  const n = p.size, px = c.width / n;
+  const g = c.getContext('2d');
+  g.fillStyle = c.dataset.color || '#47607a';
+  for (let z = 0; z < n; z++) for (let i = 0; i < n; i++) if (shadow[z][i]) g.fillRect(Math.floor(i * px), Math.floor((n - 1 - z) * px), Math.ceil(px), Math.ceil(px));
+}
+
 function start() {
+  for (const c of document.querySelectorAll('canvas[data-mark]')) drawMark(c);
   for (const canvas of document.querySelectorAll('canvas[data-card]')) {
     const idea = canvas.dataset.card;
     const state = canvas.dataset.state || 'new';
     const night = canvas.dataset.night === '1';
     const r = idea === 'lesson' ? lessonScene(night) : cardScene(idea, state, night, canvas.dataset);
-    pictures.push({ canvas, r, card: cardHelpers(canvas), began: -1, seen: false, dirty: true });
+    const card = cardHelpers(canvas);
+    if (r.capText) card.caption(r.capText);
+    pictures.push({ canvas, r, card, began: -1, seen: false, dirty: true });
   }
   const watch = new IntersectionObserver((entries) => {
     for (const e of entries) {
