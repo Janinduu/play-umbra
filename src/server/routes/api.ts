@@ -7,6 +7,7 @@ import {
   KEEP_SECONDS,
   customBestKey,
   customKey,
+  dayKey,
   dayPostKey,
   galleryKey,
   goalKey,
@@ -100,7 +101,7 @@ function whichPlay(asked: unknown): Play {
   }
   const day = whichDay(asked);
   const { puzzle, info } = puzzleForDay(day);
-  return { key: day, puzzle, builtGoal: info.goal, day, custom: null };
+  return { key: dayKey(day), puzzle, builtGoal: info.goal, day, custom: null };
 }
 
 async function goalNow(play: Play): Promise<number> {
@@ -467,7 +468,7 @@ async function morePuzzles(userId: string, today: number, todayPost: string | un
       label: "Today's puzzle",
       sub: 'Umbra #' + (today + 1),
       url: postUrl(todayPost),
-      played: !!(await redis.get(resultKey(today, userId))),
+      played: !!(await redis.get(resultKey(dayKey(today), userId))),
     });
   }
   // The newest player-made puzzles. Ones this player has not finished come first.
@@ -540,7 +541,7 @@ api.get('/board', async (c) => {
   const monday = ref - (ref % 7);
   const week = await Promise.all(
     [0, 1, 2, 3, 4, 5, 6].map(async (i) =>
-      monday + i <= ref ? !!(await redis.get(resultKey(monday + i, userId))) : false
+      monday + i <= ref ? !!(await redis.get(resultKey(dayKey(monday + i), userId))) : false
     )
   );
   const streak = parseStreak(await redis.get(streakKey(userId)));

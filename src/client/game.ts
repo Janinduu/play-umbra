@@ -33,6 +33,7 @@ import type {
 } from '../shared/api';
 import type { Medal } from '../shared/result';
 import { medalSvg } from './medal';
+import { playSound, setSound, vary } from './sound';
 import { ordinal } from '../shared/board';
 import { mergePrefs, readPrefs, type Prefs } from '../shared/prefs';
 import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
@@ -891,6 +892,9 @@ function tryChip(cell: number): void {
     saveProgress(puzzle, history);
     paintShadows();
     popCube(cell);
+    // A pebble's knock, and a little gravel falling after it.
+    playSound('chip', { rate: vary() });
+    playSound('crumbs', { gain: 0.3, rate: vary(0.1), wait: 0.04, cut: 0.9 });
     bumpCounter();
     cheer();
     trackChip((startCubes - countCubes(sculpture)) / Math.max(1, startCubes - play.goal));
@@ -908,6 +912,7 @@ function tryChip(cell: number): void {
       preview,
     });
     run = 0;
+    playSound('refuse', { gain: 0.7 });
     say('A shadow needs this cube.', false, 'no');
   } else if (result === 'falls-apart') {
     const loose = looseAfterRemove(size, sculpture, cell);
@@ -919,6 +924,7 @@ function tryChip(cell: number): void {
       preview: null,
     });
     run = 0;
+    playSound('refuse', { gain: 0.7 });
     say('It would fall apart.', false, 'no');
   }
 }
@@ -1167,6 +1173,7 @@ undoButton.addEventListener('click', () => {
   lastMove = performance.now();
   hideNudge();
   sculpture[cell] = true;
+  playSound('undo', { gain: 0.6, rate: vary(0.05) });
   saveProgress(puzzle, history);
   refusal = null;
   run = 0;
@@ -1354,7 +1361,8 @@ function openMoment(result: PlayerResult): void {
   resultSheet.hidden = false;
   // The picture ends exactly where the card begins, whatever the card's height is.
   makeRoom(resultSheet);
-  // The paper bursts once, at the moment of finishing.
+  // A tapped glass for every finish. The paper bursts once, at the moment of finishing.
+  playSound('finish', { gain: 0.7 });
   celebrate(result.medal);
   turning = true;
   lastTouch = performance.now();
@@ -1819,6 +1827,7 @@ function celebrate(medal: Medal): void {
   if (medal !== 'gold') return;
   if (reduceMotion) {
     buzz(30);
+    playSound('gold', { gain: 0.5, wait: 0.25 });
     return;
   }
   const paper = byId('confetti') as HTMLCanvasElement;
@@ -1884,6 +1893,7 @@ function celebrate(medal: Medal): void {
       if (!pop.heard) {
         pop.heard = true;
         buzz(pop.push > 1.2 ? 40 : 22);
+        playSound('gold', { gain: pop.push > 1.2 ? 0.6 : 0.4, rate: vary(0.12) });
       }
       // The pop itself: a ring of light that opens and is gone in a blink.
       if (t < 260) {
@@ -2013,6 +2023,10 @@ function applyPrefs(): void {
   document.body.classList.toggle('calm', reduceMotion);
   byId('set-motion').setAttribute('aria-checked', String(reduceMotion));
   byId('set-nudges').setAttribute('aria-checked', String(prefs.nudges !== false));
+  byId('set-sound').setAttribute('aria-checked', String(prefs.sound === true));
+  byId('sound-toggle').setAttribute('aria-pressed', String(prefs.sound === true));
+  byId('sound-toggle').setAttribute('aria-label', prefs.sound === true ? 'Sound is on. Tap to switch it off.' : 'Sound is off. Tap to switch it on.');
+  setSound(prefs.sound === true);
   for (const button of byId('set-gallery').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.gallery === (prefs.gallery ?? 'auto')));
   }
@@ -2041,6 +2055,15 @@ byId('set-gallery').addEventListener('click', (e) => {
   const choice = (e.target as HTMLElement).closest('button')?.dataset.gallery;
   if (choice === 'auto' || choice === 'day' || choice === 'night') savePrefs({ gallery: choice });
 });
+// Sound: the speaker beside the gear, and the same switch in the settings.
+for (const id of ['sound-toggle', 'set-sound']) {
+  byId(id).addEventListener('click', () => {
+    const next = prefs.sound !== true;
+    savePrefs({ sound: next });
+    // One knock, so the player hears at once what "on" sounds like (it comes a moment later the very first time).
+    if (next) window.setTimeout(() => playSound('chip'), 450);
+  });
+}
 byId('set-nudges').addEventListener('click', () => {
   const on = prefs.nudges !== false;
   savePrefs({ nudges: !on });

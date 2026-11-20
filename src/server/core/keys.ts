@@ -11,6 +11,13 @@ export const keepUntil = (): Date => new Date(Date.now() + KEEP_SECONDS * 1000);
  */
 export type Key = number | string;
 export const customKey = (id: number): Key => 'c' + id;
+/**
+ * The puzzles from day 7 on were built anew on 20 Nov 2026 (the weekday levels). Their stored
+ * things are filed under a new name, so nothing a test left behind under an old puzzle of the
+ * same day can ever show up. The first seven days keep their plain number.
+ */
+export const REBUILT_FROM_DAY = 7;
+export const dayKey = (day: number): Key => (day < REBUILT_FROM_DAY ? day : 'n' + day);
 
 // ----- Per puzzle -----
 

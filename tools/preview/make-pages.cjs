@@ -26,11 +26,13 @@ function stub(mode, day) {
     window.__mode = ${JSON.stringify(mode)};
     const kept = [1,4,5,6,8,15,16,17,26];
     const mine = { cubes: 11, medal: 'silver', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26,7,3] };
+    const realFetch = window.fetch.bind(window);
     window.fetch = async (u, init) => {
       const j = (o) => ({ ok: true, json: async () => o });
       const s = String(u);
       const m = window.__mode;
-      if (!s.includes('/api/')) return j({});
+      // Files (sounds, the game's own files) come from the preview folder as usual; only the server is made up.
+      if (!s.includes('/api/')) return realFetch(u, init);
       if (m === 'offline') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
       if (s.includes('/api/today')) {
         if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0, prefs: window.__met ? { met: true } : undefined });
@@ -172,6 +174,10 @@ add('all', 'splash-continue', head(splash, 'new', 1).replace('<head>', '<head><s
 
 // The seven rooms of the week, each on the play screen.
 for (let d = 0; d < 7; d++) add('all', 'room-' + d, head(game, 'new', d), 393, 621);
+
+// The second week, where each weekday has its level: a medium Monday, a hard Wednesday,
+// a hard Thursday on the big block, and the biggest very hard Saturday (67 cubes).
+for (const d of [7, 9, 10, 19]) add('all', 'level-' + d, head(game, 'new', d), 393, 621);
 
 // The board (a finished post opens here), with every row, and with nobody else yet.
 add('all', 'board', head(game, 'done', 0), 393, 900);

@@ -1644,6 +1644,16 @@ body.viewing #stage,
   height: 30px;
 }
 
+/* The speaker: waves while sound is on, a small cross while it is off. */
+.sound[aria-pressed='true'] .sound-off,
+.sound[aria-pressed='false'] .sound-waves {
+  display: none;
+}
+
+.sound[aria-pressed='false'] {
+  color: var(--soft);
+}
+
 .round.small svg {
   width: 16px;
   height: 16px;

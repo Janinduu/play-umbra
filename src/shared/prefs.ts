@@ -7,6 +7,8 @@ export type Prefs = {
   nudges?: boolean;
   /** Which gallery: follow the phone ('auto'), or always 'day' or 'night'. */
   gallery?: 'auto' | 'day' | 'night';
+  /** True switches the sounds on. They are off until the player asks for them. */
+  sound?: boolean;
   /** True once the player has chipped their first cube ever: no more first-time help. */
   met?: boolean;
 };
@@ -27,6 +29,7 @@ export function readPrefs(raw: unknown): Prefs {
   if (d.motion === 'less' || d.motion === 'full') out.motion = d.motion;
   if (typeof d.nudges === 'boolean') out.nudges = d.nudges;
   if (d.gallery === 'auto' || d.gallery === 'day' || d.gallery === 'night') out.gallery = d.gallery;
+  if (typeof d.sound === 'boolean') out.sound = d.sound;
   if (d.met === true) out.met = true;
   return out;
 }

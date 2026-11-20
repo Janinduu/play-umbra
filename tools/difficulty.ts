@@ -27,6 +27,17 @@ export type Difficulty = {
   level: Level;
 };
 
+/**
+ * The level of a puzzle, from how far above the best answer careless play ends on average:
+ * under 1 cube it is too easy to be a daily puzzle, 1 to 2 is medium, 2 to 3.5 hard, more very hard.
+ */
+export function levelOf(above: number): Level {
+  if (above < 1) return 'too easy';
+  if (above < 2) return 'medium';
+  if (above < 3.5) return 'hard';
+  return 'very hard';
+}
+
 /** How many careless plays we watch for each puzzle. */
 const PLAYS = 200;
 
@@ -44,5 +55,5 @@ export function difficultyOf(frontRows: string[], sideRows: string[]): Difficult
   const reach = ends.filter((e) => e <= best).length / ends.length;
   const trophy = ends.filter((e) => e <= best + 3).length / ends.length;
   const score = above;
-  return { puzzle, start, best, above, reach, trophy, score, level: 'medium' };
+  return { puzzle, start, best, above, reach, trophy, score, level: levelOf(above) };
 }

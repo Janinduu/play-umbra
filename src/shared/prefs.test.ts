@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import { mergePrefs, readPrefs } from './prefs.ts';
 
 test('settings keep only the known choices', () => {
-  assert.deepEqual(readPrefs({ motion: 'less', nudges: false, gallery: 'night', met: true }), {
+  assert.deepEqual(readPrefs({ motion: 'less', nudges: false, gallery: 'night', sound: true, met: true }), {
     motion: 'less',
     nudges: false,
     gallery: 'night',
+    sound: true,
     met: true,
   });
+  // Sound is a plain yes or no. Anything else leaves it off.
+  assert.deepEqual(readPrefs({ sound: 'loud' }), {});
+  assert.deepEqual(readPrefs({ sound: false }), { sound: false });
   // Anything else is dropped: no free text, no unknown keys.
   assert.deepEqual(readPrefs({ motion: 'wild', nudges: 'yes', gallery: 'pink', met: 'x', note: 'hello' }), {});
   assert.deepEqual(readPrefs('{"gallery":"day","extra":1}'), { gallery: 'day' });

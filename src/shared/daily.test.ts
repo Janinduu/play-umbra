@@ -43,3 +43,38 @@ test('dates and post titles follow the calendar, in UTC', () => {
   assert.equal(dateLabel(15), 'Tue 1 Dec');
   assert.equal(postTitle(1), 'Umbra #2 · House & Tree');
 });
+
+test('the first week stays exactly as it was played while testing', () => {
+  const names = DAILY_PUZZLES.slice(0, 7).map((p) => p.frontName + ' & ' + p.sideName);
+  assert.deepEqual(names, [
+    'Boot & Corner',
+    'House & Tree',
+    'Cup & Goblet',
+    'Window & Steps',
+    'Umbrella & Hourglass',
+    'Trophy & Key',
+    'Bottle & Rocket',
+  ]);
+});
+
+test('from the second week on, the week gets harder from Monday to Sunday', () => {
+  // Monday first. What each weekday asks for (tools/build-puzzles.ts).
+  const week: [number, string[]][] = [
+    [4, ['medium']],
+    [4, ['medium']],
+    [4, ['hard', 'very hard']],
+    [5, ['hard']],
+    [5, ['hard']],
+    [5, ['very hard']],
+    [5, ['very hard']],
+  ];
+  for (let day = 7; day < DAILY_PUZZLES.length; day++) {
+    const p = DAILY_PUZZLES[day];
+    const [size, levels] = week[day % 7] as [number, string[]];
+    assert.ok(p, 'day ' + day);
+    assert.equal(p.size, size, 'size, day ' + day);
+    assert.ok(levels.includes(p.level), 'level ' + p.level + ', day ' + day);
+    // The weekend's block is big, but never a wall of cubes.
+    if (day % 7 >= 5) assert.ok(p.start <= 70, 'block of at most 70 cubes, day ' + day);
+  }
+});
