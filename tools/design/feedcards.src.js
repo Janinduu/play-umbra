@@ -197,14 +197,37 @@ function lookFor(state, night) {
   return { day, look: night ? nightRoom(base) : base };
 }
 
-function cardScene(idea, state, night) {
-  const { day, look } = lookFor(state, night);
-  const puzzle = day === null ? daily(9) : daily(day);
+/** A small sculpture of three stones, used where the day's own block would be too much to take in. */
+const EMBLEM = { size: 2, front: parseShadow(['#.', '##']), side: parseShadow(['#.', '#.']) };
+
+function cardScene(idea, state, night, data = {}) {
+  let { day, look } = lookFor(state, night);
+  if (data.day !== undefined) {
+    day = Number(data.day);
+    look = night ? nightRoom(roomFor(day)) : roomFor(day);
+  }
+  const style = data.style || 'real';
+  const puzzle = style === 'emblem' ? EMBLEM : day === null ? daily(9) : daily(day);
   let cells = fullBlock(puzzle);
   if (state === 'progress') cells = partly(puzzle, 6);
   if (state === 'done' || state === 'done-night') cells = finishedCells(puzzle);
-  const r = room({ puzzle, cells, look, night });
+  // The whole block before any cut: a tidy cube.
+  if (style === 'raw') cells = cells.map(() => true);
+  // Only the two shadows, and one stone standing for the marble.
+  if (style === 'one') cells = cells.map(() => false);
+  const r = room(style === 'emblem' ? { puzzle, cells, look, night, gap: 0.8, fov: 24 } : { puzzle, cells, look, night });
   r.idea = idea;
+  if (style === 'one') {
+    const m = stone(r.material);
+    const k = puzzle.size * 0.44;
+    m.scale.setScalar(k);
+    m.position.set(r.gap + puzzle.size / 2, (k * S) / 2, r.gap + puzzle.size / 2);
+    m.rotation.y = 0.28;
+    r.scene.add(m);
+    r.single = m;
+    r.singleY = m.position.y;
+    if (idea === 'land') r.length = 1.5;
+  }
   if (idea === 'chip') {
     r.target = nearest(r, 'ok');
     const m = r.stones.get(r.target);
@@ -219,7 +242,7 @@ function cardScene(idea, state, night) {
     r.length = 3.2;
   }
   if (idea === 'build') {
-    r.order = [...r.stones.keys()].sort((a, b) => a - b);
+    r.order = [...r.stones.keys()].sort((x, y) => x - y);
     r.length = 0.5 + r.order.length * 0.055 + 1.2;
   }
   return r;
@@ -240,6 +263,16 @@ function lessonScene(night) {
 
 /** Moves the pieces of an idea to where they are `t` seconds after it starts. */
 function pose(r, t, card) {
+  if (r.idea === 'land' && r.single) {
+    // It drops, gives one small bounce, and rests.
+    const p = t - 0.3;
+    let up = 0;
+    if (p < 0) up = 5;
+    else if (p < 0.42) up = 5 * (1 - (p / 0.42) * (p / 0.42));
+    else if (p < 0.72) { const q = (p - 0.42) / 0.3; up = 0.5 * 4 * q * (1 - q); }
+    r.single.visible = p >= 0;
+    r.single.position.y = r.singleY + up;
+  }
   if (r.idea === 'chip') {
     const m = r.stones.get(r.target);
     const home = r.home.get(r.target);
@@ -259,7 +292,6 @@ function pose(r, t, card) {
       c.scale.setScalar(0.12 * (1 - p));
       c.rotation.set(p * 6, p * 4, 0);
     });
-    card.caption(t < 0.5 ? '' : t < 2.4 ? 'Tap. Chip. Keep both shadows.' : '');
   }
   if (r.idea === 'build') {
     r.order.forEach((c, k) => {
@@ -337,41 +369,57 @@ function cardHelpers(canvas) {
   };
 }
 
-// ----- Icons: drawn once, square -----
-function iconScene(kind) {
-  const night = kind === 'corner-night';
-  if (kind === 'stone') {
-    const puzzle = { size: 1, front: [[true]], side: [[true]] };
-    const look = roomFor(0);
-    const r = room({ puzzle, cells: [true], look, walls: false, gap: 0.6, fov: 22, aim: new THREE.Vector3(1.1, 0.4, 1.1), distance: 9 });
-    r.lamp.position.set(-2.5, 2.4, -0.8);
-    r.lamp.target.position.set(1.1, 0, 1.1);
-    r.scene.background = new THREE.Color(look.wallLeft);
-    r.scene.children.find((o) => o.isMesh && o.geometry.type === 'PlaneGeometry').material.color.set(look.wallLeft);
-    return r;
+// ----- Icons: drawn once, square. Every one is a small sculpture, so it still reads when tiny. -----
+const cellAt = (size, x, y, z) => x + y * size + z * size * size;
+const ICONS = {
+  // Three stones in an L, and a fourth just chipped off above them.
+  'l-chip': { front: ['#.', '##'], side: ['#.', '#.'], extra: 'chip' },
+  // A small block of eight with one stone breaking away.
+  bite: { front: ['##', '##'], side: ['##', '##'], extra: 'bite' },
+  // The letter U in marble, and its shadow.
+  'letter-u': { front: ['#.#', '#.#', '###'], side: ['#..', '#..', '#..'] },
+  // Three steps seen nearly from the front: the stones and the shadow they must keep.
+  steps: { front: ['.#', '##'], side: ['#.', '#.'], dir: [0.3, 0.5, 1] },
+  // A small block with one stone lit warm: the moment of the tap.
+  glow: { front: ['##', '##'], side: ['##', '##'], extra: 'glow' },
+};
+
+function iconScene(kind, day, night) {
+  const spec = ICONS[kind] ?? ICONS['l-chip'];
+  const puzzle = { size: spec.front.length, front: parseShadow(spec.front), side: parseShadow(spec.side) };
+  const look = night ? nightRoom(roomFor(day)) : roomFor(day);
+  const size = puzzle.size;
+  const gap = size === 3 ? 0.9 : 0.7;
+  // Close in on the stones: at icon size the sculpture must fill the picture.
+  const r = room({ puzzle, cells: fullBlock(puzzle), look, night, gap, fov: 24, dir: spec.dir ? new THREE.Vector3(...spec.dir) : undefined,
+    aim: new THREE.Vector3(gap + size * 0.42, size * 0.5, gap + size * 0.42), distance: (size + gap + 0.9) * 2.55 });
+  if (spec.extra === 'chip') {
+    const m = stone(r.material);
+    m.position.set(r.gap + 1.5 + 0.7, 1.5 + 0.8, r.gap + 0.5 + 0.7);
+    m.rotation.set(0.4, 0.55, -0.25);
+    m.scale.setScalar(0.9);
+    r.scene.add(m);
   }
-  const puzzle = kind === 'small' ? { size: 2, front: parseShadow(['#.', '##']), side: parseShadow(['.#', '##']) } : daily(7);
-  let cells = fullBlock(puzzle);
-  if (kind === 'small') {
-    cells = cells.slice();
+  const corner = r.stones.get(cellAt(size, 1, 1, 1));
+  if (spec.extra === 'bite' && corner) {
+    corner.position.add(new THREE.Vector3(0.55, 0.6, 0.55));
+    corner.rotation.set(0.4, 0.5, -0.25);
+    corner.scale.setScalar(0.9);
   }
-  const look = night ? nightRoom(roomFor(0)) : roomFor(0);
-  const r = room({ puzzle, cells, look, night, gap: kind === 'small' ? 0.6 : 0.8, fov: 24 });
-  if (kind !== 'small') {
-    // One corner chipped: the top cube nearest the viewer hangs in the air, just broken off.
-    const c = nearest(r, 'ok');
-    const m = r.stones.get(c);
-    m.position.add(new THREE.Vector3(0.55, 0.75, 0.55));
-    m.rotation.set(0.35, 0.5, -0.2);
-    m.scale.setScalar(0.92);
+  if (spec.extra === 'glow' && corner) {
+    corner.material = r.material.clone();
+    corner.material.color.copy(TOUCH);
   }
   return r;
 }
 
+const iconKey = (img) => [img.dataset.icon, img.dataset.room || 0, img.dataset.night || 0].join('|');
+
 function drawIcon(img) {
-  const r = iconScene(img.dataset.icon);
-  // An icon is a full square: the room's own colour behind everything, no see-through corners.
-  if (!r.scene.background) r.scene.background = new THREE.Color(img.dataset.icon === 'corner-night' ? '#1c242b' : '#f7f5f0');
+  const night = img.dataset.night === '1';
+  const r = iconScene(img.dataset.icon, Number(img.dataset.room || 0), night);
+  // An icon is a full square: the page's own colour behind everything, no see-through corners.
+  r.scene.background = new THREE.Color(night ? '#1c242b' : '#f7f5f0');
   const sizePx = 512;
   drawer.setPixelRatio(1);
   drawer.setSize(sizePx, sizePx, false);
@@ -379,7 +427,7 @@ function drawIcon(img) {
   r.camera.updateProjectionMatrix();
   drawer.render(r.scene, r.camera);
   const url = drawer.domElement.toDataURL('image/png');
-  for (const same of document.querySelectorAll('img[data-icon="' + img.dataset.icon + '"]')) same.src = url;
+  for (const same of document.querySelectorAll('img[data-icon]')) if (iconKey(same) === iconKey(img)) same.src = url;
 }
 
 function start() {
@@ -387,7 +435,7 @@ function start() {
     const idea = canvas.dataset.card;
     const state = canvas.dataset.state || 'new';
     const night = canvas.dataset.night === '1';
-    const r = idea === 'lesson' ? lessonScene(night) : cardScene(idea, state, night);
+    const r = idea === 'lesson' ? lessonScene(night) : cardScene(idea, state, night, canvas.dataset);
     pictures.push({ canvas, r, card: cardHelpers(canvas), began: -1, seen: false, dirty: true });
   }
   const watch = new IntersectionObserver((entries) => {
@@ -402,8 +450,8 @@ function start() {
   for (const p of pictures) watch.observe(p.canvas);
   const done = new Set();
   for (const img of document.querySelectorAll('img[data-icon]')) {
-    if (done.has(img.dataset.icon)) continue;
-    done.add(img.dataset.icon);
+    if (done.has(iconKey(img))) continue;
+    done.add(iconKey(img));
     drawIcon(img);
   }
   const frame = (now) => {
