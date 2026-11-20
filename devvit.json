@@ -60,6 +60,9 @@
     "build": "vite build",
     "dev": "vite build --watch"
   },
+  "marketingAssets": {
+    "icon": "assets/icon.png"
+  },
   "dev": {
     "subreddit": "play_umbra_dev"
   }

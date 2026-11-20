@@ -98,7 +98,7 @@ const PLAY = `<script>
 
 const game = fs.readFileSync(path.join(dist, 'game.html'), 'utf8');
 const splash = fs.readFileSync(path.join(dist, 'splash.html'), 'utf8');
-const frames = { all: [], odd: [] };
+const frames = { all: [], odd: [], cards: [] };
 function add(sheet, name, html, w, h) {
   fs.writeFileSync(path.join(out, name + '.html'), html);
   frames[sheet].push(
@@ -108,9 +108,26 @@ function add(sheet, name, html, w, h) {
 const head = (html, mode, day) => html.replace('<head>', '<head>' + stub(mode, day));
 const tail = (html, extra) => html.replace('</body>', extra + '</body>');
 
+// The feed card in every situation (the sheet "cards.html"). A card only counts as "today's" when the
+// clock says so, so each of these pages sets its own clock: noon of the day it shows.
+const FIRST_DAY = Date.UTC(2026, 10, 16); // the same as FIRST_DAY_UTC in src/shared/daily.ts
+const onDay = (html, day) => html.replace('<head>', '<head><script>Date.now = () => ' + (FIRST_DAY + (day + 0.5) * 86400000) + '</script>');
+const keep = (html) => html.replace('<head>', '<head><script>window.__keepProgress=true</script>');
+add('cards', 'card-first', onDay(head(splash, 'new', 2), 2), 360, 512);
+add('cards', 'card-busy', onDay(head(splash, 'busy', 2), 2), 360, 512);
+add('cards', 'card-guest', onDay(head(splash, 'guest', 2), 2), 360, 512);
+// "Continue" shows the work left by the page "resume" (open that one first).
+add('cards', 'card-continue', keep(onDay(head(splash, 'new', 1), 1)), 360, 512);
+add('cards', 'card-done', onDay(head(splash, 'done', 0), 0), 360, 512);
+add('cards', 'card-archive', onDay(head(splash, 'busy', 0), 4), 360, 512);
+add('cards', 'card-sunday', onDay(head(splash, 'busy', 6), 6), 360, 512);
+add('cards', 'card-narrow', onDay(head(splash, 'busy', 3), 3), 288, 512);
+add('cards', 'card-wide', onDay(head(splash, 'busy', 4), 4), 880, 512);
+add('cards', 'card-short', onDay(head(splash, 'done', 5), 5), 360, 290);
+
 // The usual screens.
-add('all', 'splash-new', head(splash, 'new', 2), 360, 510);
-add('all', 'splash-done', head(splash, 'done', 0), 360, 510);
+add('all', 'splash-new', onDay(head(splash, 'new', 2), 2), 360, 510);
+add('all', 'splash-done', onDay(head(splash, 'done', 0), 0), 360, 510);
 add('all', 'game-play', head(game, 'new', 1), 393, 621);
 // The loading cover on its own: the game's own file never runs, so the cover stays and the stones keep falling.
 add('all', 'loading', game.replace(/<script type="module"[^>]*><\/script>/, ''), 393, 621);

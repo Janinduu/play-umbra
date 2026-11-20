@@ -426,11 +426,11 @@ body.finished .next {
   line-height: 1;
 }
 
-/* The trophy: a tiny cup, drawn with plain shapes. It pops in, then keeps a soft shine. */
+/* The trophy: a medal, a star on a ribbon (its drawing and colours: medal.ts and theme.css). It pops in. */
 .trophy {
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 55px;
   animation: trophy-in 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 
@@ -442,59 +442,8 @@ body.finished .next {
   animation: trophy-bob 3.4s ease-in-out 700ms infinite;
 }
 
-.trophy.gold {
-  --cup: #f2c14e;
-  --cup-dark: #c08a22;
-  --cup-light: #ffe7a6;
-}
-
-.trophy.silver {
-  --cup: #d9dee2;
-  --cup-dark: #97a3ab;
-  --cup-light: #ffffff;
-}
-
-.trophy.bronze {
-  --cup: #cc8d57;
-  --cup-dark: #93582b;
-  --cup-light: #ecbf96;
-}
-
 .trophy.none {
   display: none;
-}
-
-.trophy .cup {
-  fill: var(--cup);
-}
-
-.trophy .cup-dark {
-  fill: var(--cup-dark);
-}
-
-.trophy .cup-light {
-  fill: var(--cup-light);
-}
-
-.trophy .cup-dark-line {
-  fill: none;
-  stroke: var(--cup-dark);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-}
-
-/* The side of the cup that is turned away from the light, and a glint on the side that faces it. */
-.trophy .cup-shade {
-  fill: var(--cup-dark);
-  opacity: 0.42;
-}
-
-.trophy .cup-glint {
-  fill: none;
-  stroke: var(--cup-light);
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  opacity: 0.9;
 }
 
 .line-stone {
@@ -502,14 +451,6 @@ body.finished .next {
   align-self: center;
   width: 22px;
   height: 22px;
-}
-
-/* A band of light that crosses the cup now and then. */
-.trophy-shine {
-  fill: #ffffff;
-  opacity: 0.55;
-  transform: translateX(0) skewX(-20deg);
-  animation: trophy-shine 3.4s ease-in-out 900ms infinite;
 }
 
 .trophy-twinkle {
@@ -541,17 +482,6 @@ body.finished .next {
   }
 }
 
-@keyframes trophy-shine {
-  0%,
-  50% {
-    transform: translateX(0) skewX(-20deg);
-  }
-  80%,
-  100% {
-    transform: translateX(86px) skewX(-20deg);
-  }
-}
-
 @keyframes trophy-twinkle {
   0%,
   62%,
@@ -579,7 +509,6 @@ body.finished .next {
   .sheet,
   .trophy,
   .trophy svg,
-  .trophy-shine,
   .trophy-twinkle {
     animation: none;
   }
@@ -949,7 +878,7 @@ body.moment .result-row {
 
 body.moment .trophy {
   width: 64px;
-  height: 64px;
+  height: 80px;
 }
 
 body.moment .result .sheet-title {
@@ -1068,7 +997,7 @@ body.moment .result .sheet-line {
 /* A small trophy that stands still: in a row, a headline, the pop-up. */
 .trophy.still {
   width: 20px;
-  height: 20px;
+  height: 25px;
   animation: none;
 }
 
@@ -1078,7 +1007,7 @@ body.moment .result .sheet-line {
 
 .viewer .trophy.still {
   width: 30px;
-  height: 30px;
+  height: 37px;
 }
 
 /* In a row an empty place keeps the numbers in line. */

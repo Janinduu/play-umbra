@@ -10,14 +10,23 @@
   <body>
     <main class="card">
       <p class="day" id="day"></p>
-      <!-- Today's puzzle as a small model: the block in its corner, with both shadows on the walls. -->
+      <!-- Only on a post from an earlier day. -->
+      <p class="tag" id="tag" hidden>Archive</p>
+      <!-- The game in one picture: a little puzzle of five stones in a corner, with the two shadows
+           it really casts. The room is flat paint in the day's colours; the stones are pictures. -->
       <div class="stage" aria-hidden="true">
         <svg id="room" xmlns="http://www.w3.org/2000/svg"></svg>
+        <canvas id="stones"></canvas>
       </div>
       <h1 class="name">Umbra</h1>
-      <p class="shadows" id="shadows"></p>
+      <!-- The names of this puzzle's two shadows, with the shadows themselves as small signs. -->
+      <p class="shadows">
+        <svg class="sign" id="sign-front" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+        <span id="shadows"></span>
+        <svg class="sign" id="sign-side" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+      </p>
       <button class="play" id="start-button" type="button">Play</button>
-      <p class="status" id="status">Chip the marble. Keep both shadows.</p>
+      <p class="status" id="status"></p>
     </main>
     <script type="module" src="splash.ts" defer></script>
   </body>

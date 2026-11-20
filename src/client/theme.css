@@ -50,6 +50,23 @@
   --gold-tint: #fff8e5;
   --gold-line: #ffe08a;
 
+  /* The medals: the star, its darker side, the band of light that passes over it, and its
+     edge and number. The ribbon wears the colour of the day's room (each page sets it). */
+  --medal-gold: #f8cf4a;
+  --medal-gold-deep: #e0a51c;
+  --medal-gold-light: #fff2b8;
+  --medal-gold-ink: #8a5f06;
+  --medal-silver: #dfe3e6;
+  --medal-silver-deep: #a9b1b7;
+  --medal-silver-light: #ffffff;
+  --medal-silver-ink: #59636b;
+  --medal-bronze: #e9a46c;
+  --medal-bronze-deep: #b8693a;
+  --medal-bronze-light: #ffd9b5;
+  --medal-bronze-ink: #6e3b18;
+  --ribbon: #4d4a45;
+  --ribbon-stripe: #ffffff;
+
   /* The small cubes of the week that are not won yet. */
   --cube-top: #ffffff;
   --cube-left: #f3f0ea;
@@ -125,4 +142,91 @@
   --cube-edge: #4a5965;
   --warn: #ff9a70;
   --warn-tint: #3a2620;
+}
+
+/* ----- The medal: a star on a striped ribbon (drawn in medal.ts) ----- */
+.medal {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.medal.gold {
+  --m: var(--medal-gold);
+  --m-deep: var(--medal-gold-deep);
+  --m-light: var(--medal-gold-light);
+  --m-ink: var(--medal-gold-ink);
+}
+
+.medal.silver {
+  --m: var(--medal-silver);
+  --m-deep: var(--medal-silver-deep);
+  --m-light: var(--medal-silver-light);
+  --m-ink: var(--medal-silver-ink);
+}
+
+.medal.bronze {
+  --m: var(--medal-bronze);
+  --m-deep: var(--medal-bronze-deep);
+  --m-light: var(--medal-bronze-light);
+  --m-ink: var(--medal-bronze-ink);
+}
+
+.medal-ribbon {
+  fill: var(--ribbon);
+}
+
+.medal-stripe {
+  fill: var(--ribbon-stripe);
+  opacity: 0.85;
+}
+
+.medal-deep {
+  fill: var(--m-deep);
+}
+
+.medal-star {
+  fill: var(--m);
+  stroke: var(--m-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* The half of the star that is turned away from the light. */
+.medal-side {
+  fill: var(--m-deep);
+  opacity: 0.45;
+}
+
+.medal-number {
+  fill: var(--m-ink);
+  font-family: var(--font);
+  font-size: 26px;
+  font-weight: 900;
+}
+
+/* A band of light that passes over the star from time to time. */
+.medal-glint {
+  fill: var(--m-light);
+  opacity: 0.7;
+  transform: translateX(-60px);
+  animation: medal-glint 5s ease-in-out 1.2s infinite;
+}
+
+@keyframes medal-glint {
+  0%,
+  70% {
+    transform: translateX(-60px);
+  }
+  88%,
+  100% {
+    transform: translateX(60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .medal-glint {
+    animation: none;
+  }
 }

@@ -134,6 +134,7 @@ function room(opts) {
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(far / 2, 0, far / 2);
   scene.add(floor);
+  const paints = [floor];
   const catcher = new THREE.Mesh(new THREE.PlaneGeometry(far, far), new THREE.ShadowMaterial({ color: night ? 0x1d140d : 0x4b5246, opacity: night ? 0.45 : 0.3 }));
   catcher.rotation.x = -Math.PI / 2;
   catcher.position.set(far / 2, 0.003, far / 2);
@@ -149,6 +150,7 @@ function room(opts) {
     side.position.set(0, tall / 2, far / 2);
     side.receiveShadow = true;
     scene.add(back, side);
+    paints.push(back, side);
     // The two shadows, painted on: a deeper tone of the wall.
     const deep = paint(look.deep);
     const cell = new THREE.PlaneGeometry(1, 1);
@@ -190,7 +192,8 @@ function room(opts) {
   const dir = opts.dir ?? new THREE.Vector3(1, 0.86, 1);
   camera.position.copy(aim).add(dir.clone().normalize().multiplyScalar(opts.distance ?? span * 3.45));
   camera.lookAt(aim);
-  return { scene, camera, stones, home, material, size, gap, lamp, lampOff, middle, marks, puzzle, cells };
+  for (const m of marks) paints.push(m.mesh);
+  return { scene, camera, stones, home, material, size, gap, lamp, lampOff, middle, marks, puzzle, cells, paints, span, H };
 }
 
 /** Which cube a viewer sees best: the one nearest the camera that the rule allows (or refuses). */
@@ -966,7 +969,122 @@ function start() {
   requestAnimationFrame(frame);
 }
 
+/** Waits until the marble photo is in. */
+const marbleReady = () => new Promise((done) => {
+  marbleTexture(() => {});
+  const look = () => {
+    if (marble.image.complete && marble.image.naturalWidth) { marble.needsUpdate = true; done(); } else setTimeout(look, 30);
+  };
+  look();
+});
+
+/**
+ * The game's feed card, made into files. The room itself (walls, floor, painted shadows) is flat paint, so
+ * the game draws it itself in each day's colours; this returns where its corners lie in the picture. The
+ * stones and the shadow they throw on the floor come out as see-through pictures: one at rest after the
+ * chip (four stones), and a strip of the moments while the fifth stone breaks off (the first is "before").
+ */
+async function exportCard({ night = false, w = 640, h = 600, fps = 30, quality = 0.9 } = {}) {
+  await marbleReady();
+  const r = cardScene('chip-break', 'new', night, { style: 'tiny', fit: 'whole', broken: 'both', day: 2 });
+  r.camera.aspect = w / h;
+  r.camera.updateProjectionMatrix();
+  r.camera.updateMatrixWorld();
+  const at = (x, y, z) => {
+    const v = new THREE.Vector3(x, y, z).project(r.camera);
+    return [Math.round(((v.x + 1) / 2) * w * 10) / 10, Math.round(((1 - v.y) / 2) * h * 10) / 10];
+  };
+  const { span, H, gap, size, puzzle } = r;
+  const shapes = {
+    floor: [at(0, 0, 0), at(span, 0, 0), at(span, 0, span), at(0, 0, span)],
+    back: [at(0, 0, 0), at(span, 0, 0), at(span, H, 0), at(0, H, 0)],
+    side: [at(0, 0, 0), at(0, 0, span), at(0, H, span), at(0, H, 0)],
+    frontMarks: [],
+    sideMarks: [],
+  };
+  for (let z = 0; z < size; z++)
+    for (let i = 0; i < size; i++) {
+      if (puzzle.front[z][i]) shapes.frontMarks.push([at(gap + i, z, 0), at(gap + i + 1, z, 0), at(gap + i + 1, z + 1, 0), at(gap + i, z + 1, 0)]);
+      if (puzzle.side[z][i]) shapes.sideMarks.push([at(0, z, gap + i), at(0, z, gap + i + 1), at(0, z + 1, gap + i + 1), at(0, z + 1, gap + i)]);
+    }
+  for (const m of r.paints) m.visible = false;
+  drawer.setPixelRatio(1);
+  drawer.setSize(w, h, false);
+  drawer.setClearColor(0x000000, 0);
+  const none = { caption() {}, finger() {} };
+  const shoot = (t) => {
+    pose(r, t, none);
+    drawer.render(r.scene, r.camera);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d', { willReadFrequently: true }).drawImage(drawer.domElement, 0, 0);
+    return c;
+  };
+  shoot(0); // the first picture warms the shadows up
+  const after = shoot(99);
+  const count = Math.ceil(0.63 * fps) + 1;
+  const frames = [shoot(0)];
+  for (let k = 1; k < count; k++) frames.push(shoot(0.85 + k / fps));
+  // The part of the picture that ever differs from the picture at rest.
+  const rest = after.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (const f of frames) {
+    const d = f.getContext('2d').getImageData(0, 0, w, h).data;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (Math.abs(d[i] - rest[i]) + Math.abs(d[i + 1] - rest[i + 1]) + Math.abs(d[i + 2] - rest[i + 2]) + Math.abs(d[i + 3] - rest[i + 3]) > 6) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+  }
+  x0 = Math.max(0, x0 - 3); y0 = Math.max(0, y0 - 3); x1 = Math.min(w - 1, x1 + 3); y1 = Math.min(h - 1, y1 + 3);
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const cols = Math.ceil(Math.sqrt((count * bh) / bw));
+  const rows = Math.ceil(count / cols);
+  const sheet = document.createElement('canvas');
+  sheet.width = cols * bw;
+  sheet.height = rows * bh;
+  const g = sheet.getContext('2d');
+  frames.forEach((f, k) => g.drawImage(f, x0, y0, bw, bh, (k % cols) * bw, Math.floor(k / cols) * bh, bw, bh));
+  return {
+    w, h, fps, count, cols, box: [x0, y0, bw, bh], shapes,
+    after: after.toDataURL('image/webp', quality),
+    sheet: sheet.toDataURL('image/webp', quality),
+  };
+}
+
+/** The icon as a file: a square PNG of the given size. */
+async function exportIcon(data, sizePx = 1024) {
+  await marbleReady();
+  const r = trueIconScene(data.icon, data);
+  drawer.setPixelRatio(1);
+  drawer.setSize(sizePx, sizePx, false);
+  r.camera.aspect = 1;
+  r.camera.updateProjectionMatrix();
+  drawer.render(r.scene, r.camera);
+  drawer.render(r.scene, r.camera);
+  // Reddit takes an icon of at most 500 KB. Rounding each colour to steps of 4 (no eye sees it) makes the file small enough.
+  const c = document.createElement('canvas');
+  c.width = c.height = sizePx;
+  const g = c.getContext('2d');
+  g.drawImage(drawer.domElement, 0, 0);
+  const px = g.getImageData(0, 0, sizePx, sizePx);
+  for (let i = 0; i < px.data.length; i += 4) {
+    for (let k = 0; k < 3; k++) px.data[i + k] = Math.min(255, Math.round(px.data[i + k] / 4) * 4);
+    px.data[i + 3] = 255;
+  }
+  g.putImageData(px, 0, 0);
+  return { verdict: r.verdict, png: c.toDataURL('image/png') };
+}
+
 window.umbraCards = {
+  exportCard,
+  exportIcon,
   replay(canvas) {
     const p = pictures.find((x) => x.canvas === canvas);
     if (p) p.began = performance.now();

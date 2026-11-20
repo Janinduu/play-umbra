@@ -1,24 +1,31 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
 import { dayNumberAt } from '../shared/daily';
-import { countCubes, fullBlock, type Sculpture } from '../shared/puzzle';
+import { puzzleMark } from '../shared/progress';
+import { countCubes, fullBlock, type Puzzle } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
 import { readPrefs } from '../shared/prefs';
-import { nightRoom, nightWash, roomFor, wash } from '../shared/rooms';
+import { FLOOR, NIGHT_FLOOR, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
+import dayRest from './card/day-after.webp';
+import dayChip from './card/day-chip.webp';
+import nightRest from './card/night-after.webp';
+import nightChip from './card/night-chip.webp';
+import { CARD_FPS, CARD_H, CARD_ROOM, CARD_STRIP, CARD_W } from './cardPicture';
 import { pagePlay } from './day';
-import { drawRoom } from './model';
+import { medalSvg } from './medal';
 import { loadProgress } from './progress';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
-// It shows the post's puzzle as a small model: the block in its corner and both
-// shadows on the walls.
-// This is a stand-in. The real design of this card belongs to step 6 (TASK.md 6.6b).
+//
+// Its picture is the game in small: a little puzzle of five stones in a corner, with the
+// two shadows it really casts. Before the player has begun, one stone breaks off, once.
+// The day's own puzzle shows as two small signs beside its names, and in the room's colour.
+// (Chosen by the user on design boards v5 to v9, EXPERIMENTS.md E-056 to E-062.)
 
 const play = pagePlay();
 const { puzzle } = play;
-const size = puzzle.size;
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
-const room = document.getElementById('room') as unknown as SVGSVGElement;
+
 // The card wears the colours of the puzzle's room: the weekday's own, or the studio.
 // By night (the player's choice in the game's settings, or else a dark Reddit) it is the night gallery.
 let chosen: string | undefined;
@@ -36,7 +43,12 @@ page.setProperty('--room', look.wallLeft);
 page.setProperty('--room-2', look.wallRight);
 page.setProperty('--room-deep', look.deep);
 page.setProperty('--accent', look.accent);
+page.setProperty('--ribbon', ribbonOf(dayLook, night));
+page.setProperty('--floor', night ? NIGHT_FLOOR : FLOOR);
 page.setProperty('--tint', night ? nightWash(dayLook) : wash(dayLook));
+
+/** A post from an earlier day says so. */
+const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
 
 if (play.custom) {
   byId('day').textContent = 'Player puzzle #' + play.custom.id;
@@ -45,6 +57,78 @@ if (play.custom) {
   byId('day').textContent = 'Daily puzzle #' + ((play.day ?? 0) + 1);
   // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
   byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
+  byId('tag').hidden = !pastPuzzle;
+}
+
+// ----- The picture -----
+
+const SVG = 'http://www.w3.org/2000/svg';
+type Corner = readonly [number, number];
+const path = (shapes: readonly (readonly Corner[])[]): string =>
+  shapes.map((s) => 'M' + s.map((p) => p[0] + ' ' + p[1]).join('L') + 'Z').join('');
+
+/** The room: the floor, the two walls and the shadows painted on them, in this day's colours. */
+function drawRoom(): void {
+  const room = byId('room');
+  room.setAttribute('viewBox', '0 0 ' + CARD_W + ' ' + CARD_H);
+  const parts: [string, readonly (readonly Corner[])[]][] = [
+    ['floor', [CARD_ROOM.floor]],
+    ['wall-left', [CARD_ROOM.side]],
+    ['wall-right', [CARD_ROOM.back]],
+    ['mark', CARD_ROOM.sideMarks],
+    ['mark', CARD_ROOM.frontMarks],
+  ];
+  for (const [name, shapes] of parts) {
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute('class', name);
+    p.setAttribute('d', path(shapes));
+    room.append(p);
+  }
+}
+
+/** One of the puzzle's two shadows as a small flat sign. */
+function drawSign(id: string, shadow: readonly (readonly boolean[])[]): void {
+  const n = puzzle.size;
+  const sign = byId(id);
+  sign.setAttribute('viewBox', '0 0 ' + n + ' ' + n);
+  let d = '';
+  // Row 0 of a shadow is the bottom row.
+  shadow.forEach((row, z) => row.forEach((on, i) => (d += on ? 'M' + i + ' ' + (n - 1 - z) + 'h1v1h-1z' : '')));
+  const p = document.createElementNS(SVG, 'path');
+  p.setAttribute('d', d);
+  sign.append(p);
+}
+drawRoom();
+drawSign('sign-front', puzzle.front);
+drawSign('sign-side', puzzle.side);
+
+const stones = byId('stones') as HTMLCanvasElement;
+stones.width = CARD_W;
+stones.height = CARD_H;
+const pen = stones.getContext('2d');
+const strip = CARD_STRIP[night ? 'night' : 'day'];
+const [boxX, boxY, boxW, boxH] = strip.box;
+
+function picture(address: string): HTMLImageElement {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = address;
+  return img;
+}
+/** Four stones at rest: what is left after the chip. */
+const rest = picture(night ? nightRest : dayRest);
+/** The moments of the chip. The first one is "before": all five stones. */
+const moments = picture(night ? nightChip : dayChip);
+const ready = (img: HTMLImageElement): boolean => img.complete && img.naturalWidth > 0;
+
+/** Draw the stones: the picture at rest, and over its middle one moment of the chip. Past the last moment: at rest. */
+function drawStones(moment: number): void {
+  if (!pen || !ready(rest)) return;
+  pen.clearRect(0, 0, CARD_W, CARD_H);
+  pen.drawImage(rest, 0, 0);
+  if (moment >= strip.count || !ready(moments)) return;
+  pen.clearRect(boxX, boxY, boxW, boxH);
+  pen.drawImage(moments, (moment % strip.cols) * boxW, Math.floor(moment / strip.cols) * boxH, boxW, boxH, boxX, boxY, boxW, boxH);
 }
 
 // ----- The button and the line under it -----
@@ -54,53 +138,143 @@ startButton.addEventListener('click', (e) => {
   requestExpandedMode(e, 'game');
 });
 
-const TROPHY: Record<Medal, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: '' };
+const TIER: Record<Medal, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'Done' };
 const status = byId('status');
-/** The line the card starts with, before anything is known. */
-const FIRST_LINE = status.textContent ?? '';
-/** A post from an earlier day says so. */
-const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
 /** What the server last said about this player and everyone else. Null until it has answered. */
 let today: TodayResponse | null = null;
+/** True once the server has answered, or cannot be reached. */
+let asked = false;
+
+// A finished puzzle leaves no unfinished work on the phone. So the card keeps its own small
+// note of the puzzle it last saw finished, and does not show it as new while the server is asked.
+const DONE_NOTE = 'umbra-card-done';
+const mark = puzzleMark(puzzle);
+function seenDone(): boolean {
+  try {
+    return window.localStorage.getItem(DONE_NOTE) === mark;
+  } catch {
+    return false;
+  }
+}
+function noteDone(): void {
+  try {
+    window.localStorage.setItem(DONE_NOTE, mark);
+  } catch {
+    // No storage: the card simply asks the server every time.
+  }
+}
+
+/** How many cubes are still standing of an unfinished sculpture. 0 when nothing was begun. */
+function cubesLeft(p: Puzzle): number {
+  const chipped = loadProgress(p);
+  if (chipped.length === 0) return 0;
+  const block = fullBlock(p);
+  for (const c of chipped) block[c] = false;
+  return countCubes(block);
+}
+
+type Situation = 'new' | 'begun' | 'done';
+let situation: Situation = 'new';
+/** The chip is shown once, and only to a player who has not begun. */
+let chipPlayed = false;
+let chipRunning = false;
 
 /**
  * Show what is true right now. In this order:
- * 1. finished: the player's own sculpture and "See my result";
- * 2. begun but not finished: the sculpture as they left it and "Continue";
- * 3. not begun: the whole block and "Play".
+ * 1. finished: "See my result", the medal, cubes and streak;
+ * 2. begun but not finished: "Continue";
+ * 3. not begun: "Play", and how many have played.
  */
 function render(): void {
-  if (today?.result) {
-    const mine: Sculpture = new Array<boolean>(size ** 3).fill(false);
-    for (const c of today.result.kept) mine[c] = true;
-    drawRoom(room, puzzle, mine, look, 0, night);
+  const left = cubesLeft(puzzle);
+  situation = today?.result || (!today && seenDone()) ? 'done' : left > 0 ? 'begun' : 'new';
+  if (!chipRunning) drawStones(situation === 'new' && !chipPlayed ? 0 : strip.count);
 
+  if (today?.result) {
+    noteDone();
+    const r = today.result;
     startButton.textContent = 'See my result';
-    const parts = [today.result.cubes + ' cubes'];
-    const trophy = TROPHY[today.result.medal];
-    if (trophy) parts.push(trophy);
+    const parts = [r.cubes + ' cubes'];
     if (today.streak > 1) parts.push(today.streak + ' day streak');
     status.textContent = '';
+    if (r.medal !== 'none') {
+      const medal = document.createElement('span');
+      medal.className = 'status-medal';
+      medal.innerHTML = medalSvg(r.medal, true);
+      status.append(medal);
+    }
     const strong = document.createElement('b');
-    strong.textContent = 'Done: ';
-    status.append(strong, parts.join(' · '));
+    strong.textContent = TIER[r.medal];
+    status.append(strong, ' · ' + parts.join(' · '));
     return;
   }
-
-  const block = fullBlock(puzzle);
-  const chipped = loadProgress(puzzle);
-  for (const c of chipped) block[c] = false;
-  drawRoom(room, puzzle, block, look, 0, night);
-  if (chipped.length > 0) {
+  if (situation === 'done') {
+    // Finished, says the phone; the server has not answered yet.
+    startButton.textContent = 'See my result';
+    status.textContent = '';
+    return;
+  }
+  if (situation === 'begun') {
     startButton.textContent = 'Continue';
-    status.textContent = countCubes(block) + ' cubes left. Your sculpture is waiting.';
+    status.textContent = left + ' cubes left. Your sculpture is waiting.';
     return;
   }
   startButton.textContent = 'Play';
-  if (today && today.players === 1) status.textContent = '1 player has finished. Can you match them?';
-  else if (today && today.players > 1) status.textContent = today.players + ' players have finished. Your turn.';
-  else if (pastPuzzle) status.textContent = 'From an earlier day. You can still play it.';
-  else status.textContent = FIRST_LINE;
+  const n = today?.players ?? 0;
+  if (!today) status.textContent = '';
+  else if (pastPuzzle) status.textContent = 'Still playable. Does not count for your streak.';
+  else if (!today.loggedIn) status.textContent = 'Play now. Log in to keep your streak.';
+  else if (play.custom && today.mine) status.textContent = n === 0 ? 'Your puzzle. Nobody has tried it yet.' : 'Your puzzle. ' + n + (n === 1 ? ' has' : ' have') + ' tried it.';
+  else if (play.custom) status.textContent = n === 0 ? 'Be the first to try it.' : n + (n === 1 ? ' has' : ' have') + ' tried it. Can you match the maker?';
+  else status.textContent = n === 0 ? 'Be the first sculptor today.' : n + (n === 1 ? ' sculptor' : ' sculptors') + ' today. Your turn.';
+}
+
+// ----- The chip: one stone breaks off, once -----
+
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let inView = true;
+/** When the card with its five stones was first really seen. */
+let seenAt = 0;
+
+function playChip(): void {
+  chipPlayed = true;
+  chipRunning = true;
+  const began = performance.now();
+  const step = (now: number): void => {
+    const moment = Math.floor(((now - began) / 1000) * CARD_FPS) + 1;
+    drawStones(moment);
+    if (moment < strip.count) window.requestAnimationFrame(step);
+    else chipRunning = false;
+  };
+  window.requestAnimationFrame(step);
+}
+
+/** Start the chip when everything is in place: the pictures, the server's answer, and the player's eyes. */
+function maybeChip(): void {
+  if (chipPlayed || chipRunning || calm) return;
+  if (situation !== 'new' || !asked || !ready(rest) || !ready(moments)) return;
+  if (document.hidden || !inView) return;
+  if (!seenAt) seenAt = performance.now();
+  // The card rests for a moment first, so the eye has seen five stones before one goes.
+  const wait = 850 - (performance.now() - seenAt);
+  if (wait > 0) window.setTimeout(maybeChip, wait);
+  else playChip();
+}
+
+for (const img of [rest, moments]) {
+  img.addEventListener('load', () => {
+    render();
+    maybeChip();
+  });
+}
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(
+    (entries) => {
+      inView = entries.some((e) => e.isIntersecting);
+      maybeChip();
+    },
+    { threshold: 0.5 }
+  ).observe(stones);
 }
 
 let lastAsked = 0;
@@ -110,10 +284,12 @@ async function loadStatus(): Promise<void> {
   try {
     const reply = await fetch('/api/today?day=' + (play.day ?? -1));
     today = (await reply.json()) as TodayResponse;
-    render();
   } catch {
     // No connection: the card still works with what it knows.
   }
+  asked = true;
+  render();
+  maybeChip();
 }
 render();
 void loadStatus();
@@ -134,10 +310,19 @@ window.addEventListener('pageshow', (e) => {
 
 // While the player looks at this card, quietly fetch the game's files, so the
 // game opens faster when they tap Play. If this fails, nothing is lost.
+// It waits until the card's own pictures are in (or three seconds), so the big
+// game file never holds the card up on a weak connection.
+let warmed = false;
 function warmUp(): void {
+  if (warmed) return;
+  warmed = true;
   for (const file of ['/game.html', '/game.js', '/game.css']) {
     fetch(file).catch(() => undefined);
   }
 }
-if (document.readyState === 'complete') warmUp();
-else window.addEventListener('load', warmUp);
+function warmUpWhenReady(): void {
+  if (ready(rest) && ready(moments)) warmUp();
+}
+for (const img of [rest, moments]) img.addEventListener('load', warmUpWhenReady);
+warmUpWhenReady();
+window.setTimeout(warmUp, 3000);

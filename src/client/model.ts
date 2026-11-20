@@ -1,6 +1,6 @@
 // A small flat model of a puzzle: the block in its corner, both shadows on the
-// walls. Drawn with plain shapes by our own code. Used on the feed card and on
-// the "make a puzzle" screen.
+// walls. Drawn with plain shapes by our own code. Used on the "make a puzzle"
+// screen. (The feed card has its own picture: see splash.ts.)
 //
 // Same room as the game: the block stands one block-width from each wall, so the
 // shadows are never hidden behind it. Seen from the same side as the game starts.

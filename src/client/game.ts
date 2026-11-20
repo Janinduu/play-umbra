@@ -32,9 +32,10 @@ import type {
   TodayResponse,
 } from '../shared/api';
 import type { Medal } from '../shared/result';
+import { medalSvg } from './medal';
 import { ordinal } from '../shared/board';
 import { mergePrefs, readPrefs, type Prefs } from '../shared/prefs';
-import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, nightRoom, nightWash, roomFor, wash } from '../shared/rooms';
+import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
@@ -104,6 +105,7 @@ function takeGallery(): void {
   page.style.setProperty('--room-2', room.wallRight);
   page.style.setProperty('--room-deep', room.deep);
   page.style.setProperty('--accent', room.accent);
+  page.style.setProperty('--ribbon', ribbonOf(dayRoom, night));
   page.style.setProperty('--tint', night ? nightWash(dayRoom) : wash(dayRoom));
 }
 takeGallery();
@@ -1284,25 +1286,18 @@ function showCells(cells: number[]): void {
   draw();
 }
 
-/** A small trophy for a row or a headline. Drawn by us; its colour comes from the style file. */
-const CUP =
-  '<svg viewBox="0 0 48 48" aria-hidden="true">' +
-  '<path class="cup-dark-line" d="M13 11.200c-5-.7-7 1.900-6 5.400.9 3 3.600 4.800 7.200 5.100" />' +
-  '<path class="cup-dark-line" d="M35 11.200c5-.7 7 1.900 6 5.400-.9 3-3.600 4.800-7.200 5.100" />' +
-  '<path class="cup-dark" d="M21.400 25.600h5.200l-.7 6.200h-3.800z" />' +
-  '<ellipse class="cup" cx="24" cy="31.600" rx="3.800" ry="1.500" />' +
-  '<path class="cup" d="M17.200 33.400h13.600l1.800 5H15.400z" />' +
-  '<rect class="cup-dark" x="12.600" y="38.200" width="22.800" height="4.600" rx="1.500" />' +
-  '<rect class="cup-light" x="19.800" y="35" width="8.400" height="2" rx=".7" opacity=".75" />' +
-  '<path class="cup" d="M12.6 8h22.8c.4 7.4-1.7 14-6.8 17.2-1.5.9-3.1 1.4-4.6 1.4s-3.1-.5-4.6-1.4C14.3 22 12.2 15.400 12.6 8z" />' +
-  '<path class="cup-shade" d="M28.200 9h7.200c.2 6.800-1.700 12.800-6.200 15.800-.9.600-1.900 1-2.900 1.200 2.900-4.300 3.900-10.600 1.900-17z" />' +
-  '<path class="cup-glint" d="M16.300 11.400c0 4.800 1.100 8.800 3.300 11.600" />' +
-  '<rect class="cup-light" x="11.800" y="6.600" width="24.400" height="3" rx="1.500" />' +
-  '</svg>';
-
+/** A small medal for a row or a headline. It stands still. */
 function setCup(spot: HTMLElement, medal: Medal): void {
   spot.className = 'trophy still ' + medal;
-  spot.innerHTML = medal === 'none' ? '' : CUP;
+  spot.innerHTML = medalSvg(medal);
+}
+
+/** The one big medal of the finish: it shines from time to time. */
+function setBigMedal(medal: Medal): HTMLElement {
+  const spot = byId('medal');
+  spot.className = 'trophy ' + medal;
+  spot.innerHTML = medalSvg(medal, true);
+  return spot;
 }
 
 function resultTitle(r: PlayerResult): string {
@@ -1352,7 +1347,7 @@ function showResult(result: PlayerResult, saved: boolean, fresh: boolean, streak
 
 function openMoment(result: PlayerResult): void {
   document.body.classList.add('moment');
-  byId('medal').className = 'trophy ' + result.medal;
+  setBigMedal(result.medal);
   byId('result-title').textContent = resultTitle(result);
   byId('result-line').textContent = result.cubes + ' cubes \u00b7 goal ' + result.goal;
   renderShare();
@@ -1396,9 +1391,7 @@ function openBoard(): void {
   makeRoom(null);
   byId('board-name').textContent = TITLE;
   // The shining trophy of the finish moment moves up here.
-  const medal = byId('medal');
-  medal.className = 'trophy ' + mine.medal;
-  byId('board-me').prepend(medal);
+  byId('board-me').prepend(setBigMedal(mine.medal));
   byId('board-title').textContent = resultTitle(mine);
   byId('board-line').textContent = mine.cubes + ' cubes \u00b7 goal ' + mine.goal;
   renderShare();

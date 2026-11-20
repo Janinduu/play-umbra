@@ -75,6 +75,9 @@ export function mixHex(a: string, b: string, t: number): string {
 }
 
 /** A light wash of the room's colour, for "this is yours": the player's own row. */
+/** The medal's ribbon wears the day's colour. By night it is a little lighter, to stand on the dark page. */
+export const ribbonOf = (room: Room, night: boolean): string => (night ? mixHex(room.accent, '#ffffff', 0.3) : room.accent);
+
 export const wash = (room: Room): string => mixHex(room.wallLeft, '#ffffff', 0.5);
 
 /**
