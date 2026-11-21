@@ -75,7 +75,7 @@ const COLORS = {
   wallLeak: 0xe2603f,
   floor: 0,
   marble: 0xffffff,
-  /** The fine joints between the cubes. */
+  /** What lies behind the hair of space between two cubes. */
   joint: 0,
   /** The sculpture's own soft shadow on the floor. */
   cast: 0,
@@ -94,7 +94,7 @@ function takeGallery(): void {
     wallRight: hex(room.wallRight),
     wallShadow: hex(room.deep),
     floor: hex(night ? NIGHT_FLOOR : FLOOR),
-    joint: night ? 0x8f877b : 0x9a948b,
+    joint: night ? 0x9a9285 : 0xaaa499,
     cast: night ? 0x1d140d : 0x4b5246,
     castOpacity: night ? 0.45 : 0.26,
     sky: night ? 1.2 : 1.3,
@@ -378,14 +378,20 @@ function paintCell(cell: ShadowCell | undefined, wanted: boolean, dark: boolean)
 
 // ----- The marble block -----
 //
-// Every cube is its own stone: a little smaller than its place, with softly
-// rounded edges, its own piece of the marble, and a fine dark joint to each
-// neighbour. Inside corners are a little darker, so steps and holes are easy
-// to read. All cubes are drawn in one go.
+// Every cube is its own stone with its own piece of the marble. The stones all
+// but touch (the user's choice, look "F" of E-069): what you see between two of
+// them is the small groove where their softly rounded edges meet, with real
+// light and shade in it. Inside corners are a little darker, so steps and holes
+// are easy to read. All cubes are drawn in one go.
 
-/** How big a stone is in a place of size 1. */
-const STONE = 0.962;
-const stoneGeometry = new RoundedBoxGeometry(STONE, STONE, STONE, 2, 0.065);
+/** How big a stone is in a place of size 1. Not quite 1: two faces lying exactly on each other can flicker. */
+const STONE = 0.996;
+/** How round a stone's edges are. */
+const EDGE = 0.045;
+const stoneGeometry = new RoundedBoxGeometry(STONE, STONE, STONE, 2, EDGE);
+/** The backing between two stones: it ends just under the groove and is a little thicker than the space. */
+const BACKING_WIDE = 0.9;
+const BACKING_THICK = 0.014;
 /** The small pieces that fly off when a cube is chipped. */
 const crumbGeometry = new THREE.BoxGeometry(1, 1, 1);
 
@@ -473,7 +479,7 @@ renderer.debug.onShaderError = (gl, program, vertexPart, fragmentPart) => {
   }, 0);
 };
 
-/** The fine dark joints between neighbouring cubes: thin slabs, all drawn in one go. */
+/** A thin backing between neighbouring cubes, so the room cannot shine through the hair of space. All drawn in one go. */
 const jointMaterial = new THREE.MeshBasicMaterial({ color: COLORS.joint });
 const joints = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), jointMaterial, size ** 3 * 3);
 scene.add(joints);
@@ -604,9 +610,9 @@ function rebuildBlock(): void {
         // A joint to the neighbour on each of three sides (the other three belong to those neighbours).
         if (moving(i)) continue;
         const near: [number, number, number, number, number, number][] = [
-          [x + 1, y, z, 0.05, 0.9, 0.9],
-          [x, y + 1, z, 0.9, 0.9, 0.05],
-          [x, y, z + 1, 0.9, 0.05, 0.9],
+          [x + 1, y, z, BACKING_THICK, BACKING_WIDE, BACKING_WIDE],
+          [x, y + 1, z, BACKING_WIDE, BACKING_WIDE, BACKING_THICK],
+          [x, y, z + 1, BACKING_WIDE, BACKING_THICK, BACKING_WIDE],
         ];
         for (const [nx, ny, nz, wx, wy, wz] of near) {
           if (nx >= size || ny >= size || nz >= size) continue;
