@@ -2014,7 +2014,6 @@ byId('how-close').addEventListener('click', closeSheets);
 byId('settings-open').addEventListener('click', () => openSheet(settingsSheet));
 byId('settings-open-board').addEventListener('click', () => openSheet(settingsSheet));
 byId('settings-close').addEventListener('click', closeSheets);
-byId('set-how').addEventListener('click', () => openSheet(howSheet));
 dim.addEventListener('click', closeSheets);
 
 /** Show the settings as they are now, and make the page follow them. */

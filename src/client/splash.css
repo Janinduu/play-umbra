@@ -37,23 +37,6 @@ body {
   color: var(--soft);
 }
 
-/* Only on a post from an earlier day: a quiet label in the corner. */
-.tag {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  padding: 2px 9px;
-  border-radius: 10px;
-  background: var(--well);
-  color: var(--ink-2);
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-.tag[hidden] {
-  display: none;
-}
-
 /* The picture takes whatever height is left over, up to a comfortable size. The painted room
    and the stones lie exactly on top of each other, both fitted whole into the same box. */
 .stage {

@@ -54,10 +54,10 @@ if (play.custom) {
   byId('day').textContent = 'Player puzzle #' + play.custom.id;
   byId('shadows').textContent = 'by u/' + play.custom.by;
 } else {
-  byId('day').textContent = 'Daily puzzle #' + ((play.day ?? 0) + 1);
+  // A post from an earlier day says so, in the same words as the game's own top line.
+  byId('day').textContent = 'Daily puzzle #' + ((play.day ?? 0) + 1) + (pastPuzzle ? ' \u00b7 earlier day' : '');
   // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
   byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
-  byId('tag').hidden = !pastPuzzle;
 }
 
 // ----- The picture -----
