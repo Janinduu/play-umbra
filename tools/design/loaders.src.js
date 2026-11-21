@@ -10,9 +10,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-/** A stone is a little smaller than its place in the block, with softly rounded edges. */
-const S = 0.962;
-const proto = new RoundedBoxGeometry(S, S, S, 3, 0.065);
+/** A stone as in the game (look "F", E-070): it all but fills its place, with edges a little soft. */
+const S = 0.996;
+const proto = new RoundedBoxGeometry(S, S, S, 3, 0.045);
 const AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 let seed = 5;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

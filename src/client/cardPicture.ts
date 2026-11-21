@@ -17,4 +17,4 @@ export const CARD_ROOM: { floor: Shape; back: Shape; side: Shape; frontMarks: re
 
 /** The strip of moments: how many, how many in a row, and the part of the picture they cover (left, top, width, height). */
 export type CardStrip = { count: number; cols: number; box: readonly [number, number, number, number] };
-export const CARD_STRIP: { day: CardStrip; night: CardStrip } = {"day":{"count":20,"cols":6,"box":[194,262,213,331]},"night":{"count":20,"cols":6,"box":[194,262,213,331]}};
+export const CARD_STRIP: { day: CardStrip; night: CardStrip } = {"day":{"count":20,"cols":6,"box":[194,258,216,335]},"night":{"count":20,"cols":6,"box":[194,258,216,335]}};

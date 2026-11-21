@@ -18,8 +18,14 @@ import { checkRemove, fullBlock, parseShadow } from '../../src/shared/puzzle.ts'
 import { quickCarve } from '../../src/shared/carver.ts';
 import { NIGHT_FLOOR, FLOOR, nightRoom, roomFor, STUDIO } from '../../src/shared/rooms.ts';
 
-const S = 0.962;
-const proto = new RoundedBoxGeometry(S, S, S, 3, 0.065);
+// The stones as in the game (look "F", E-070): they all but touch, with edges a little soft. Keep these
+// numbers the same as STONE, EDGE and the backing at "The marble block" in src/client/game.ts.
+const S = 0.996;
+const EDGE = 0.045;
+const proto = new RoundedBoxGeometry(S, S, S, 3, EDGE);
+/** The thin backing between two stones, so the room cannot shine through the hair of space. */
+const BACKING_WIDE = 0.9, BACKING_THICK = 0.014;
+const backingBox = new THREE.BoxGeometry(1, 1, 1);
 const AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -187,13 +193,33 @@ function room(opts) {
     scene.add(m);
   });
 
+  // A backing between every two neighbours. It is only there while both stones stand in their places (see pose).
+  const backs = [];
+  if (!opts.solid) {
+    const backing = new THREE.MeshBasicMaterial({ color: night ? 0x9a9285 : 0xaaa499 });
+    cells.forEach((on, c) => {
+      if (!on) return;
+      const x = c % size, y = Math.floor(c / size) % size, z = Math.floor(c / (size * size));
+      for (const [dx, dy, dz] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+        if (x + dx >= size || y + dy >= size || z + dz >= size) continue;
+        const other = x + dx + (y + dy) * size + (z + dz) * size * size;
+        if (!cells[other]) continue;
+        const m = new THREE.Mesh(backingBox, backing);
+        m.scale.set(dx ? BACKING_THICK : BACKING_WIDE, dz ? BACKING_THICK : BACKING_WIDE, dy ? BACKING_THICK : BACKING_WIDE);
+        m.position.set(gap + x + 0.5 + dx / 2, z + 0.5 + dz / 2, gap + y + 0.5 + dy / 2);
+        backs.push({ mesh: m, cells: [c, other] });
+        scene.add(m);
+      }
+    });
+  }
+
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 26, 1, 0.5, 200);
   const aim = opts.aim ?? new THREE.Vector3(span * 0.42, H * 0.42, span * 0.42);
   const dir = opts.dir ?? new THREE.Vector3(1, 0.86, 1);
   camera.position.copy(aim).add(dir.clone().normalize().multiplyScalar(opts.distance ?? span * 3.45));
   camera.lookAt(aim);
   for (const m of marks) paints.push(m.mesh);
-  return { scene, camera, stones, home, material, size, gap, lamp, lampOff, middle, marks, puzzle, cells, paints, span, H };
+  return { scene, camera, stones, home, material, size, gap, lamp, lampOff, middle, marks, puzzle, cells, paints, span, H, backs };
 }
 
 /** Which cube a viewer sees best: the one nearest the camera that the rule allows (or refuses). */
@@ -670,6 +696,13 @@ function pose(r, t, card) {
     const shake = no > 0 && no < 1 ? Math.sin(no * Math.PI * 4) * 0.08 * (1 - no) : 0;
     bad.position.copy(bHome).add(new THREE.Vector3(shake, 0, -shake));
     card.caption(t < 0.9 ? 'Tap a cube to chip it.' : t < 2.7 ? 'It comes off.' : t < 4.0 ? 'Not this one: a shadow needs it.' : 'Fewest cubes wins.');
+  }
+  // A backing goes the moment one of its two stones leaves its place, falls in, or is gone.
+  for (const b of r.backs ?? []) {
+    b.mesh.visible = b.cells.every((c) => {
+      const s = r.stones.get(c);
+      return s && s.visible && s.position.distanceToSquared(r.home.get(c)) < 1e-8;
+    });
   }
 }
 

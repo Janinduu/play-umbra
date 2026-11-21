@@ -486,13 +486,12 @@ scene.add(joints);
 
 /** instance slot -> cell index, so a tap can be traced back to a cube. */
 const slotToCell: number[] = [];
-/** The cube currently under the finger, or -1. It is shown in a warm tint. */
+/** The cube currently under the finger, or -1. It looks like every other cube: a stone does not change colour before it is chipped. */
 let touchedCell = -1;
 /** A cube that glows for a moment, as a nudge: one that can safely be chipped. -1 for none. */
 let nudgeCell = -1;
 let nudgeStart = 0;
 const NUDGE_MS = 4200;
-const TOUCH_COLOR = new THREE.Color(0xf2c46b);
 const REFUSE_COLOR = new THREE.Color(0xd9705a);
 const SPLIT_COLOR = new THREE.Color(0x9db3c8);
 const NUDGE_COLOR = new THREE.Color(0xf8bd35);
@@ -573,8 +572,8 @@ function rebuildBlock(): void {
         let dx = 0;
         let dy = 0;
         let dz = 0;
-        let color = i === touchedCell ? TOUCH_COLOR : tintFor(i);
-        if (i === nudgeCell && i !== touchedCell) {
+        let color = tintFor(i);
+        if (i === nudgeCell) {
           // A slow, soft glow: look here.
           const glow = 0.5 + 0.5 * Math.sin((now - nudgeStart) / 190);
           color = tintFor(i).lerp(NUDGE_COLOR, 0.25 + 0.5 * glow);
@@ -819,10 +818,7 @@ function cellAt(clientX: number, clientY: number): number {
 }
 
 function setTouched(cell: number): void {
-  if (cell === touchedCell) return;
   touchedCell = cell;
-  rebuildBlock();
-  draw();
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -1008,12 +1004,40 @@ type Flying = {
   start: number;
   life: number;
   scale: number;
-  /** The chipped cube itself leaves in the warm colour of a touched cube and cools to marble as it flies. */
-  warm: THREE.MeshStandardMaterial | null;
+  /** True for the chipped cube itself (not a crumb): its shape and stone are its own and are thrown away after the flight. */
+  whole: boolean;
 };
 const flying: Flying[] = [];
 const crumbMaterial = new THREE.MeshStandardMaterial({ color: COLORS.marble, roughness: 0.6 });
-const MARBLE_COLOR = new THREE.Color(COLORS.marble);
+
+/**
+ * The chipped cube as it leaves: the very stone that stood in the block, with the same
+ * piece of the marble on every side. It does not change colour (the user, 22 Nov: a
+ * real stone just chips off).
+ */
+const leavingShape = new RoundedBoxGeometry(STONE, STONE, STONE, 2, EDGE);
+function leavingStone(cell: number): THREE.Mesh {
+  const shape = leavingShape.clone();
+  const uv = shape.getAttribute('uv');
+  const normal = shape.getAttribute('normal');
+  const patchX = chance(cell, 1);
+  const patchY = chance(cell, 2);
+  const turned = chance(cell, 3) < 0.5;
+  for (let i = 0; i < uv.count; i++) {
+    // The same choice of side and of marble as in the stone's own drawing program above.
+    const nx = normal.getX(i);
+    const ny = normal.getY(i);
+    const nz = normal.getZ(i);
+    const ax = Math.abs(nx);
+    const ay = Math.abs(ny);
+    const az = Math.abs(nz);
+    const side = ax >= ay && ax >= az ? (nx > 0 ? 0 : 1) : ay >= az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
+    const u = uv.getX(i) * 0.3;
+    const v = uv.getY(i) * 0.3;
+    uv.setXY(i, (turned ? v : u) + patchX + side * 0.137, (turned ? u : v) + patchY + side * 0.071);
+  }
+  return new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: tintFor(cell), roughness: 0.5, map: stoneMaterial.map }));
+}
 
 function popCube(cell: number): void {
   if (reduceMotion) return;
@@ -1029,10 +1053,9 @@ function popCube(cell: number): void {
   if (away.lengthSq() < 0.01) away.set(1, 0, 1);
   away.normalize();
   const now = performance.now();
-  const add = (scale: number, speed: THREE.Vector3, life: number, warm = false): void => {
-    // Every chip shows the same thing, however quick the tap was: the cube lights up warm and breaks off.
-    const own = warm ? new THREE.MeshStandardMaterial({ color: TOUCH_COLOR, roughness: 0.6 }) : null;
-    const mesh = new THREE.Mesh(crumbGeometry, own ?? crumbMaterial);
+  const add = (scale: number, speed: THREE.Vector3, life: number, whole = false): void => {
+    // Every chip shows the same thing, however quick the tap was: the cube breaks off as the stone it is.
+    const mesh = whole ? leavingStone(cell) : new THREE.Mesh(crumbGeometry, crumbMaterial);
     mesh.position.copy(centre);
     mesh.scale.setScalar(scale);
     scene.add(mesh);
@@ -1044,7 +1067,7 @@ function popCube(cell: number): void {
       start: now,
       life,
       scale,
-      warm: own,
+      whole,
     });
   };
   add(1, away.clone().multiplyScalar(2.2).setY(2.4), 440, true);
@@ -1067,12 +1090,13 @@ function moveFlying(now: number): boolean {
     const age = (now - f.start) / f.life;
     if (age >= 1) {
       scene.remove(f.mesh);
-      f.warm?.dispose();
+      if (f.whole) {
+        f.mesh.geometry.dispose();
+        (f.mesh.material as THREE.Material).dispose();
+      }
       flying.splice(i, 1);
       continue;
     }
-    // Warm for the first moment, then cooling to plain marble.
-    f.warm?.color.copy(TOUCH_COLOR).lerp(MARBLE_COLOR, Math.max(0, (age - 0.3) / 0.7));
     f.mesh.position.set(
       f.from.x + f.speed.x * t,
       Math.max(0.05, f.from.y + f.speed.y * t - 9 * t * t),
