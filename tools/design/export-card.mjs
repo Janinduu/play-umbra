@@ -7,7 +7,8 @@
 // Then:  node play-umbra/tools/design/export-card.mjs
 //
 // It writes:
-//   play-umbra/src/client/card/{day,night}-after.webp   the four stones at rest, see-through around them
+//   play-umbra/src/client/card/{day,night}-before.webp  all five stones, before the chip, see-through around them
+//   play-umbra/src/client/card/{day,night}-after.webp   the four stones at rest, after the chip
 //   play-umbra/src/client/card/{day,night}-chip.webp    the moments while the fifth stone breaks off
 //   play-umbra/src/client/cardPicture.ts                       where everything lies in the picture
 //   play-umbra/assets/icon.png                                 the icon, 1024 x 1024
@@ -50,8 +51,10 @@ const made = {};
 for (const night of [false, true]) {
   const name = night ? 'night' : 'day';
   const c = await run(`window.umbraCards.exportCard({ night: ${night} })`);
+  save(path.join(app, 'src/client/card', name + '-before.webp'), c.before);
   save(path.join(app, 'src/client/card', name + '-after.webp'), c.after);
   save(path.join(app, 'src/client/card', name + '-chip.webp'), c.sheet);
+  delete c.before;
   delete c.after;
   delete c.sheet;
   made[name] = c;

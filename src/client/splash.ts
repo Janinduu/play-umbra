@@ -7,13 +7,16 @@ import type { Medal } from '../shared/result';
 import { readPrefs } from '../shared/prefs';
 import { FLOOR, NIGHT_FLOOR, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
 import dayRest from './card/day-after.webp';
+import dayBefore from './card/day-before.webp';
 import dayChip from './card/day-chip.webp';
 import nightRest from './card/night-after.webp';
+import nightBefore from './card/night-before.webp';
 import nightChip from './card/night-chip.webp';
 import { CARD_FPS, CARD_H, CARD_ROOM, CARD_STRIP, CARD_W } from './cardPicture';
 import { pagePlay } from './day';
 import { medalSvg } from './medal';
 import { loadProgress } from './progress';
+import { noteSpeed } from './speedNote';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
 //
@@ -109,26 +112,47 @@ const pen = stones.getContext('2d');
 const strip = CARD_STRIP[night ? 'night' : 'day'];
 const [boxX, boxY, boxW, boxH] = strip.box;
 
-function picture(address: string): HTMLImageElement {
+// The card needs one small picture to be whole: all five stones for a player who has not begun,
+// the four at rest for everyone else. Each picture is fetched only when it is first needed, and
+// the big strip of the chip's moments only once the card itself is there.
+type Picture = { address: string; img: HTMLImageElement | null };
+const before: Picture = { address: night ? nightBefore : dayBefore, img: null };
+const rest: Picture = { address: night ? nightRest : dayRest, img: null };
+/** The moments of the chip. The first one is "before": all five stones. */
+const moments: Picture = { address: night ? nightChip : dayChip, img: null };
+const ready = (p: Picture): boolean => p.img !== null && p.img.complete && p.img.naturalWidth > 0;
+/** Start fetching a picture, once. When it is there, the card is drawn again. */
+function fetchPicture(p: Picture): void {
+  if (p.img) return;
   const img = new Image();
   img.decoding = 'async';
-  img.src = address;
-  return img;
+  img.addEventListener('load', () => {
+    render();
+    maybeChip();
+    warmUpWhenReady();
+  });
+  img.src = p.address;
+  p.img = img;
 }
-/** Four stones at rest: what is left after the chip. */
-const rest = picture(night ? nightRest : dayRest);
-/** The moments of the chip. The first one is "before": all five stones. */
-const moments = picture(night ? nightChip : dayChip);
-const ready = (img: HTMLImageElement): boolean => img.complete && img.naturalWidth > 0;
 
-/** Draw the stones: the picture at rest, and over its middle one moment of the chip. Past the last moment: at rest. */
+/** When the stones were first drawn, in thousandths of a second since the page began. 0: not yet. */
+let drawnAt = 0;
+
+/**
+ * Draw the stones. Moment 0: all five, before the chip. Past the last moment: the four at rest.
+ * In between: the picture at rest, and over its middle one moment of the chip.
+ */
 function drawStones(moment: number): void {
-  if (!pen || !ready(rest)) return;
+  if (!pen) return;
+  const whole = moment <= 0 ? before : rest;
+  fetchPicture(whole);
+  if (!ready(whole) || !whole.img) return;
   pen.clearRect(0, 0, CARD_W, CARD_H);
-  pen.drawImage(rest, 0, 0);
-  if (moment >= strip.count || !ready(moments)) return;
+  pen.drawImage(whole.img, 0, 0);
+  if (!drawnAt) drawnAt = performance.now();
+  if (moment <= 0 || moment >= strip.count || !ready(moments) || !moments.img) return;
   pen.clearRect(boxX, boxY, boxW, boxH);
-  pen.drawImage(moments, (moment % strip.cols) * boxW, Math.floor(moment / strip.cols) * boxH, boxW, boxH, boxX, boxY, boxW, boxH);
+  pen.drawImage(moments.img, (moment % strip.cols) * boxW, Math.floor(moment / strip.cols) * boxH, boxW, boxH, boxX, boxY, boxW, boxH);
 }
 
 // ----- The button and the line under it -----
@@ -252,7 +276,11 @@ function playChip(): void {
 /** Start the chip when everything is in place: the pictures, the server's answer, and the player's eyes. */
 function maybeChip(): void {
   if (chipPlayed || chipRunning || calm) return;
-  if (situation !== 'new' || !asked || !ready(rest) || !ready(moments)) return;
+  if (situation !== 'new' || !ready(before)) return;
+  // The five stones are there. Now fetch what the chip needs: its moments, and the four stones at rest.
+  fetchPicture(rest);
+  fetchPicture(moments);
+  if (!asked || !ready(rest) || !ready(moments)) return;
   if (document.hidden || !inView) return;
   if (!seenAt) seenAt = performance.now();
   // The card rests for a moment first, so the eye has seen five stones before one goes.
@@ -261,12 +289,6 @@ function maybeChip(): void {
   else playChip();
 }
 
-for (const img of [rest, moments]) {
-  img.addEventListener('load', () => {
-    render();
-    maybeChip();
-  });
-}
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(
     (entries) => {
@@ -290,10 +312,8 @@ async function loadStatus(): Promise<void> {
   asked = true;
   render();
   maybeChip();
+  tellSpeed();
 }
-render();
-void loadStatus();
-
 // Coming back to the feed from the game: the card may be out of date (a sculpture
 // begun, or finished). Show what the phone knows at once, and ask the server again.
 function refresh(): void {
@@ -321,8 +341,23 @@ function warmUp(): void {
   }
 }
 function warmUpWhenReady(): void {
-  if (ready(rest) && ready(moments)) warmUp();
+  if (!drawnAt) return;
+  // A player who will see the chip: its pictures come first.
+  const chipComing = situation === 'new' && !chipPlayed && !calm;
+  if (chipComing && !(ready(rest) && ready(moments))) return;
+  warmUp();
+  tellSpeed();
 }
-for (const img of [rest, moments]) img.addEventListener('load', warmUpWhenReady);
-warmUpWhenReady();
 window.setTimeout(warmUp, 3000);
+
+// TEST ONLY: tell our own server how long the card took on this phone (see speedNote.ts).
+let answeredAt = 0;
+function tellSpeed(): void {
+  if (asked && !answeredAt) answeredAt = performance.now();
+  if (!drawnAt || !asked) return;
+  noteSpeed('card', { stones: Math.round(drawnAt), answer: Math.round(answeredAt) });
+}
+window.setTimeout(() => noteSpeed('card (late)', { stones: Math.round(drawnAt), answer: Math.round(answeredAt) }), 8000);
+
+render();
+void loadStatus();

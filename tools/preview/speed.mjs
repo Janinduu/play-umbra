@@ -8,6 +8,8 @@
 // 2. Start the hidden browser (see live.mjs).
 // 3. node tools/preview/speed.mjs http://127.0.0.1:5179/card-busy.html
 //
+// NIGHT=1 in front measures the night gallery; FILES=1 also lists every file with its times.
+//
 // It measures this computer's copy, not Reddit's servers: read it as "is the card light
 // enough", not as the exact time on a phone.
 
@@ -16,51 +18,66 @@ const NETS = {
   'good mobile (4G)': { latency: 60, down: 9_000_000 / 8, up: 3_000_000 / 8 },
   'weak mobile (slow 4G)': { latency: 150, down: 1_600_000 / 8, up: 750_000 / 8 },
 };
+const median = (list) => [...list].sort((x, y) => x - y)[Math.floor(list.length / 2)];
 for (const [name, net] of Object.entries(NETS)) {
-  const target = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
-  let id = 0;
-  const waiting = new Map();
-  ws.onmessage = (m) => {
-    const d = JSON.parse(m.data);
-    if (d.id && waiting.has(d.id)) {
-      waiting.get(d.id)(d);
-      waiting.delete(d.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((resolve) => {
-      const n = ++id;
-      waiting.set(n, resolve);
-      ws.send(JSON.stringify({ id: n, method, params }));
+  const runs = [];
+  // Three tries each; the middle one is printed, because single tries wobble.
+  for (let n = 0; n < 3; n++) {
+    const target = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((r) => (ws.onopen = r));
+    let id = 0;
+    const waiting = new Map();
+    ws.onmessage = (m) => {
+      const d = JSON.parse(m.data);
+      if (d.id && waiting.has(d.id)) {
+        waiting.get(d.id)(d);
+        waiting.delete(d.id);
+      }
+    };
+    const send = (method, params = {}) =>
+      new Promise((resolve) => {
+        const k = ++id;
+        waiting.set(k, resolve);
+        ws.send(JSON.stringify({ id: k, method, params }));
+      });
+    await send('Page.enable');
+    await send('Network.enable');
+    await send('Network.setCacheDisabled', { cacheDisabled: true });
+    await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 512, deviceScaleFactor: 2, mobile: true });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: process.env.NIGHT ? 'dark' : 'light' }] });
+    await send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await send('Network.emulateNetworkConditions', { offline: false, latency: net.latency, downloadThroughput: net.down, uploadThroughput: net.up });
+    await send('Page.navigate', { url });
+    await new Promise((r) => setTimeout(r, 6000));
+    const r = await send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const paints = performance.getEntriesByType('paint');
+        const of = (n) => { const p = paints.find((x) => x.name === n); return p ? Math.round(p.startTime) : null; };
+        const files = performance.getEntriesByType('resource').map((e) => ({ name: e.name.split('/').pop().split('?')[0], from: Math.round(e.startTime), end: Math.round(e.responseEnd), size: e.transferSize || e.encodedBodySize }));
+        const nav = performance.getEntriesByType('navigation')[0];
+        return { paint: of('first-paint'), words: of('first-contentful-paint'), page: Math.round(nav.responseEnd), files };
+      })()`,
     });
-  await send('Page.enable');
-  await send('Network.enable');
-  await send('Network.setCacheDisabled', { cacheDisabled: true });
-  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 512, deviceScaleFactor: 2, mobile: true });
-  await send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await send('Network.emulateNetworkConditions', { offline: false, latency: net.latency, downloadThroughput: net.down, uploadThroughput: net.up });
-  await send('Page.navigate', { url });
-  await new Promise((r) => setTimeout(r, 6000));
-  const r = await send('Runtime.evaluate', {
-    returnByValue: true,
-    expression: `(() => {
-      const paint = performance.getEntriesByType('paint').find((p) => p.name === 'first-contentful-paint');
-      const files = performance.getEntriesByType('resource').map((e) => ({ name: e.name.split('/').pop(), end: Math.round(e.responseEnd), size: e.transferSize || e.encodedBodySize }));
-      const nav = performance.getEntriesByType('navigation')[0];
-      return { words: paint ? Math.round(paint.startTime) : null, page: Math.round(nav.responseEnd), files };
-    })()`,
-  });
-  const v = r.result.result.value;
-  const of = (part) => v.files.find((f) => f.name.includes(part));
-  const total = v.files.reduce((n, f) => n + (f.size || 0), 0);
+    runs.push(r.result.result.value);
+    await send('Target.closeTarget', { targetId: target.id });
+    ws.close();
+  }
+  const end = (v, part) => v.files.find((f) => f.name.includes(part))?.end ?? null;
+  const mid = (pick) => {
+    const all = runs.map(pick);
+    return all.some((x) => x === null) ? 'not fetched' : median(all) + ' ms';
+  };
+  const v = runs[0];
+  const total = v.files.reduce((k, f) => k + (f.size || 0), 0);
   console.log(name + ':');
-  console.log('  first words on screen after ' + v.words + ' ms');
-  console.log('  the stones (picture at rest) arrived after ' + (of('after')?.end ?? '?') + ' ms');
-  console.log('  the chip (its moments) arrived after ' + (of('chip')?.end ?? '?') + ' ms');
-  console.log('  ' + v.files.length + ' files, about ' + Math.round(total / 1024) + ' KB (without the game files fetched ahead for "Play": the preview answers those itself)');
-  await send('Target.closeTarget', { targetId: target.id });
-  ws.close();
+  console.log('  the page file was here after ' + mid((x) => x.page));
+  console.log('  first words on screen after ' + mid((x) => x.words));
+  console.log('  the five stones (the picture a new player sees) arrived after ' + mid((x) => end(x, 'before')));
+  console.log('  the four stones at rest arrived after ' + mid((x) => end(x, 'after')));
+  console.log('  the chip (its moments) arrived after ' + mid((x) => end(x, 'chip')));
+  console.log('  ' + v.files.length + ' files, about ' + Math.round(total / 1024) + ' KB');
+  if (process.env.FILES) for (const f of v.files) console.log('    ' + String(f.from).padStart(5) + ' to ' + String(f.end).padStart(5) + ' ms  ' + String(Math.round((f.size || 0) / 1024)).padStart(4) + ' KB  ' + f.name);
 }
 process.exit(0);

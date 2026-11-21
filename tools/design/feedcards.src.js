@@ -1053,6 +1053,7 @@ async function exportCard({ night = false, w = 640, h = 600, fps = 30, quality =
   frames.forEach((f, k) => g.drawImage(f, x0, y0, bw, bh, (k % cols) * bw, Math.floor(k / cols) * bh, bw, bh));
   return {
     w, h, fps, count, cols, box: [x0, y0, bw, bh], shapes,
+    before: frames[0].toDataURL('image/webp', quality),
     after: after.toDataURL('image/webp', quality),
     sheet: sheet.toDataURL('image/webp', quality),
   };

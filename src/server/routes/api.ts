@@ -579,6 +579,14 @@ api.get('/board', async (c) => {
   });
 });
 
+// TEST ONLY: a phone says how long a page took to appear. It goes into the log and is stored nowhere.
+api.post('/test-speed', async (c) => {
+  if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
+  const body = await c.req.json<unknown>().catch(() => null);
+  console.log('SPEED ' + JSON.stringify(body).slice(0, 4000));
+  return c.json({ ok: true });
+});
+
 // TEST ONLY: wipe my own result for a day so it can be played again.
 api.post('/test-reset', async (c) => {
   if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
