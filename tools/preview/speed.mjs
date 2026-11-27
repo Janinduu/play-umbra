@@ -74,7 +74,9 @@ for (const [name, net] of Object.entries(NETS)) {
   console.log(name + ':');
   console.log('  the page file was here after ' + mid((x) => x.page));
   console.log('  first words on screen after ' + mid((x) => x.words));
-  console.log('  the five stones (the picture a new player sees) arrived after ' + mid((x) => end(x, 'before')));
+  // Since E-074 the five stones travel inside the page file itself: then there is no file to wait for.
+  const five = mid((x) => end(x, 'before'));
+  console.log(five === 'not fetched' ? '  the five stones (the picture a new player sees) came inside the page file' : '  the five stones (the picture a new player sees) arrived after ' + five);
   console.log('  the four stones at rest arrived after ' + mid((x) => end(x, 'after')));
   console.log('  the chip (its moments) arrived after ' + mid((x) => end(x, 'chip')));
   console.log('  ' + v.files.length + ' files, about ' + Math.round(total / 1024) + ' KB');

@@ -1,23 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="starting">
   <head>
     <link rel="stylesheet" type="text/css" href="theme.css" />
     <link rel="stylesheet" type="text/css" href="splash.css" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="initial-scale=1.0, width=device-width" />
     <title>Umbra</title>
-    <!-- Fetched at once, side by side with the code: the typeface, and the picture of the five stones. -->
+    <!-- Fetched at once, side by side with the code: the typeface. -->
     <link rel="preload" as="font" type="font/woff2" href="./fonts/figtree.woff2" crossorigin />
-    <link rel="preload" as="image" type="image/webp" href="./card/day-before.webp" media="(prefers-color-scheme: light)" />
-    <link rel="preload" as="image" type="image/webp" href="./card/night-before.webp" media="(prefers-color-scheme: dark)" />
   </head>
   <body>
     <main class="card">
       <p class="day" id="day"></p>
       <!-- The game in one picture: a little puzzle of five stones in a corner, with the two shadows
            it really casts. The room is flat paint in the day's colours; the stones are pictures. -->
+      <!-- The card must be whole the instant this page arrives, before any code or other file is
+           there (a first opening, or a weak connection: E-074). So at every build the room's shapes
+           and the picture of the five stones are put INSIDE this page (vite.config.ts fills the two
+           marks). The room wears the studio's plain colours until the code knows the day. The
+           stones' picture is the heavy part: it stands at the very end of the page, so the room,
+           the name and the button are on screen first. -->
       <div class="stage" aria-hidden="true">
-        <svg id="room" xmlns="http://www.w3.org/2000/svg"></svg>
+        <svg id="room" xmlns="http://www.w3.org/2000/svg"><!-- room-inside --></svg>
+        <div id="first-look"></div>
         <canvas id="stones"></canvas>
       </div>
       <h1 class="name">Umbra</h1>
@@ -28,8 +33,10 @@
         <svg class="sign" id="sign-side" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
       </p>
       <button class="play" id="start-button" type="button">Play</button>
-      <p class="status" id="status"></p>
+      <!-- Shown only while the card's code is still on its way. -->
+      <p class="status" id="status">Setting out today&rsquo;s block&hellip;</p>
     </main>
+    <!-- first-look-inside -->
     <script type="module" src="splash.ts" defer></script>
   </body>
 </html>

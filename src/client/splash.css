@@ -30,6 +30,8 @@ body {
 }
 
 .day {
+  /* Its place is kept while it is still empty, so nothing moves when the words arrive. */
+  min-height: 15px;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -49,7 +51,8 @@ body {
 }
 
 #room,
-#stones {
+#stones,
+#first-look {
   position: absolute;
   inset: 0;
   display: block;
@@ -59,6 +62,36 @@ body {
 
 #stones {
   object-fit: contain;
+}
+
+/* The five stones that travel inside the page (their picture is set at the end of the page file).
+   Fitted exactly like the card's own drawing. They go once the card draws its own. */
+#first-look {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+#first-look[hidden] {
+  display: none;
+}
+
+/* While the card's code is on its way: the button rests, and the line under it says so. */
+.starting .play {
+  opacity: 0.45;
+}
+
+/* The code arrived after the card was already seen: the room takes the day's colours softly. */
+.settle #room path {
+  transition:
+    fill 0.4s ease,
+    stroke 0.4s ease;
+}
+
+.settle .play {
+  transition:
+    background-color 0.4s ease,
+    opacity 0.4s ease;
 }
 
 /* Each part of the room has a hair of its own colour around it, so no line of the page shows between two parts. */
@@ -99,6 +132,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 9px;
+  min-height: 22px;
   margin-top: 3px;
   font-size: 15px;
   color: var(--ink-2);

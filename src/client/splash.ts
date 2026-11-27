@@ -29,6 +29,23 @@ const play = pagePlay();
 const { puzzle } = play;
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
+// The page came with a first look inside it: the room in the studio's plain colours, the five
+// stones, the name and a resting button (E-074). Has anyone seen that yet? On a first opening or
+// a weak connection this code arrives a second or more after the page; otherwise before the
+// first picture is painted.
+let seenAlready = false;
+try {
+  seenAlready = performance.getEntriesByType('paint').length > 0;
+} catch {
+  // An old phone that cannot tell: take it as not seen.
+}
+if (seenAlready) {
+  // Then the day's colours come in softly instead of jumping.
+  document.documentElement.classList.add('settle');
+  void document.documentElement.offsetWidth;
+}
+document.documentElement.classList.remove('starting');
+
 // The card wears the colours of the puzzle's room: the weekday's own, or the studio.
 // By night (the player's choice in the game's settings, or else a dark Reddit) it is the night gallery.
 let chosen: string | undefined;
@@ -73,6 +90,8 @@ const path = (shapes: readonly (readonly Corner[])[]): string =>
 /** The room: the floor, the two walls and the shadows painted on them, in this day's colours. */
 function drawRoom(): void {
   const room = byId('room');
+  // The page brings the room's shapes with it (vite.config.ts). This is only for a page without them.
+  if (room.querySelector('path')) return;
   room.setAttribute('viewBox', '0 0 ' + CARD_W + ' ' + CARD_H);
   const parts: [string, readonly (readonly Corner[])[]][] = [
     ['floor', [CARD_ROOM.floor]],
@@ -135,6 +154,34 @@ function fetchPicture(p: Picture): void {
   p.img = img;
 }
 
+// The five stones that came inside the page, for the gallery the phone asks for. If the player
+// chose the other gallery by hand, they are the wrong ones: then they go at once.
+const firstLook = document.getElementById('first-look');
+function dropFirstLook(): void {
+  if (firstLook) firstLook.hidden = true;
+}
+/** The address of the picture that came inside the page ("data:..."), or nothing. */
+function pictureInside(): string {
+  if (!firstLook) return '';
+  try {
+    // It reads: url("data:image/webp;base64,....")
+    const written = window.getComputedStyle(firstLook).backgroundImage;
+    const from = written.indexOf('data:image/');
+    const to = written.lastIndexOf(')');
+    if (from < 0 || to < from) return '';
+    return written.slice(from, to).replace(/["']$/, '');
+  } catch {
+    return '';
+  }
+}
+const inside = window.matchMedia('(prefers-color-scheme: dark)').matches === night ? pictureInside() : '';
+if (inside) {
+  // The card's own drawing uses the very same picture: nothing more to fetch for a new player.
+  before.address = inside;
+} else {
+  dropFirstLook();
+}
+
 /** When the stones were first drawn, in thousandths of a second since the page began. 0: not yet. */
 let drawnAt = 0;
 
@@ -149,6 +196,8 @@ function drawStones(moment: number): void {
   if (!ready(whole) || !whole.img) return;
   pen.clearRect(0, 0, CARD_W, CARD_H);
   pen.drawImage(whole.img, 0, 0);
+  // From here on the card draws its own stones.
+  dropFirstLook();
   if (!drawnAt) drawnAt = performance.now();
   if (moment <= 0 || moment >= strip.count || !ready(moments) || !moments.img) return;
   pen.clearRect(boxX, boxY, boxW, boxH);
@@ -212,6 +261,9 @@ let chipRunning = false;
 function render(): void {
   const left = cubesLeft(puzzle);
   situation = today?.result || (!today && seenDone()) ? 'done' : left > 0 ? 'begun' : 'new';
+  // A player who has begun or finished sees four stones. If nobody has seen the five yet, they go
+  // at once; if they were seen, they stay until the four have arrived, so the place is never empty.
+  if (situation !== 'new' && !seenAlready) dropFirstLook();
   if (!chipRunning) drawStones(situation === 'new' && !chipPlayed ? 0 : strip.count);
 
   if (today?.result) {
@@ -355,7 +407,7 @@ let answeredAt = 0;
 function tellSpeed(): void {
   if (asked && !answeredAt) answeredAt = performance.now();
   if (!drawnAt || !asked) return;
-  noteSpeed('card', { stones: Math.round(drawnAt), answer: Math.round(answeredAt) });
+  noteSpeed('card', { stones: Math.round(drawnAt), answer: Math.round(answeredAt), seenBeforeCode: seenAlready ? 1 : 0 });
 }
 window.setTimeout(() => noteSpeed('card (late)', { stones: Math.round(drawnAt), answer: Math.round(answeredAt) }), 8000);
 
