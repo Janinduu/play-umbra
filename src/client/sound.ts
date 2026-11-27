@@ -50,22 +50,44 @@ function fetchAll(ctx: AudioContext): void {
   }
 }
 
-/** A phone only lets a page make sound after a tap. So this is called from taps. */
-function wake(): void {
-  if (!on) return;
+/**
+ * Make the player and get the recordings, if sound is on. This needs no tap, so a
+ * player who turned sound on another day has everything ready when the game opens.
+ * The player itself stays asleep until a tap wakes it.
+ */
+function prepare(): AudioContext | null {
+  if (!on) return null;
   try {
     if (!player) {
       const Make = maker();
-      if (!Make) return;
+      if (!Make) return null;
       player = new Make();
       out = player.createGain();
       out.gain.value = LOUD;
       out.connect(player.destination);
     }
     fetchAll(player);
-    if (player.state === 'suspended' && !document.hidden) void player.resume().catch(() => undefined);
+    return player;
   } catch {
     // No sound on this phone. The game is complete without it.
+    return null;
+  }
+}
+
+/**
+ * A phone only lets a page make sound after a tap, and it counts a tap from the
+ * moment the finger LIFTS (or a click, or a key), not from the finger going down.
+ * Waking on "finger down" alone left the game silent for everyone whose sound was
+ * already on when they opened it (E-072). So this is called from all of them.
+ */
+function wake(): void {
+  const ctx = prepare();
+  if (!ctx || document.hidden) return;
+  try {
+    // Asleep before the first tap; an iPhone also puts it to sleep after a call or another app's sound.
+    if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => undefined);
+  } catch {
+    // It stays silent.
   }
 }
 
@@ -77,7 +99,10 @@ function follow(): void {
 }
 document.addEventListener('visibilitychange', follow);
 window.addEventListener('pagehide', follow);
-window.addEventListener('pointerdown', wake, { passive: true });
+// "capture": heard here first, before the game's own handling of the same tap asks for a sound.
+for (const kind of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(kind, wake, { capture: true, passive: true });
+}
 
 /** Switch sound on or off. Turning it on from a tap makes it ready at once. */
 export function setSound(next: boolean): void {
@@ -87,9 +112,8 @@ export function setSound(next: boolean): void {
     follow();
     return;
   }
-  // Turned on by a tap: ready at once. Remembered from last time: the first tap on the page wakes it.
-  const tapped = (navigator as { userActivation?: { isActive: boolean } }).userActivation?.isActive;
-  if (tapped !== false) wake();
+  // Turned on by a tap: awake at once. Remembered from last time: made ready now, and the first tap wakes it.
+  wake();
 }
 
 export type PlayHow = {
@@ -103,11 +127,20 @@ export type PlayHow = {
   cut?: number;
 };
 
-/** Play one recording, if sound is on and ready. Never throws. */
-export function playSound(name: SoundName, how: PlayHow = {}): void {
-  if (!on || !player || !out || player.state !== 'running') return;
+/** How often, and how long apart, a sound that is not ready yet is tried again before it is let go. */
+const TRIES = 6;
+const TRY_MS = 80;
+
+/** Play one recording, if sound is on. Never throws. */
+export function playSound(name: SoundName, how: PlayHow = {}, tries = 0): void {
+  if (!on || !player || !out || document.hidden) return;
   const sound = sounds.get(name);
-  if (!sound) return;
+  if (player.state !== 'running' || !sound) {
+    // The very first tap: the player is still waking, or the recording is still arriving.
+    // Wait a blink for it, so the first chip is heard too. After half a second it would be too late to fit.
+    if (tries < TRIES) window.setTimeout(() => playSound(name, how, tries + 1), TRY_MS);
+    return;
+  }
   try {
     const source = player.createBufferSource();
     source.buffer = sound;

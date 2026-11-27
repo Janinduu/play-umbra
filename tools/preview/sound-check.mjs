@@ -7,6 +7,11 @@
 //
 //   node tools/preview/sound-check.mjs http://127.0.0.1:5179/game-play.html
 //
+// REMEMBERED=1 in front checks the other way in: the player turned sound on some days ago, opens the
+// game again and taps a cube with a finger, without touching the speaker. The very first chip must be
+// heard. (A phone does not count a finger going DOWN as a tap that allows sound, only the finger
+// lifting. On 27 Nov the game woke its sound on "down" only, and stayed silent: E-072.)
+//
 // (Build, make the preview pages, serve them and start the hidden browser first: see live.mjs.)
 // It cannot tell how the sounds sound. Only a person with the phone in hand can.
 
@@ -36,12 +41,14 @@ const tap = async (x, y) => {
 };
 const middleOf = (sel) => read(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 
+const remembered = !!process.env.REMEMBERED;
 await send('Page.enable');
 await send('Runtime.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 393, height: 621, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: 393, height: remembered ? 700 : 621, deviceScaleFactor: 1, mobile: remembered });
+if (remembered) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 await send('Page.addScriptToEvaluateOnNewDocument', {
   source: `window.__sounds = 0; window.__files = 0;
-    try { window.localStorage.removeItem('umbra-prefs'); } catch {}
+    try { ${remembered ? `window.localStorage.setItem('umbra-prefs', '{"sound":true}')` : `window.localStorage.removeItem('umbra-prefs')`}; } catch {}
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) { window.__sounds++; return start.apply(this, a); };
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.name.endsWith('.mp3')) window.__files++; }).observe({ type: 'resource', buffered: true });`,
@@ -50,6 +57,38 @@ await send('Page.navigate', { url });
 await pause(4500);
 
 const problems = [];
+
+if (remembered) {
+  const count = () => read(`Number(document.getElementById('count').textContent)`);
+  const fingerTap = async (x, y) => {
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await pause(70);
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const pressed = await read(`document.getElementById('sound-toggle').getAttribute('aria-pressed')`);
+  const atStart = await read('[window.__sounds, window.__files]');
+  console.log('Sound remembered as on: button says on = ' + pressed + ', recordings started ' + atStart[0] + ', sound files fetched before any tap ' + atStart[1]);
+  if (pressed !== 'true') problems.push('The game did not open with sound on.');
+  if (atStart[0] !== 0) problems.push('A recording was started before any tap.');
+  const before = await count();
+  await fingerTap(196, 305);
+  await pause(1200);
+  const first = await read('window.__sounds');
+  console.log('First finger tap on a cube: cubes ' + before + ' -> ' + (await count()) + ', recordings started ' + first);
+  if ((await count()) !== before - 1) problems.push('The first finger tap did not chip a cube.');
+  if (first < 2) problems.push('The first chip was silent (expected the knock and the gravel).');
+  await fingerTap(232, 322);
+  await pause(1200);
+  const second = await read('window.__sounds');
+  console.log('Second finger tap: cubes now ' + (await count()) + ', recordings started ' + second);
+  // (This tap may land on a cube the rules refuse. Then the 'no' sound plays: one recording, also fine.)
+  if (second < first + 1) problems.push('The second tap was silent.');
+  for (const p of problems) console.log('PROBLEM: ' + p);
+  console.log(problems.length ? 'Sound check (remembered) FAILED.' : 'Sound check (remembered) passed.');
+  await send('Target.closeTarget', { targetId: target.id });
+  ws.close();
+  process.exit(problems.length ? 1 : 0);
+}
 const chipSomething = async () => {
   // Tap over the block in a small grid until the count of cubes goes down.
   const before = await read(`Number(document.getElementById('count').textContent)`);
