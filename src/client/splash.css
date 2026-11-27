@@ -81,6 +81,21 @@ body {
   opacity: 0.45;
 }
 
+/* The first look holds back for a moment (0.15 s: FIRST_LOOK_WAIT_MS in splash.ts), then comes in
+   softly. On a normal opening the code is there within that moment and takes over, so the plain
+   room is never seen. The name does not wait: it is the same before and after. */
+.starting .stage,
+.starting .play,
+.starting .status {
+  animation: first-look 0.25s ease 0.15s backwards;
+}
+
+@keyframes first-look {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The code arrived after the card was already seen: the room takes the day's colours softly. */
 .settle #room path {
   transition:

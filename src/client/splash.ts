@@ -33,9 +33,17 @@ const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLEle
 // stones, the name and a resting button (E-074). Has anyone seen that yet? On a first opening or
 // a weak connection this code arrives a second or more after the page; otherwise before the
 // first picture is painted.
+//
+// The first look holds back for a moment before it shows (FIRST_LOOK_WAIT in splash.css). On a
+// normal opening this code runs within that moment, a few hundredths of a second after the page
+// was painted, and nobody ever sees the plain room. (On the phone, 28 Nov, the page was painted
+// 0.012 s after it began and this code ran just after: without the wait the plain colours showed
+// for a blink on a normal opening, E-075.)
+const FIRST_LOOK_WAIT_MS = 150;
 let seenAlready = false;
 try {
-  seenAlready = performance.getEntriesByType('paint').length > 0;
+  const painted = performance.getEntriesByType('paint')[0];
+  seenAlready = painted !== undefined && performance.now() - painted.startTime > FIRST_LOOK_WAIT_MS;
 } catch {
   // An old phone that cannot tell: take it as not seen.
 }

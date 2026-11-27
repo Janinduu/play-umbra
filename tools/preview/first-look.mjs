@@ -8,6 +8,9 @@
 //
 // SLOW=1 in front: a weak connection (each file 1.5 s late, and a thin line).
 // NIGHT=1 in front: the night gallery.
+// LATE=40 TIMES=50,80,110,150,200,300 in front: your own lateness and moments, in thousandths of a
+// second. (A small lateness shows a normal opening where the code runs a blink after the first
+// picture: the plain room must never show there, E-075.)
 // (Build, make the preview pages, serve them and start the hidden browser first: see live.mjs.)
 //
 // The blank time before the page file itself has arrived is Reddit's part on a phone: there Reddit
@@ -16,9 +19,9 @@ import fs from 'node:fs';
 
 const [url, out] = process.argv.slice(2);
 const slow = !!process.env.SLOW;
-const LATE = slow ? 1500 : 750; // how late every file arrives, in thousandths of a second
+const LATE = Number(process.env.LATE) || (slow ? 1500 : 750); // how late every file arrives, in thousandths of a second
 const LINE = slow ? 50 : 200; // how much the line carries, in KB a second
-const TIMES = slow ? [1400, 1700, 2000, 2600, 3200, 3800, 4400, 5200, 6000, 7000] : [600, 850, 1000, 1300, 1600, 1900, 2200, 2600, 3200, 4000];
+const TIMES = process.env.TIMES ? process.env.TIMES.split(',').map(Number) : slow ? [1400, 1700, 2000, 2600, 3200, 3800, 4400, 5200, 6000, 7000] : [600, 850, 1000, 1300, 1600, 1900, 2200, 2600, 3200, 4000];
 
 const target = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -53,7 +56,7 @@ for (const at of TIMES) {
 }
 await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
-const label = (ms) => (ms / 1000).toFixed(1) + ' s';
+const label = (ms) => (ms / 1000).toFixed(LATE < 300 ? 2 : 1) + ' s';
 const page =
   `<body style="margin:0;background:#fff;font:13px Segoe UI,Arial"><div style="display:flex;gap:6px;padding:6px">` +
   shots.map((s) => `<div><img src="data:image/png;base64,${s.data}" width="${W / 2}" style="display:block;outline:1px solid #ccc"><div style="padding:3px 0">${label(s.at)}</div></div>`).join('') +
