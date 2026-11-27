@@ -396,7 +396,8 @@ let warmed = false;
 function warmUp(): void {
   if (warmed) return;
   warmed = true;
-  for (const file of ['/game.html', '/game.js', '/game.css']) {
+  // (The game's style travels inside game.html since E-076: there is no style file to fetch.)
+  for (const file of ['/game.html', '/game.js']) {
     fetch(file).catch(() => undefined);
   }
 }
