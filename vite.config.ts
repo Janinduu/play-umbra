@@ -4,28 +4,34 @@ import { defineConfig, type Plugin } from 'vite';
 import { devvit } from '@devvit/start/vite';
 
 /**
- * The feed card's style travels inside its page file. Otherwise the card stays blank until two
- * more files have arrived; this way it is painted the moment the page itself is there.
- * (The game page does the same for its loading screen, by hand.)
+ * A page's style travels inside its page file. A phone paints nothing of a page until every style
+ * file named in its head has arrived, and on a first opening each file takes most of a second to
+ * come from Reddit. So:
+ * - the feed card stayed blank until two more files were there (E-066);
+ * - the game page stayed blank for 0.9 s, although its loading screen needs none of those styles
+ *   (seen on the phone, 28 Nov, E-076).
+ * This way each page is painted the moment the page itself is there.
  */
-function cardStyleInside(): Plugin {
+function styleInside(): Plugin {
   return {
-    name: 'umbra-card-style-inside',
+    name: 'umbra-style-inside',
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const page = bundle['splash.html'];
-      if (!page || page.type !== 'asset') return;
       const text = (source: string | Uint8Array): string => (typeof source === 'string' ? source : Buffer.from(source).toString('utf8'));
-      let missed = false;
-      page.source = text(page.source).replace(/<link rel="stylesheet"[^>]*href="\/([^"]+\.css)"[^>]*>/g, (tag: string, name: string) => {
-        const css = bundle[name];
-        if (!css || css.type !== 'asset') {
-          missed = true;
-          return tag;
-        }
-        return '<style>' + text(css.source).trim() + '</style>';
-      });
-      if (missed) this.warn('The feed card: one style file could not be put inside the page. It still works, a little slower.');
+      for (const name of ['splash.html', 'game.html']) {
+        const page = bundle[name];
+        if (!page || page.type !== 'asset') continue;
+        let missed = false;
+        page.source = text(page.source).replace(/<link rel="stylesheet"[^>]*href="\/([^"]+\.css)"[^>]*>/g, (tag: string, file: string) => {
+          const css = bundle[file];
+          if (!css || css.type !== 'asset') {
+            missed = true;
+            return tag;
+          }
+          return '<style>' + text(css.source).trim() + '</style>';
+        });
+        if (missed) this.warn(name + ': one style file could not be put inside the page. It still works, a little slower.');
+      }
     },
   };
 }
@@ -93,4 +99,4 @@ function cardWholeAtOnce(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [devvit(), cardStyleInside(), cardWholeAtOnce()] });
+export default defineConfig({ plugins: [devvit(), styleInside(), cardWholeAtOnce()] });
