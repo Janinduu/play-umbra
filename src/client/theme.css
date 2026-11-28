@@ -90,10 +90,10 @@
   --cube-bronze-left: #e0995f;
   --cube-bronze-right: #b56a36;
   --cube-bronze-edge: #a85f2f;
-  --cube-stone-top: #fffdf8;
-  --cube-stone-left: #eadfcd;
-  --cube-stone-right: #d3c5ae;
-  --cube-stone-edge: #a4967f;
+  --cube-stone-top: #f7f0e3;
+  --cube-stone-left: #dfd0b8;
+  --cube-stone-right: #c2b193;
+  --cube-stone-edge: #8f7f66;
 
   /* Something is wrong, or cannot be undone. */
   --warn: #b3412a;

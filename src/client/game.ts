@@ -1523,6 +1523,13 @@ function filmButton(row: BoardRow, index: number): HTMLButtonElement {
   place.className = 'shot-place';
   place.textContent = String(row.place);
   button.appendChild(place);
+  // My own picture says so in a word. The frame belongs to whoever stands on the stand.
+  if (row.me) {
+    const you = document.createElement('span');
+    you.className = 'shot-you';
+    you.textContent = 'You';
+    button.appendChild(you);
+  }
   button.addEventListener('click', () => {
     standRow(index);
     // If it was half out of the strip, bring it in.
@@ -1591,7 +1598,13 @@ function renderBoard(): void {
   const running = b.streak > 0;
   byId('tile-streak').textContent = String(b.streak);
   byId('tile-streak').hidden = !running;
-  byId('streak-word').textContent = running ? '-day streak' : "Finish today's block to start a streak.";
+  // No streak: say how one starts. "new" for a player who had one before, so that the
+  // "Longest" beside it does not read as a contradiction (the user, 28 Nov).
+  byId('streak-word').textContent = running
+    ? '-day streak'
+    : b.bestStreak > 0
+      ? "Finish today's block to start a new streak."
+      : "Finish today's block to start a streak.";
   byId('streak-big').classList.toggle('empty', !running);
   // A milestone is named on the day it is reached: today's puzzle is finished and the streak stands at 7, 30 or 100.
   const reached = b.week[b.weekday] != null ? MILESTONES[b.streak] : undefined;
@@ -1666,7 +1679,8 @@ function renderWeek(b: Board): void {
     const medal = b.week[i];
     const won = medal != null;
     const now = i === b.weekday;
-    svg += '<text' + (now ? ' class="now"' : '') + ' x="' + x(i) + '" y="12" text-anchor="middle">' + letter + '</text>';
+    // Today is written out, so nobody has to guess which cube is today's (the user, 28 Nov).
+    svg += '<text' + (now ? ' class="now"' : '') + ' x="' + x(i) + '" y="12" text-anchor="middle">' + (now ? 'Today' : letter) + '</text>';
     svg +=
       '<g class="cube ' + (won ? 'won m-' + medal : 'open') + (now ? ' now' : '') + '" style="animation-delay:' + (300 + i * 110) + 'ms">' +
       cubeFaces(x(i), y, 11) + '</g>';
@@ -1694,18 +1708,31 @@ let standsPerfect = false;
 /** The Perfect cut, once it has been fetched. */
 let perfectCells: number[] | null = null;
 
+const boardCard = byId('board-card');
+const plate = byId('plate');
+
+/** Play a short one-time motion again, also when it has just played. */
+function replay(box: HTMLElement, name: string): void {
+  box.classList.remove(name);
+  void box.offsetWidth;
+  box.classList.add(name);
+}
+
 function setPlate(place: string, name: string, line: string, medal: Medal): void {
   byId('plate-place').textContent = place;
   byId('plate-name').textContent = name;
   byId('plate-line').textContent = line;
   setCup(byId('plate-cup'), medal);
+  // The name plate comes in afresh: a small sign that someone else stands there now.
+  replay(plate, 'arrive');
 }
 
-/** Frame the small picture of whoever stands on the stand. */
+/** Frame whoever stands on the stand: one small picture, or the Perfect cut's own row. Never both. */
 function markFilm(): void {
   for (const shot of film.querySelectorAll<HTMLElement>('.shot')) {
     shot.classList.toggle('on', !standsPerfect && Number(shot.dataset.at) === standAt);
   }
+  perfectButton.classList.toggle('on', standsPerfect);
 }
 
 /** Put one player's sculpture on the stand. */
@@ -1764,7 +1791,11 @@ perfectButton.addEventListener('click', () => {
     showCells(perfectCells);
     setPlate('', 'Perfect cut', perfectCells.length + ' cubes \u00b7 the fewest known', 'gold');
     markFilm();
+    // A gold ring beats twice around the stand, once the board has rolled up to it: without a
+    // sign, a player cannot tell that the stand now shows the Perfect cut (the user, 28 Nov).
+    const far = boardScreen.scrollTop > 30;
     boardScreen.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    window.setTimeout(() => replay(boardCard, 'hail'), far && !reduceMotion ? 380 : 0);
   })();
 });
 

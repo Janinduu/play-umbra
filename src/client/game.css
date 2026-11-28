@@ -2183,15 +2183,75 @@ div.set {
   font-family: inherit;
 }
 
+/* My own: a light wash and the word "You". It has no frame of its own, because a frame
+   means "this one stands on the stand" (the user, 28 Nov: the two looked the same). */
 .shot.me {
-  border-color: var(--accent);
   background: var(--tint);
 }
 
-/* The one on the stand. */
-.shot.on {
+/* A small caption along the foot of the picture, like a name under a photo. */
+.shot-you {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  border-radius: 0 0 8px 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-align: center;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 14px;
+}
+
+/* The one on the stand: the only dark frame on the board. */
+.shot.on,
+#board-perfect.on {
   border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+/* The name plate comes in afresh whenever someone else is put on the stand. */
+.plate.arrive {
+  animation: plate-in 280ms ease-out;
+}
+
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* "Perfect cut" was tapped: a gold ring beats twice around the stand. */
+#board-card.hail {
+  animation: card-hail 1300ms ease-out;
+}
+
+@keyframes card-hail {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  14%,
+  58% {
+    box-shadow: 0 0 0 3px var(--gold);
+  }
+  36% {
+    box-shadow: 0 0 0 0 var(--gold);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate.arrive,
+  #board-card.hail {
+    animation: none;
+  }
 }
 
 .shot-pic {
@@ -2253,6 +2313,29 @@ div.set {
 /* The line between two finished days is plain: the cubes carry the colour now. */
 .link.won {
   stroke: var(--cube-edge);
+}
+
+/* A day that is not finished is an empty place: only the outline of a cube, in dashes. So
+   every solid cube is a finished day, and plain stone (a finish without a medal) can no
+   longer be taken for an open day (the user, 28 Nov). */
+.week .cube.open {
+  stroke-width: 1;
+  stroke-dasharray: 2.4 2.2;
+}
+
+.week .cube.open .top,
+.week .cube.open .left,
+.week .cube.open .right {
+  fill: none;
+}
+
+/* Today, not finished yet: the same empty place in gold, standing still. It used to
+   blink, and nobody could tell why; the word "Today" above it says it now. */
+.week .cube.open.now {
+  stroke: var(--gold-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+  animation: none;
 }
 
 /* A streak that has not begun says how one starts. */
