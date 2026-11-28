@@ -34,6 +34,7 @@ import type {
 import type { Medal } from '../shared/result';
 import { medalSvg } from './medal';
 import { playSound, setSound, vary } from './sound';
+import { drawSculpture } from './thumb';
 import { ordinal } from '../shared/board';
 import { mergePrefs, readPrefs, type Prefs } from '../shared/prefs';
 import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
@@ -1441,6 +1442,26 @@ async function loadBoard(): Promise<void> {
   renderBoard();
 }
 
+/** The rows' small pictures are drawn a few at a time, so a long board never makes the page stutter. */
+let picturesToDraw: { pic: HTMLCanvasElement; kept: readonly number[] }[] = [];
+let drawingPictures = false;
+function drawPictures(): void {
+  if (drawingPictures) return;
+  drawingPictures = true;
+  const step = (): void => {
+    for (let n = 0; n < 6 && picturesToDraw.length > 0; n++) {
+      const next = picturesToDraw.shift();
+      // A row that was replaced in the meantime needs no picture any more.
+      if (!next || !next.pic.isConnected) continue;
+      // A phone that cannot draw them: the rows stay as they were, without pictures.
+      if (!drawSculpture(next.pic, size, next.kept, leavingShape, stoneMaterial.map)) next.pic.hidden = true;
+    }
+    if (picturesToDraw.length > 0) window.requestAnimationFrame(step);
+    else drawingPictures = false;
+  };
+  window.requestAnimationFrame(step);
+}
+
 function rowButton(row: BoardRow, index: number): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
@@ -1453,9 +1474,16 @@ function rowButton(row: BoardRow, index: number): HTMLButtonElement {
     return span;
   };
   cell('row-place', String(row.place));
+  // A small picture of this player's sculpture: every row hides a different one, and a tap shows it big.
+  const pic = document.createElement('canvas');
+  pic.className = 'row-pic';
+  button.appendChild(pic);
+  picturesToDraw.push({ pic, kept: row.kept });
   cell('row-name', row.me ? 'You' : 'u/' + row.name);
   cell('row-cubes', String(row.cubes));
   setCup(cell('row-cup', ''), row.medal);
+  // The small arrow at the end says: this row opens.
+  cell('row-go', '\u203a');
   button.addEventListener('click', () => openViewer(index));
   return button;
 }
@@ -1486,6 +1514,7 @@ function renderBoard(): void {
 
   // Every row we were given. The panel shows four and scrolls; it opens with the row above mine at the top.
   boardRows.replaceChildren();
+  picturesToDraw = [];
   let last = 0;
   let mineRow: HTMLElement | null = null;
   for (let index = 0; index < b.rows.length; index++) {
@@ -1502,6 +1531,7 @@ function renderBoard(): void {
     if (row.me) mineRow = button;
     boardRows.appendChild(button);
   }
+  drawPictures();
   if (mineRow) boardRows.scrollTop = Math.max(0, mineRow.offsetTop - mineRow.offsetHeight);
   markMoreRows();
 

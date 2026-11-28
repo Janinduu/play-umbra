@@ -1064,7 +1064,7 @@ body.moment .result .sheet-line {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 46px;
+  min-height: 52px;
   padding: 0 14px;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -1094,6 +1094,27 @@ body.moment .result .sheet-line {
 
 .row.me .row-place {
   color: var(--accent);
+}
+
+/* A small picture of the player's sculpture (drawn by thumb.ts). */
+.row-pic {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  margin: 0 -2px 0 -8px;
+}
+
+.row-pic[hidden] {
+  display: none;
+}
+
+/* The small arrow at the end of a row: a tap opens the sculpture. */
+.row-go {
+  flex: none;
+  margin-left: -2px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--faint);
 }
 
 .row-name {
