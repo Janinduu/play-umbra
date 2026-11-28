@@ -47,14 +47,17 @@ function stub(mode, day) {
       }
       if (s.includes('/api/board')) {
         if (m === 'lost') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
-        const row = (place, name, cubes, medal, me) => ({ place, name, cubes, medal, kept: me ? mine.kept : kept, me: !!me });
+        // Each pretend player keeps other cubes, so the strip of small pictures shows different sculptures.
+        const shapes = [[1,4,5,6,8,15,16,17,26], [0,1,4,7,8,13,16,17,26,22], [1,2,4,5,8,14,15,17,26], [1,4,5,6,8,10,15,16,19,26], [0,3,4,5,8,15,16,17,25,26], [1,4,6,7,8,12,15,17,21,26]];
+        const row = (place, name, cubes, medal, me) => ({ place, name, cubes, medal, kept: me ? mine.kept : shapes[place % shapes.length], me: !!me });
         const rows = m === 'alone' ? [row(1, 'me', 11, 'silver', true)] : [
           row(1, 'stone_owl', 9, 'gold'), row(2, 'pretend_player_417', 10, 'silver'), row(3, 'me', 11, 'silver', true),
           row(4, 'a_very_long_reddit_name_indeed_x', 11, 'silver'), row(5, 'chip', 12, 'bronze'), row(6, 'dusty', 13, 'none'),
           row(7, 'marble_fox', 14, 'none'), row(38, 'far_away', 20, 'none'),
         ];
         return j({ ok: true, players: m === 'alone' ? 1 : 41, place: m === 'alone' ? 1 : 3, rows,
-          week: [true, true, true, false, false, false, false], weekday: 2, streak: 3, newerUrl: m === 'alone' ? null : 'x', bestStreak: 6, gold: 2, perfect: 9,
+          // The week in medals. "window.__week" lets a page show another week (a milestone, an empty streak).
+          week: (window.__week && window.__week.week) || ['silver', 'gold', 'none', null, null, null, null], weekday: (window.__week && window.__week.weekday) ?? 2, streak: (window.__week && window.__week.streak) ?? 3, newerUrl: m === 'alone' ? null : 'x', bestStreak: 6, gold: 2, perfect: 9,
           more: m === 'alone' ? [] : [
             { label: 'Player puzzle #7', sub: 'by u/stone_owl', url: 'x', played: false },
             { label: 'Player puzzle #5', sub: 'by u/a_very_long_reddit_name_indeed_x', url: 'x', played: true },
@@ -143,6 +146,9 @@ add('all', 'loading', game.replace(/<script type="module"[^>]*><\/script>/, ''),
 
 // The play screen's extras: how to play, the settings, the nudge bar, the finish question.
 const after = (ms, js) => '<script>setTimeout(()=>{' + js + '},' + ms + ')</script>';
+// The streak block on the day a week is full, and with no streak at all.
+add('all', 'board-week7', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:["gold","silver","none","bronze","gold","silver","gold"],weekday:6,streak:7}</script>'), 393, 700);
+add('all', 'board-nostreak', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,null,null,null,null,null,null],weekday:2,streak:0}</script>'), 393, 700);
 add('all', 'how', tail(head(game, 'new', 2), after(3200, 'document.getElementById("how-open").click()')), 393, 621);
 add('all', 'settings', tail(head(game, 'new', 2), after(3200, 'document.getElementById("settings-open").click()')), 393, 621);
 add('all', 'nudge', tail(head(game, 'new', 2), after(3200, 'document.getElementById("nudge").hidden=false')), 393, 621);
@@ -191,7 +197,7 @@ add('all', 'board', head(game, 'done', 0), 393, 900);
 add('all', 'board-alone', head(game, 'alone', 0), 393, 621);
 add('odd', 'odd-board-lost', head(game, 'lost', 0), 393, 621);
 // The pop-up: a player's sculpture, and the Perfect cut.
-add('all', 'viewer', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelector("#board-rows .row").click(),3200)</script>'), 393, 621);
+add('all', 'viewer', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelectorAll("#board-rows .shot")[3].click(),3200)</script>'), 393, 621);
 add('all', 'viewer-perfect', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelector("#board-perfect").click(),3200)</script>'), 393, 621);
 
 // "Make your own": the result card with its button, the empty drawing screen, and one with a drawing.

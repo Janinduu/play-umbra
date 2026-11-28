@@ -1115,13 +1115,35 @@ function kick(): void {
 const TURN_SPEED = (Math.PI * 2) / 50;
 /** It stops while a finger is on it, and starts again this long after the finger lifts. */
 const TURN_REST_MS = 2500;
+/** On the board: how far the room sways to each side, and the state of that sway. */
+const SWAY = 0.38;
+let swaying = false;
+let swayFrom = 0;
+let swayStart = 0;
+/** False while the stand is scrolled out of sight: then nothing is drawn. */
+let standSeen = true;
 
 function frame(): void {
   const now = performance.now();
   const seconds = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   let busy = false;
-  // A sculpture on show turns slowly: at the finish moment, and in the pop-up on the board.
+  // On the board the room sways gently, a quarter turn in all, so both walls and their shadows
+  // stay in view. It rests while a finger is on it, and goes on from where the finger left it.
+  if (finished && !reduceMotion && swaying && standSeen) {
+    busy = true;
+    if (!press && now - lastTouch > TURN_REST_MS) {
+      if (swayStart === 0) {
+        swayFrom = yaw;
+        swayStart = now;
+      }
+      yaw = swayFrom + Math.sin((now - swayStart) / 2600) * SWAY;
+      placeCamera();
+    } else {
+      swayStart = 0;
+    }
+  }
+  // At the finish moment the sculpture turns slowly, right round.
   if (finished && !reduceMotion && turning) {
     busy = true;
     if (!press && now - lastTouch > TURN_REST_MS) {
@@ -1407,8 +1429,9 @@ let board: Board | null = null;
 let boardLoading = false;
 /** True when the server answered, but could not give us the board. */
 let boardRefused = false;
-const boardRows = byId('board-rows');
-const boardCard = byId('board-card');
+/** The strip of small pictures under the stand, one per player. */
+const film = byId('board-rows');
+const standBox = byId('stand');
 const nextButton = byId('board-next') as HTMLButtonElement;
 const perfectButton = byId('board-perfect') as HTMLButtonElement;
 
@@ -1422,6 +1445,8 @@ function openBoard(): void {
   resultSheet.hidden = true;
   turning = false;
   makeRoom(null);
+  // The game's picture moves onto the stand of the board and stays there.
+  standBox.append(canvas);
   byId('board-name').textContent = TITLE;
   // The shining trophy of the finish moment moves up here.
   byId('board-me').prepend(setBigMedal(mine.medal));
@@ -1432,6 +1457,14 @@ function openBoard(): void {
   byId('board-foot').append(unmakeButton);
   boardScreen.hidden = false;
   boardScreen.scrollTop = 0;
+  // Until the board has arrived, my own sculpture stands there.
+  if (standAt < 0 && !standsPerfect) standMine();
+  resize();
+  yaw = BASE_YAW;
+  swayStart = 0;
+  swaying = true;
+  lastTouch = 0;
+  kick();
   renderBoard();
   void loadBoard();
 }
@@ -1475,29 +1508,30 @@ function drawPictures(): void {
 /** A name as it is shown: "u/name". A player whose name Reddit did not tell us is simply "a player". */
 const shownName = (name: string): string => (name === 'a player' ? name : 'u/' + name);
 
-function rowButton(row: BoardRow, index: number): HTMLButtonElement {
+function filmButton(row: BoardRow, index: number): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = row.me ? 'row me' : 'row';
-  const cell = (cls: string, text: string): HTMLElement => {
-    const span = document.createElement('span');
-    span.className = cls;
-    span.textContent = text;
-    button.appendChild(span);
-    return span;
-  };
-  cell('row-place', String(row.place));
-  // A small picture of this player's sculpture: every row hides a different one, and a tap shows it big.
+  button.className = row.me ? 'shot me' : 'shot';
+  button.dataset.at = String(index);
+  button.setAttribute('aria-label', (row.me ? 'You' : shownName(row.name)) + ', ' + ordinal(row.place) + ', ' + row.cubes + ' cubes');
+  // A small picture of this player's sculpture.
   const pic = document.createElement('canvas');
-  pic.className = 'row-pic';
+  pic.className = 'shot-pic';
   button.appendChild(pic);
   picturesToDraw.push({ pic, kept: row.kept });
-  cell('row-name', row.me ? 'You' : shownName(row.name));
-  cell('row-cubes', String(row.cubes));
-  setCup(cell('row-cup', ''), row.medal);
-  // The small arrow at the end says: this row opens.
-  cell('row-go', '\u203a');
-  button.addEventListener('click', () => openViewer(index));
+  const place = document.createElement('span');
+  place.className = 'shot-place';
+  place.textContent = String(row.place);
+  button.appendChild(place);
+  button.addEventListener('click', () => {
+    standRow(index);
+    // If it was half out of the strip, bring it in.
+    const left = button.offsetLeft - film.offsetLeft;
+    if (left < film.scrollLeft) film.scrollTo({ left: Math.max(0, left - 10), behavior: 'smooth' });
+    else if (left + button.offsetWidth > film.scrollLeft + film.clientWidth) {
+      film.scrollTo({ left: left + button.offsetWidth - film.clientWidth + 10, behavior: 'smooth' });
+    }
+  });
   return button;
 }
 
@@ -1508,7 +1542,7 @@ function renderBoard(): void {
   byId('more-head').hidden = !resultSaved;
   byId('board-more').hidden = !resultSaved;
   perfectButton.hidden = !b;
-  boardCard.hidden = !b;
+  film.hidden = !b;
   if (!resultSaved) {
     place.textContent = 'Log in to Reddit to save your result and join the board.';
     return;
@@ -1525,28 +1559,25 @@ function renderBoard(): void {
         : 'First one to finish this puzzle.'
       : ordinal(b.place) + ' of ' + b.players + TODAY_WORD;
 
-  // Every row we were given. The panel shows four and scrolls; it opens with the row above mine at the top.
-  boardRows.replaceChildren();
+  // Every row we were given, as a strip of small pictures. The best one stands on the stand first.
+  film.replaceChildren();
   picturesToDraw = [];
   let last = 0;
-  let mineRow: HTMLElement | null = null;
   for (let index = 0; index < b.rows.length; index++) {
     const row = b.rows[index] as BoardRow;
-    // A jump in the places (the top fifty, then the rows around me) gets a small mark.
+    // A jump in the places (the top fifty, then the players around me) gets a small mark.
     if (last > 0 && row.place > last + 1) {
-      const gap = document.createElement('p');
-      gap.className = 'row-gap';
-      gap.textContent = '\u00b7 \u00b7 \u00b7';
-      boardRows.appendChild(gap);
+      const gap = document.createElement('span');
+      gap.className = 'shot-gap';
+      gap.textContent = '\u00b7\u00b7\u00b7';
+      film.appendChild(gap);
     }
     last = row.place;
-    const button = rowButton(row, index);
-    if (row.me) mineRow = button;
-    boardRows.appendChild(button);
+    film.appendChild(filmButton(row, index));
   }
   drawPictures();
-  if (mineRow) boardRows.scrollTop = Math.max(0, mineRow.offsetTop - mineRow.offsetHeight);
-  markMoreRows();
+  if (standsPerfect) markFilm();
+  else standRow(standAt >= 0 && standAt < b.rows.length ? standAt : 0);
 
   // On an older post, the line at the top right leads to the newer puzzle.
   const leads = pastPuzzle && !!b.newerUrl;
@@ -1557,7 +1588,15 @@ function renderBoard(): void {
 
   byId('perfect-sub').textContent = b.perfect + ' cubes';
 
+  const running = b.streak > 0;
   byId('tile-streak').textContent = String(b.streak);
+  byId('tile-streak').hidden = !running;
+  byId('streak-word').textContent = running ? '-day streak' : "Finish today's block to start a streak.";
+  byId('streak-big').classList.toggle('empty', !running);
+  // A milestone is named on the day it is reached: today's puzzle is finished and the streak stands at 7, 30 or 100.
+  const reached = b.week[b.weekday] != null ? MILESTONES[b.streak] : undefined;
+  byId('streak-note').textContent = reached ?? '';
+  byId('streak-note').hidden = !reached;
   byId('tile-best').textContent = String(b.bestStreak);
   byId('tile-gold').textContent = String(b.gold);
   byId('streak-icon').classList.toggle('lit', b.streak > 0);
@@ -1584,14 +1623,16 @@ function renderBoard(): void {
 }
 
 /** A soft fade at the foot of the list while there are more rows below. */
-function markMoreRows(): void {
-  boardCard.classList.toggle('more', boardRows.scrollTop + boardRows.clientHeight < boardRows.scrollHeight - 2);
-}
-boardRows.addEventListener('scroll', markMoreRows);
-
 nextButton.addEventListener('click', () => {
   if (nextButton.classList.contains('go') && board?.newerUrl) navigateTo(board.newerUrl);
 });
+
+/** The days a streak is worth a word. */
+const MILESTONES: Record<number, string> = {
+  7: 'A full week!',
+  30: 'Thirty days in a row!',
+  100: 'A hundred days in a row!',
+};
 
 /** A small cube seen from a corner: three flat faces. Drawn by us. */
 function cubeFaces(cx: number, cy: number, r: number): string {
@@ -1605,9 +1646,10 @@ function cubeFaces(cx: number, cy: number, r: number): string {
 }
 
 /**
- * My week: seven cubes on a line, Monday to Sunday. A finished day is a lit cube;
- * finished days next to each other are joined by a lit line. They light up one
- * after the other, so the eye is drawn along the streak.
+ * My week: seven cubes on a line, Monday to Sunday. A finished day is a cube in the
+ * colour of the medal won that day (gold, silver, bronze, or plain stone for a finish
+ * without a medal); finished days next to each other are joined by a line. They
+ * appear one after the other, so the eye is drawn along the week.
  */
 function renderWeek(b: Board): void {
   const step = 48;
@@ -1615,17 +1657,18 @@ function renderWeek(b: Board): void {
   const y = 40;
   let svg = '';
   for (let i = 0; i < 6; i++) {
-    const lit = b.week[i] && b.week[i + 1];
+    const lit = b.week[i] != null && b.week[i + 1] != null;
     svg +=
       '<line class="link' + (lit ? ' won' : '') + '" style="animation-delay:' + (420 + i * 110) + 'ms" x1="' +
       x(i) + '" y1="' + y + '" x2="' + x(i + 1) + '" y2="' + y + '"/>';
   }
   ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((letter, i) => {
-    const won = b.week[i] === true;
+    const medal = b.week[i];
+    const won = medal != null;
     const now = i === b.weekday;
     svg += '<text' + (now ? ' class="now"' : '') + ' x="' + x(i) + '" y="12" text-anchor="middle">' + letter + '</text>';
     svg +=
-      '<g class="cube ' + (won ? 'won' : 'open') + (now ? ' now' : '') + '" style="animation-delay:' + (300 + i * 110) + 'ms">' +
+      '<g class="cube ' + (won ? 'won m-' + medal : 'open') + (now ? ' now' : '') + '" style="animation-delay:' + (300 + i * 110) + 'ms">' +
       cubeFaces(x(i), y, 11) + '</g>';
     // Today's lit cube gets a small twinkle.
     if (won && now) {
@@ -1642,67 +1685,58 @@ byId('board-place').addEventListener('click', () => {
   if (!board) void loadBoard();
 });
 
-// ----- 3. The pop-up: one sculpture, over the dimmed board -----
+// ----- 3. The stand: one sculpture in its room, and under it everyone's, small -----
 
-const viewer = byId('viewer');
-const shade = byId('shade');
-const viewerPrev = byId('viewer-prev') as HTMLButtonElement;
-const viewerNext = byId('viewer-next') as HTMLButtonElement;
-/** Which row of the board is on show. -1 while the Perfect cut is. */
-let viewAt = -1;
+/** Which row of the board stands on the stand. -1: none of them (my own before the board arrives, or the Perfect cut). */
+let standAt = -1;
+/** True while the Perfect cut stands there. */
+let standsPerfect = false;
 /** The Perfect cut, once it has been fetched. */
 let perfectCells: number[] | null = null;
 
-function showViewer(name: string, line: string, medal: Medal, kept: number[], steps: boolean): void {
-  byId('viewer-name').textContent = name;
-  byId('viewer-line').textContent = line;
-  setCup(byId('viewer-cup'), medal);
-  viewerPrev.hidden = !steps;
-  viewerNext.hidden = !steps;
-  const opening = viewer.hidden;
-  document.body.classList.add('viewing');
-  viewer.hidden = false;
-  shade.hidden = false;
-  showCells(kept);
-  // The picture has a new place and size: fit the room to it.
-  if (opening) resize();
-  // It turns from the first moment, and rests only while a finger is on it.
-  turning = true;
-  lastTouch = 0;
-  kick();
+function setPlate(place: string, name: string, line: string, medal: Medal): void {
+  byId('plate-place').textContent = place;
+  byId('plate-name').textContent = name;
+  byId('plate-line').textContent = line;
+  setCup(byId('plate-cup'), medal);
 }
 
-function openViewer(index: number): void {
+/** Frame the small picture of whoever stands on the stand. */
+function markFilm(): void {
+  for (const shot of film.querySelectorAll<HTMLElement>('.shot')) {
+    shot.classList.toggle('on', !standsPerfect && Number(shot.dataset.at) === standAt);
+  }
+}
+
+/** Put one player's sculpture on the stand. */
+function standRow(index: number): void {
   const row = board?.rows[index];
-  if (!row || !board) return;
-  viewAt = index;
-  showViewer(
-    row.me ? 'You' : shownName(row.name),
-    ordinal(row.place) + ' \u00b7 ' + row.cubes + ' cubes',
-    row.medal,
-    row.kept,
-    board.rows.length > 1
-  );
+  if (!row) return;
+  standAt = index;
+  standsPerfect = false;
+  showCells(row.kept);
+  setPlate(ordinal(row.place), row.me ? 'You' : shownName(row.name), row.cubes + ' cubes', row.medal);
+  markFilm();
 }
 
-function stepViewer(by: number): void {
-  const count = board?.rows.length ?? 0;
-  if (viewAt < 0 || count === 0) return;
-  openViewer((viewAt + by + count) % count);
+/** My own sculpture: before the board has arrived, and for a visitor, who has no board. */
+function standMine(): void {
+  const mine = myResult;
+  if (!mine) return;
+  standAt = -1;
+  standsPerfect = false;
+  showCells(mine.kept);
+  setPlate('', 'You', mine.cubes + ' cubes', mine.medal);
+  markFilm();
 }
 
-function closeViewer(): void {
-  if (viewer.hidden) return;
-  document.body.classList.remove('viewing');
-  viewer.hidden = true;
-  shade.hidden = true;
-  turning = false;
+// Nothing is drawn while the stand is scrolled out of sight.
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver((entries) => {
+    standSeen = entries.some((e) => e.isIntersecting);
+    if (standSeen) kick();
+  }).observe(standBox);
 }
-
-viewerPrev.addEventListener('click', () => stepViewer(-1));
-viewerNext.addEventListener('click', () => stepViewer(1));
-byId('viewer-close').addEventListener('click', closeViewer);
-shade.addEventListener('click', closeViewer);
 
 perfectButton.addEventListener('click', () => {
   void (async () => {
@@ -1724,8 +1758,13 @@ perfectButton.addEventListener('click', () => {
         return;
       }
     }
-    viewAt = -1;
-    showViewer('Perfect cut', perfectCells.length + ' cubes \u00b7 the fewest known', 'gold', perfectCells, false);
+    // The Perfect cut goes on the stand, and the board rolls up so that it is in view.
+    standAt = -1;
+    standsPerfect = true;
+    showCells(perfectCells);
+    setPlate('', 'Perfect cut', perfectCells.length + ' cubes \u00b7 the fewest known', 'gold');
+    markFilm();
+    boardScreen.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   })();
 });
 

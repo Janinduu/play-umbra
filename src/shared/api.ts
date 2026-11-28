@@ -86,8 +86,11 @@ export type BoardResponse =
       place: number;
       /** The top of the list, and the rows around this player if they are further down. */
       rows: BoardRow[];
-      /** Monday to Sunday of this week: true where this player finished the daily puzzle. */
-      week: boolean[];
+      /**
+       * Monday to Sunday of this week: the medal this player won on that day's puzzle
+       * ('none' for a finish without a medal), or null where they did not finish.
+       */
+      week: (Medal | null)[];
       /** Which of those seven is today: 0 is Monday. */
       weekday: number;
       streak: number;

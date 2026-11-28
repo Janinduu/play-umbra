@@ -75,6 +75,26 @@
   --cube-right: #e6e1d9;
   --cube-edge: #cfc8bd;
 
+  /* The cubes of the week that are won: each wears the medal of its day. Silver is a cool
+     blue-grey and a finish without a medal is warm plain stone, so the two cannot be mixed up
+     (the user, 28 Nov). Gold is the streak's own gold. */
+  --cube-gold-top: #ffe7a6;
+  --cube-gold-left: #f2c14e;
+  --cube-gold-right: #c08a22;
+  --cube-gold-edge: #c08a22;
+  --cube-silver-top: #e9eef3;
+  --cube-silver-left: #aebcc9;
+  --cube-silver-right: #7b8b9b;
+  --cube-silver-edge: #5f6f7f;
+  --cube-bronze-top: #f6cfae;
+  --cube-bronze-left: #e0995f;
+  --cube-bronze-right: #b56a36;
+  --cube-bronze-edge: #a85f2f;
+  --cube-stone-top: #fffdf8;
+  --cube-stone-left: #eadfcd;
+  --cube-stone-right: #d3c5ae;
+  --cube-stone-edge: #a4967f;
+
   /* Something is wrong, or cannot be undone. */
   --warn: #b3412a;
   --warn-tint: #fbeae4;

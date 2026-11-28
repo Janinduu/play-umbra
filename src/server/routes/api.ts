@@ -530,9 +530,11 @@ api.get('/board', async (c) => {
   const ref = today;
   const monday = ref - (ref % 7);
   const week = await Promise.all(
-    [0, 1, 2, 3, 4, 5, 6].map(async (i) =>
-      monday + i <= ref ? !!(await redis.get(resultKey(dayKey(monday + i), userId))) : false
-    )
+    [0, 1, 2, 3, 4, 5, 6].map(async (i) => {
+      if (monday + i > ref) return null;
+      const result = readResult(await redis.get(resultKey(dayKey(monday + i), userId)));
+      return result ? result.medal : null;
+    })
   );
   const streak = parseStreak(await redis.get(streakKey(userId)));
   const trophies = readTrophies(await redis.hGetAll(trophyKey(userId)));

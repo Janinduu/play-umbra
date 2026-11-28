@@ -339,9 +339,20 @@
         <button class="quiet narrow" id="result-share" type="button" hidden>Share</button>
       </div>
       <p class="board-place" id="board-place"></p>
-      <!-- The leaderboard: players only. A tap on a row shows that player's sculpture. -->
-      <div class="card" id="board-card" hidden>
-        <div class="rows" id="board-rows"></div>
+      <!-- The leaderboard as a small gallery (the user's choice "D2", E-087). One sculpture stands in
+           its room, with both shadows on the walls, so anyone can see that it fits. Under it a strip
+           of small pictures, one per player: a tap puts that player's sculpture on the stand. The
+           picture on the stand is the game's own 3D picture; the code moves it in here when the
+           board opens. -->
+      <div class="card" id="board-card">
+        <div class="stand" id="stand"></div>
+        <div class="plate">
+          <span class="plate-place" id="plate-place"></span>
+          <b class="plate-name" id="plate-name"></b>
+          <span class="plate-line" id="plate-line"></span>
+          <div class="trophy still none" id="plate-cup"></div>
+        </div>
+        <div class="film" id="board-rows" hidden></div>
       </div>
       <!-- The Perfect cut stands apart from the players. -->
       <button class="card line" id="board-perfect" type="button" hidden>
@@ -361,10 +372,12 @@
             </g>
             <path class="trophy-twinkle" d="M33 1l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7-3.7-1.3 3.7-1.3z" />
           </svg>
-          <p class="streak-big"><b id="tile-streak">0</b>-day streak</p>
+          <p class="streak-big" id="streak-big"><b id="tile-streak">0</b><span id="streak-word">-day streak</span></p>
           <p class="streak-side"><b id="tile-best">0</b><span>Longest</span></p>
           <p class="streak-side"><b id="tile-gold">0</b><span>Gold</span></p>
         </div>
+        <!-- Only on the day a streak reaches 7, 30 or 100 days. -->
+        <p class="streak-note" id="streak-note" hidden></p>
         <div class="week" id="board-week"></div>
       </div>
       <p class="board-head" id="more-head" hidden>More puzzles</p>
@@ -377,22 +390,6 @@
         <div id="more-rows"></div>
       </div>
       <div class="board-foot" id="board-foot">
-      </div>
-    </div>
-    <!-- One sculpture from the board, popped up over it. A tap beside it closes it. -->
-    <div class="shade" id="shade" hidden></div>
-    <div class="viewer" id="viewer" hidden>
-      <div class="viewer-words">
-        <div class="trophy still none" id="viewer-cup"></div>
-        <div>
-          <p class="viewer-name" id="viewer-name"></p>
-          <p class="viewer-line" id="viewer-line"></p>
-        </div>
-      </div>
-      <div class="viewer-buttons">
-        <button class="quiet arrow" id="viewer-prev" type="button" aria-label="Previous player">&lsaquo;</button>
-        <button class="quiet" id="viewer-close" type="button">Close</button>
-        <button class="quiet arrow" id="viewer-next" type="button" aria-label="Next player">&rsaquo;</button>
       </div>
     </div>
     <!-- A short dip to dark between playing and the finish moment. -->
