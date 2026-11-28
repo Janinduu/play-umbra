@@ -1,6 +1,6 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
-import { dayNumberAt } from '../shared/daily';
+import { dateLabel, dayNumberAt } from '../shared/daily';
 import { puzzleMark } from '../shared/progress';
 import { countCubes, fullBlock, type Puzzle } from '../shared/puzzle';
 import type { Medal } from '../shared/result';
@@ -56,8 +56,12 @@ document.documentElement.classList.remove('starting');
 // The card wears the colours of the puzzle's room: the weekday's own, or the studio.
 // By night (the player's choice in the game's settings, or else a dark Reddit) it is the night gallery.
 let chosen: string | undefined;
+/** True when this phone remembers that the player has chipped a cube before. */
+let playedBefore = false;
 try {
-  chosen = readPrefs(window.localStorage.getItem('umbra-prefs')).gallery;
+  const remembered = readPrefs(window.localStorage.getItem('umbra-prefs'));
+  chosen = remembered.gallery;
+  playedBefore = remembered.met === true;
 } catch {
   // No storage: follow the phone.
 }
@@ -82,7 +86,10 @@ if (play.custom) {
   byId('shadows').textContent = 'by u/' + play.custom.by;
 } else {
   // A post from an earlier day says so, in the same words as the game's own top line.
-  byId('day').textContent = 'Daily puzzle #' + ((play.day ?? 0) + 1) + (pastPuzzle ? ' \u00b7 earlier day' : '');
+  // The puzzle's number and its date (the game's own calendar, the same for everyone). An earlier
+  // day's line is longer, so it drops the two words in front to stay on one line.
+  const numbered = (pastPuzzle ? '#' : 'Daily puzzle #') + ((play.day ?? 0) + 1);
+  byId('day').textContent = numbered + ' \u00b7 ' + dateLabel(play.day ?? 0) + (pastPuzzle ? ' \u00b7 earlier day' : '');
   // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
   byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
 }
@@ -305,6 +312,8 @@ function render(): void {
   startButton.textContent = 'Play';
   const n = today?.players ?? 0;
   if (!today) status.textContent = '';
+  // Someone who has never chipped a cube is first told, in one line, what the game is.
+  else if (!playedBefore && today.prefs?.met !== true) status.textContent = 'Chip the stone away. Keep both shadows.';
   else if (pastPuzzle) status.textContent = 'Still playable. Does not count for your streak.';
   else if (!today.loggedIn) status.textContent = 'Play now. Log in to keep your streak.';
   else if (play.custom && today.mine) status.textContent = n === 0 ? 'Your puzzle. Nobody has tried it yet.' : 'Your puzzle. ' + n + (n === 1 ? ' has' : ' have') + ' tried it.';

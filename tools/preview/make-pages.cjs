@@ -36,8 +36,9 @@ function stub(mode, day) {
       if (m === 'offline') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
       if (s.includes('/api/today')) {
         if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0, prefs: window.__met ? { met: true } : undefined });
-        if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0 });
-        if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0 });
+        // "prefs.met" says the player has chipped a cube before. Without it the card explains the game in one line.
+        if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0, prefs: { met: true } });
+        if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0, prefs: { met: true } });
         return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3 });
       }
       if (s.includes('/api/done')) {
@@ -118,7 +119,10 @@ const tail = (html, extra) => html.replace('</body>', extra + '</body>');
 const FIRST_DAY = Date.UTC(2026, 10, 16); // the same as FIRST_DAY_UTC in src/shared/daily.ts
 const onDay = (html, day) => html.replace('<head>', '<head><script>Date.now = () => ' + (FIRST_DAY + (day + 0.5) * 86400000) + '</script>');
 const keep = (html) => html.replace('<head>', '<head><script>window.__keepProgress=true</script>');
-add('cards', 'card-first', onDay(head(splash, 'new', 2), 2), 360, 512);
+// A player who has never played: nothing remembered on the phone either, so the card explains the game in one line.
+add('cards', 'card-first', onDay(head(splash, 'new', 2), 2).replace('<head>', '<head><script>window.__noPrefs=true</script>'), 360, 512);
+// The same, for a player who has played before but is today's first.
+add('cards', 'card-first-known', onDay(head(splash, 'new', 2), 2).replace('<head>', '<head><script>window.__met=true</script>'), 360, 512);
 add('cards', 'card-busy', onDay(head(splash, 'busy', 2), 2), 360, 512);
 add('cards', 'card-guest', onDay(head(splash, 'guest', 2), 2), 360, 512);
 // "Continue" shows the work left by the page "resume" (open that one first).
