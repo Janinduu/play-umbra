@@ -16,7 +16,6 @@ import { CARD_FPS, CARD_H, CARD_ROOM, CARD_STRIP, CARD_W } from './cardPicture';
 import { pagePlay } from './day';
 import { medalSvg } from './medal';
 import { loadProgress } from './progress';
-import { noteSpeed } from './speedNote';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
 //
@@ -372,7 +371,6 @@ async function loadStatus(): Promise<void> {
   asked = true;
   render();
   maybeChip();
-  tellSpeed();
 }
 // Coming back to the feed from the game: the card may be out of date (a sculpture
 // begun, or finished). Show what the phone knows at once, and ask the server again.
@@ -407,18 +405,8 @@ function warmUpWhenReady(): void {
   const chipComing = situation === 'new' && !chipPlayed && !calm;
   if (chipComing && !(ready(rest) && ready(moments))) return;
   warmUp();
-  tellSpeed();
 }
 window.setTimeout(warmUp, 3000);
-
-// TEST ONLY: tell our own server how long the card took on this phone (see speedNote.ts).
-let answeredAt = 0;
-function tellSpeed(): void {
-  if (asked && !answeredAt) answeredAt = performance.now();
-  if (!drawnAt || !asked) return;
-  noteSpeed('card', { stones: Math.round(drawnAt), answer: Math.round(answeredAt), seenBeforeCode: seenAlready ? 1 : 0 });
-}
-window.setTimeout(() => noteSpeed('card (late)', { stones: Math.round(drawnAt), answer: Math.round(answeredAt) }), 8000);
 
 render();
 void loadStatus();

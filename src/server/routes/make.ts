@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
-import { ALLOW_TEST_DAY, type MakeResponse, type UnmakeResponse } from '../../shared/api';
+import type { MakeResponse, UnmakeResponse } from '../../shared/api';
 import {
   PROBLEM_TEXT,
   checkDraft,
@@ -61,17 +61,15 @@ make.post('/make', async (c) => {
   // We read it back to learn whether the write was ours.
   const limitKey = madeTodayKey(userId, dayNumberAt(Date.now()));
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  if (!ALLOW_TEST_DAY) {
-    await redis.set(limitKey, stamp, {
-      nx: true,
-      expiration: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-    });
-    if ((await redis.get(limitKey)) !== stamp) {
-      return c.json<MakeResponse>(
-        { ok: false, message: 'One puzzle a day. Come back tomorrow for the next one.' },
-        429
-      );
-    }
+  await redis.set(limitKey, stamp, {
+    nx: true,
+    expiration: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+  });
+  if ((await redis.get(limitKey)) !== stamp) {
+    return c.json<MakeResponse>(
+      { ok: false, message: 'One puzzle a day. Come back tomorrow for the next one.' },
+      429
+    );
   }
 
   try {
@@ -100,7 +98,7 @@ make.post('/make', async (c) => {
   } catch (error) {
     console.error(`Making a player puzzle failed: ${error}`);
     // Give the player their one-a-day back: nothing was posted.
-    if (!ALLOW_TEST_DAY) await redis.del(limitKey);
+    await redis.del(limitKey);
     return c.json<MakeResponse>({ ok: false, message: 'The puzzle could not be posted. Try again.' }, 500);
   }
 });

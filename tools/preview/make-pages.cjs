@@ -63,9 +63,12 @@ function stub(mode, day) {
       if (s.includes('/api/prefs')) return j({ ok: true, prefs: {} });
       return j({ ok: false });
     };
+    // Which day's puzzle the page shows: on Reddit the post itself says so. Here we say it in the
+    // post's place. (Until 28 Nov 2026 a test-only switch inside the game did this; it is gone.)
+    window.devvit = window.devvit || {};
+    window.devvit.context = Object.assign({}, window.devvit.context, { postData: { day: ${Number(day)} } });
     const get = Storage.prototype.getItem;
     Storage.prototype.getItem = function (k) {
-      if (k === 'umbra-test-day') return ${JSON.stringify(String(day))};
       // Work from an earlier preview page must not show up in the next one, unless the page is about that.
       if (k === 'umbra-progress' && !window.__keepProgress) return null;
       if (k === 'umbra-prefs' && window.__noPrefs) return null;

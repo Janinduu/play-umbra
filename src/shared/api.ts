@@ -3,9 +3,6 @@
 import type { Prefs } from './prefs';
 import type { Medal } from './result';
 
-/** TEST ONLY. While true, the page may ask for any day. Must be false before we submit. */
-export const ALLOW_TEST_DAY = true;
-
 export type PlayerResult = {
   /** Cubes left when the player tapped Done. */
   cubes: number;

@@ -12,7 +12,7 @@ import {
   type Puzzle,
   type Sculpture,
 } from '../shared/puzzle';
-import { FIRST_DAY_UTC, dayCount, dayNumberAt, weekdayName } from '../shared/daily';
+import { FIRST_DAY_UTC, dayNumberAt } from '../shared/daily';
 import { ask, coverFailed, coverProgress, liftCover } from './ask';
 import { pagePlay } from './day';
 import { loadProgress, saveProgress } from './progress';
@@ -144,19 +144,7 @@ const undoButton = document.getElementById('undo') as HTMLButtonElement;
 const doneButton = document.getElementById('done') as HTMLButtonElement;
 const hint = document.getElementById('hint') as HTMLElement;
 const bestLabel = document.getElementById('best') as HTMLElement;
-const sizeButton = document.getElementById('size') as HTMLButtonElement;
 bestLabel.textContent = String(bestKnown);
-sizeButton.textContent = 'Day ' + (dayNumber + 1) + ' \u00b7 ' + weekdayName(dayNumber) + ' \u203a';
-// A player-made puzzle has no day to flip through.
-sizeButton.hidden = play.day === null;
-sizeButton.addEventListener('click', () => {
-  try {
-    window.localStorage.setItem('umbra-test-day', String((dayNumber + 1) % dayCount()));
-  } catch {
-    return;
-  }
-  window.location.reload();
-});
 /** True on a post from an earlier day. It can still be played, but it is not today's puzzle. */
 const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
 /** The puzzle's name in one line, for the board. */
@@ -1257,8 +1245,6 @@ byId('confirm-no').addEventListener('click', () => {
   makeRoom(null);
 });
 confirmYes.addEventListener('click', () => void sendDone(keptCells()));
-// Test only: send a sculpture that breaks the rules, to see the referee refuse it.
-byId('confirm-cheat').addEventListener('click', () => void sendDone(keptCells().slice(0, 1)));
 
 async function sendDone(kept: number[]): Promise<void> {
   confirmYes.disabled = true;
@@ -1433,8 +1419,8 @@ function openBoard(): void {
   byId('board-title').textContent = resultTitle(mine);
   byId('board-line').textContent = mine.cubes + ' cubes \u00b7 goal ' + mine.goal;
   renderShare();
-  // The two small test-time extras live at the foot of the board from here on.
-  byId('board-foot').append(sizeButton, unmakeButton);
+  // "Delete my puzzle" (only its maker sees it) lives at the foot of the board from here on.
+  byId('board-foot').append(unmakeButton);
   boardScreen.hidden = false;
   boardScreen.scrollTop = 0;
   renderBoard();
@@ -1958,30 +1944,6 @@ function celebrate(medal: Medal): void {
   };
   requestAnimationFrame(step);
 }
-
-// Test only: wipe my result for this day so the day can be played again.
-byId('result-again').addEventListener('click', () => {
-  void fetch('/api/test-reset', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ day: dayNumber }),
-  }).finally(() => window.location.reload());
-});
-
-// Test only: add five pretend players to this day, so the gallery can be tried alone.
-const fillButton = byId('result-fill') as HTMLButtonElement;
-fillButton.addEventListener('click', () => {
-  fillButton.disabled = true;
-  void fetch('/api/test-fill', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ day: dayNumber }),
-  }).finally(() => {
-    fillButton.disabled = false;
-    fillButton.textContent = 'Test: added 5 more';
-    void loadBoard();
-  });
-});
 
 // ----- "Delete my puzzle": only for the maker of a player-made puzzle -----
 

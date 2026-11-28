@@ -26,7 +26,6 @@ import {
   type Key,
 } from '../core/keys';
 import {
-  ALLOW_TEST_DAY,
   type BestResponse,
   type BoardResponse,
   type BoardRow,
@@ -40,10 +39,10 @@ import {
   type TodayResponse,
 } from '../../shared/api';
 import { draftPuzzle, readCustomPost, type CustomPost } from '../../shared/custom';
-import { dayCount, dayNumberAt, puzzleForDay } from '../../shared/daily';
+import { dayNumberAt, puzzleForDay } from '../../shared/daily';
 import { flairText, readTrophies } from '../../shared/flair';
 import { mergePrefs, readPrefs, type Prefs } from '../../shared/prefs';
-import { checkRemove, fullBlock, type Puzzle } from '../../shared/puzzle';
+import { fullBlock, type Puzzle } from '../../shared/puzzle';
 import { beatShare, judge, medalFor } from '../../shared/result';
 import { RESULTS_COMMENT, shareText } from '../../shared/share';
 import { parseStreak, streakAfter, streakOn } from '../../shared/streak';
@@ -70,16 +69,10 @@ function postDay(): number | null {
 
 /**
  * The server decides which day it is: the day written on the post, or today
- * for a post without one. The page may only choose while testing.
+ * for a post without one. A page cannot choose.
  */
-function whichDay(asked: unknown): number {
-  const real = postDay() ?? dayNumberAt(Date.now());
-  if (!ALLOW_TEST_DAY) return real;
-  const n = Number(asked);
-  if (asked === undefined || asked === null || asked === '' || !Number.isInteger(n) || n < 0) {
-    return real;
-  }
-  return n % dayCount();
+function whichDay(): number {
+  return postDay() ?? dayNumberAt(Date.now());
 }
 
 /** The puzzle a request is about, and where its stored things are filed. */
@@ -94,12 +87,12 @@ type Play = {
 };
 
 /** A post made by a player carries its own puzzle. Every other post shows a daily puzzle. */
-function whichPlay(asked: unknown): Play {
+function whichPlay(): Play {
   const custom = readCustomPost(context.postData);
   if (custom) {
     return { key: customKey(custom.id), puzzle: draftPuzzle(custom), builtGoal: custom.goal, day: null, custom };
   }
-  const day = whichDay(asked);
+  const day = whichDay();
   const { puzzle, info } = puzzleForDay(day);
   return { key: dayKey(day), puzzle, builtGoal: info.goal, day, custom: null };
 }
@@ -142,7 +135,7 @@ function publicResult(r: Stored): PlayerResult {
 }
 
 api.get('/today', async (c) => {
-  const play = whichPlay(c.req.query('day'));
+  const play = whichPlay();
   const day = play.key;
   const userId = context.userId;
   const goal = await goalNow(play);
@@ -200,7 +193,7 @@ api.post('/done', async (c) => {
   } catch {
     return c.json<DoneResponse>({ ok: false, message: 'That did not arrive properly. Try again.' }, 400);
   }
-  const play = whichPlay(body?.day);
+  const play = whichPlay();
   const day = play.key;
   const { puzzle } = play;
   const today = dayNumberAt(Date.now());
@@ -270,7 +263,7 @@ api.post('/done', async (c) => {
   // the real day counts: a player-made puzzle, or an old post finished later, cannot
   // mend a broken streak.
   let streak = parseStreak(await redis.get(streakKey(userId)));
-  if (play.day !== null && (ALLOW_TEST_DAY || play.day === today)) {
+  if (play.day !== null && play.day === today) {
     streak = streakAfter(streak, play.day);
     await redis.set(streakKey(userId), JSON.stringify(streak), { expiration: keepUntil() });
   }
@@ -323,8 +316,7 @@ api.post('/prefs', async (c) => {
 // player types nothing. It goes under one pinned "Results" comment, never at the
 // top level, so the comments stay free for talk.
 api.post('/share', async (c) => {
-  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
-  const play = whichPlay(body.day);
+  const play = whichPlay();
   const userId = context.userId;
   const postId = context.postId;
   if (!userId || !postId) {
@@ -386,8 +378,7 @@ api.post('/share', async (c) => {
 // account (then Reddit gives the player no way to delete it), so the game must
 // offer this itself.
 api.post('/unshare', async (c) => {
-  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
-  const play = whichPlay(body.day);
+  const play = whichPlay();
   const userId = context.userId;
   if (!userId) return c.json<ShareResponse>({ ok: false, message: 'Log in to Reddit first.' }, 401);
   const commentId = await redis.get(sharedKey(play.key, userId));
@@ -413,7 +404,7 @@ api.post('/unshare', async (c) => {
 // One best sculpture for the day. Only for a player whose result is already saved,
 // so it can never be used to play that day.
 api.get('/best', async (c) => {
-  const play = whichPlay(c.req.query('day'));
+  const play = whichPlay();
   const day = play.key;
   const userId = context.userId;
   if (!userId || !(await redis.get(resultKey(day, userId)))) {
@@ -493,7 +484,7 @@ async function morePuzzles(userId: string, today: number, todayPost: string | un
 // and streak, and other puzzles to go to. Only for a player whose result is already
 // saved, so it can never help with the puzzle.
 api.get('/board', async (c) => {
-  const play = whichPlay(c.req.query('day'));
+  const play = whichPlay();
   const day = play.key;
   const userId = context.userId;
   const mine = userId ? readResult(await redis.get(resultKey(day, userId))) : null;
@@ -535,9 +526,8 @@ api.get('/board', async (c) => {
     });
   });
 
-  // This player's week of daily puzzles, Monday to Sunday. While testing, the week
-  // is the one of the day being looked at.
-  const ref = ALLOW_TEST_DAY && play.day !== null ? play.day : today;
+  // This player's week of daily puzzles, Monday to Sunday.
+  const ref = today;
   const monday = ref - (ref % 7);
   const week = await Promise.all(
     [0, 1, 2, 3, 4, 5, 6].map(async (i) =>
@@ -577,71 +567,4 @@ api.get('/board', async (c) => {
     more,
     newerUrl: newerPost ? postUrl(newerPost) : null,
   });
-});
-
-// TEST ONLY: a phone says how long a page took to appear. It goes into the log and is stored nowhere.
-api.post('/test-speed', async (c) => {
-  if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
-  const body = await c.req.json<unknown>().catch(() => null);
-  console.log('SPEED ' + JSON.stringify(body).slice(0, 4000));
-  return c.json({ ok: true });
-});
-
-// TEST ONLY: wipe my own result for a day so it can be played again.
-api.post('/test-reset', async (c) => {
-  if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
-  const userId = context.userId;
-  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
-  const day = whichPlay(body.day).key;
-  if (userId) {
-    const key = resultKey(day, userId);
-    const old = readResult(await redis.get(key));
-    if (old) {
-      await redis.del(key);
-      await redis.hIncrBy(spreadKey(day), String(old.cubes), -1);
-      await redis.zRem(galleryKey(day), [userId]);
-    }
-  }
-  return c.json({ ok: true });
-});
-
-// TEST ONLY: add five pretend players to a day, so the gallery can be tried alone.
-// Each one chips at random, by the real rules, and stops somewhere near the goal.
-api.post('/test-fill', async (c) => {
-  if (!ALLOW_TEST_DAY) return c.json({ ok: false }, 404);
-  const body = await c.req.json<{ day?: number }>().catch(() => ({ day: undefined }));
-  const play = whichPlay(body.day);
-  const day = play.key;
-  const { puzzle } = play;
-  const goal = await goalNow(play);
-  for (let n = 0; n < 5; n++) {
-    const s = fullBlock(puzzle);
-    let cubes = s.filter(Boolean).length;
-    const stopAt = goal + Math.floor(Math.random() * 6);
-    while (cubes > stopAt) {
-      const can: number[] = [];
-      s.forEach((on, i) => {
-        if (on && checkRemove(puzzle, s, i) === 'ok') can.push(i);
-      });
-      const pick = can[Math.floor(Math.random() * can.length)];
-      if (pick === undefined) break;
-      s[pick] = false;
-      cubes--;
-    }
-    const kept = s.flatMap((on, i) => (on ? [i] : []));
-    const id = `pretend-${Date.now()}-${n}`;
-    const pretend: Stored = {
-      cubes,
-      medal: medalFor(cubes, goal),
-      goal,
-      beatGoal: false,
-      kept,
-      name: 'pretend_player_' + (100 + Math.floor(Math.random() * 900)),
-    };
-    await redis.set(resultKey(day, id), JSON.stringify(pretend), { expiration: keepUntil() });
-    await redis.hIncrBy(spreadKey(day), String(cubes), 1);
-    await redis.zAdd(galleryKey(day), { member: id, score: galleryScore(cubes) });
-  }
-  await redis.expire(galleryKey(day), KEEP_SECONDS);
-  return c.json({ ok: true });
 });

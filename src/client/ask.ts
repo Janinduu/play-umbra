@@ -1,4 +1,3 @@
-import { noteSpeed } from './speedNote';
 // Talking to our server, and the cover that hides the page while it starts.
 
 /**
@@ -88,9 +87,6 @@ function untilStonesRest(): number {
 export function liftCover(then?: () => void): void {
   const cover = document.getElementById('cover');
   const wait = cover && !cover.classList.contains('gone') ? untilStonesRest() : 0;
-  // TEST ONLY (goes with speedNote.ts): how long the game took to be ready on this phone, and how
-  // long it then still waited for the falling stones to land.
-  noteSpeed('game', { ready: Math.round(performance.now()), stones: Math.round(wait) });
   coverProgress(100, Math.max(350, wait));
   window.setTimeout(() => {
     cover?.classList.add('gone');
