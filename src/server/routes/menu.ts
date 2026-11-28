@@ -15,7 +15,12 @@ menu.post('/clear-results', async (c) => {
       {
         showToast: cleared.live
           ? 'Daily posts are ON: the game is live. Nothing was cleared.'
-          : 'Cleared: ' + cleared.results + ' results of ' + cleared.players + ' players, with their streaks and medals. Posts were not touched.',
+          : 'Cleared: ' +
+            cleared.results +
+            (cleared.results === 1 ? ' result of ' : ' results of ') +
+            cleared.players +
+            (cleared.players === 1 ? ' player' : ' players') +
+            ', with their streaks and medals. Posts were not touched.',
       },
       200
     );

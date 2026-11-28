@@ -141,6 +141,7 @@ const gap = size;
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const countLabel = document.getElementById('count') as HTMLElement;
+const countWord = document.querySelector('.counter-label') as HTMLElement;
 const undoButton = document.getElementById('undo') as HTMLButtonElement;
 const doneButton = document.getElementById('done') as HTMLButtonElement;
 const hint = document.getElementById('hint') as HTMLElement;
@@ -152,7 +153,8 @@ const pastPuzzle = play.day !== null && play.day < dayNumberAt(Date.now());
 const TITLE = play.name + ' \u00b7 ' + play.sub;
 (document.getElementById('title-name') as HTMLElement).textContent = play.name;
 (document.getElementById('title-sub') as HTMLElement).textContent = play.sub + (pastPuzzle ? ' \u00b7 earlier day' : '');
-if (play.day === null) (document.getElementById('cover-line') as HTMLElement).textContent = 'Setting out the block\u2026';
+// Only today's daily post is "today's block". (The page itself says "today's" until this code is here.)
+if (play.day === null || pastPuzzle) (document.getElementById('cover-line') as HTMLElement).textContent = 'Setting out the block\u2026';
 
 const phoneAsksForLess = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** True when motion should be calm: the player's own choice, or else what the phone asks for. */
@@ -212,7 +214,7 @@ function makeRenderer(): THREE.WebGLRenderer {
   try {
     return new THREE.WebGLRenderer({ canvas, antialias: true });
   } catch (error) {
-    coverFailed('This phone could not draw the sculpture.');
+    coverFailed('This device could not draw the sculpture.');
     throw error;
   }
 }
@@ -620,7 +622,9 @@ function rebuildBlock(): void {
   cubes.computeBoundingSphere();
   joints.count = joint;
   joints.instanceMatrix.needsUpdate = true;
-  countLabel.textContent = String(myCubes ?? countCubes(sculpture));
+  const standing = myCubes ?? countCubes(sculpture);
+  countLabel.textContent = String(standing);
+  countWord.textContent = standing === 1 ? 'cube left' : 'cubes left';
   undoButton.disabled = history.length === 0;
   doneButton.disabled = history.length === 0;
 }
@@ -959,11 +963,11 @@ function cheer(): void {
   steadyLine = '';
   if (!anyRemovable(puzzle, sculpture)) {
     if (left < bestKnown) say('Below the goal! Tap Done.', true, 'great');
-    else if (left === bestKnown) say('A perfect cut. Tap Done.', true, 'great');
+    else if (left === bestKnown) say('A Perfect cut. Tap Done.', true, 'great');
     else say('Nothing more can go. Tap Done, or Undo to try another way.', true, 'good');
     return;
   }
-  if (left === bestKnown) say('A perfect cut!', false, 'great');
+  if (left === bestKnown) say('A Perfect cut!', false, 'great');
   else if (left < bestKnown) say('Below the goal!', false, 'great');
   else if (left <= bestKnown + 2) say('Almost there.', false, 'great');
   else if (run === 5) say('On a roll.', false, 'great');
@@ -1214,8 +1218,10 @@ const resultSheet = byId('result');
 /** What tapping Finish means, in one line. */
 function confirmLine(): string {
   const cubes = countCubes(sculpture);
-  const what = cubes + (cubes === 1 ? ' cube is' : ' cubes is') + ' your result for ' + (play.day === null ? 'this puzzle' : 'today') + '.';
-  return what + (loggedIn ? ' It cannot be changed after.' : ' You are not logged in to Reddit, so it will not be saved.');
+  const many = cubes + (cubes === 1 ? ' cube' : ' cubes');
+  if (!loggedIn) return 'You finish with ' + many + '. Log in to Reddit to save it.';
+  // "today" only on today's daily post (see TODAY_WORD).
+  return 'You finish' + TODAY_WORD + ' with ' + many + '. This cannot be changed.';
 }
 /** False for a visitor without a Reddit login. They can play, but nothing is saved. */
 let loggedIn = true;
@@ -1254,13 +1260,13 @@ async function sendDone(kept: number[]): Promise<void> {
     const request: DoneRequest = { day: dayNumber, kept, journey: await journeyForDone() };
     const data = await ask<DoneResponse>('/api/done', request);
     if (!data.ok) {
-      confirmNote.textContent = 'The referee says: ' + (data.message || 'something went wrong. Try again.');
+      confirmNote.textContent = data.message || 'Something went wrong. Try again.';
       return;
     }
     showResult(data.result, data.saved, true, data.streak);
   } catch {
     // Nothing is lost: the sculpture is still on screen and Finish can be tapped again.
-    confirmNote.textContent = 'Lost the signal. Your sculpture is safe here. Tap Finish to try again.';
+    confirmNote.textContent = 'Lost the signal. Your sculpture is safe. Tap Finish again.';
   } finally {
     confirmYes.disabled = false;
     confirmYes.textContent = 'Finish';
@@ -1268,10 +1274,10 @@ async function sendDone(kept: number[]): Promise<void> {
 }
 
 const MEDAL_TITLE: Record<Medal, string> = {
-  gold: 'A perfect cut.',
+  gold: 'A Perfect cut.',
   silver: 'So close.',
   bronze: 'Nicely carved.',
-  none: play.day === null ? 'Done.' : 'Done for today.',
+  none: 'Done.',
 };
 
 // ----- After the finish: three things, one after the other -----
@@ -1399,6 +1405,8 @@ momentShare.addEventListener('click', openShare);
 type Board = Extract<BoardResponse, { ok: true }>;
 let board: Board | null = null;
 let boardLoading = false;
+/** True when the server answered, but could not give us the board. */
+let boardRefused = false;
 const boardRows = byId('board-rows');
 const boardCard = byId('board-card');
 const nextButton = byId('board-next') as HTMLButtonElement;
@@ -1434,9 +1442,11 @@ async function loadBoard(): Promise<void> {
   if (!board) byId('board-place').textContent = 'Loading the board\u2026';
   try {
     const data = await ask<BoardResponse>('/api/board?day=' + dayNumber);
+    boardRefused = !data.ok;
     if (data.ok) board = data;
   } catch {
     // No connection: the line below says so, and a tap tries again.
+    boardRefused = false;
   }
   boardLoading = false;
   renderBoard();
@@ -1462,6 +1472,9 @@ function drawPictures(): void {
   window.requestAnimationFrame(step);
 }
 
+/** A name as it is shown: "u/name". A player whose name Reddit did not tell us is simply "a player". */
+const shownName = (name: string): string => (name === 'a player' ? name : 'u/' + name);
+
 function rowButton(row: BoardRow, index: number): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
@@ -1479,7 +1492,7 @@ function rowButton(row: BoardRow, index: number): HTMLButtonElement {
   pic.className = 'row-pic';
   button.appendChild(pic);
   picturesToDraw.push({ pic, kept: row.kept });
-  cell('row-name', row.me ? 'You' : 'u/' + row.name);
+  cell('row-name', row.me ? 'You' : shownName(row.name));
   cell('row-cubes', String(row.cubes));
   setCup(cell('row-cup', ''), row.medal);
   // The small arrow at the end says: this row opens.
@@ -1502,13 +1515,13 @@ function renderBoard(): void {
   }
   if (!b) {
     // Either still loading, or the board did not arrive.
-    if (!boardLoading) place.textContent = 'Lost the signal. Tap here to try again.';
+    if (!boardLoading) place.textContent = boardRefused ? 'Could not load the board. Tap to try again.' : 'Lost the signal. Tap here to try again.';
     return;
   }
   place.textContent =
     b.players <= 1
       ? TODAY_WORD
-        ? 'First one in the gallery today.'
+        ? 'First one on the board today.'
         : 'First one to finish this puzzle.'
       : ordinal(b.place) + ' of ' + b.players + TODAY_WORD;
 
@@ -1540,7 +1553,7 @@ function renderBoard(): void {
   nextButton.classList.toggle('go', leads);
   // If no newer post exists at all, the line would promise something that is not there.
   nextButton.hidden = pastPuzzle && !leads;
-  if (leads) byId('result-next').textContent = 'is out now \u203a';
+  if (leads) byId('result-next').textContent = 'is out \u203a';
 
   byId('perfect-sub').textContent = b.perfect + ' cubes';
 
@@ -1664,7 +1677,7 @@ function openViewer(index: number): void {
   if (!row || !board) return;
   viewAt = index;
   showViewer(
-    row.me ? 'You' : 'u/' + row.name,
+    row.me ? 'You' : shownName(row.name),
     ordinal(row.place) + ' \u00b7 ' + row.cubes + ' cubes',
     row.medal,
     row.kept,
@@ -1762,7 +1775,7 @@ shareButton.addEventListener('click', () => {
 function openShare(): void {
   if (!myResult) return;
   // The stars only mean "bold" on Reddit, so they are left out here.
-  byId('share-text').textContent = shareText(myResult, myStreak).replace(/\*\*/g, '');
+  byId('share-text').textContent = shareText(myResult, play.day === null ? 0 : myStreak).replace(/\*\*/g, '');
   byId('share-note').textContent = SHARE_NOTE;
   // At least as tall as the finish card underneath, so the card does not peek out above it.
   shareSheet.style.minHeight = resultSheet.offsetHeight + 'px';
@@ -1803,11 +1816,13 @@ function showCountdown(): void {
   if (play.day !== null && play.day < dayNumberAt(Date.now())) {
     // This is an older post: the next puzzle is not coming, it is already there.
     // It is only shown once the board knows that a newer post really exists.
-    byId('next-label').textContent = 'a newer puzzle';
-    byId('result-next').textContent = 'is out now';
+    byId('next-label').textContent = 'A newer puzzle';
+    byId('result-next').textContent = 'is out';
     byId('board-next').hidden = true;
     return;
   }
+  // On a puzzle made by a player, the one that is coming is the next daily puzzle.
+  if (play.day === null) byId('next-label').textContent = 'Next daily puzzle in';
   byId('result-next').textContent = (hours > 0 ? hours + ' h ' : '') + minutes + ' min';
   window.setTimeout(showCountdown, 30_000);
 }
@@ -1983,7 +1998,7 @@ unmakeButton.addEventListener('click', () => {
   // The first tap only asks. The second tap, within five seconds, deletes.
   if (!unmakeButton.classList.contains('sure')) {
     unmakeButton.classList.add('sure');
-    unmakeButton.textContent = 'Tap again to delete for everyone';
+    unmakeButton.textContent = 'Delete for everyone?';
     unmakeTimer = window.setTimeout(() => {
       unmakeButton.classList.remove('sure');
       unmakeButton.textContent = 'Delete my puzzle';
@@ -2011,6 +2026,10 @@ unmakeButton.addEventListener('click', () => {
     }
     unmakeButton.classList.remove('sure');
     unmakeButton.disabled = false;
+    // The reason stays for a moment, then the button says again what it does.
+    unmakeTimer = window.setTimeout(() => {
+      unmakeButton.textContent = 'Delete my puzzle';
+    }, 4000);
   })();
 });
 
@@ -2046,7 +2065,7 @@ function applyPrefs(): void {
   byId('set-nudges').setAttribute('aria-checked', String(prefs.nudges !== false));
   byId('set-sound').setAttribute('aria-checked', String(prefs.sound === true));
   byId('sound-toggle').setAttribute('aria-pressed', String(prefs.sound === true));
-  byId('sound-toggle').setAttribute('aria-label', prefs.sound === true ? 'Sound is on. Tap to switch it off.' : 'Sound is off. Tap to switch it on.');
+  byId('sound-toggle').setAttribute('aria-label', prefs.sound === true ? 'Sound is on' : 'Sound is off');
   setSound(prefs.sound === true);
   for (const button of byId('set-gallery').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.gallery === (prefs.gallery ?? 'auto')));

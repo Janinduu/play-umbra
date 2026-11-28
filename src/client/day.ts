@@ -44,7 +44,7 @@ export function pagePlay(): PagePlay {
       day: null,
       puzzle: draftPuzzle(custom),
       goal: custom.goal,
-      title: 'Puzzle by u/' + custom.by,
+      title: '',
       name: 'Player puzzle #' + custom.id,
       sub: 'by u/' + custom.by,
       custom,

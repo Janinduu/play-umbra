@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { puzzleForDay, shadowNames } from '../../src/shared/daily.ts';
 import { checkRemove, fullBlock } from '../../src/shared/puzzle.ts';
+import { FLOOR, roomFor } from '../../src/shared/rooms.ts';
 
 // The stones as in the game (look "F"): keep in step with "The marble block" in src/client/game.ts.
 const S = 0.996;
@@ -160,9 +161,54 @@ floor.receiveShadow = true;
 turnScene.add(floor);
 const turnCamera = new THREE.PerspectiveCamera(24, 1, 0.5, 200);
 
+// The room: the corner the block stands in, with the puzzle's two shadows painted on its walls, as in
+// the game. With it, anyone can see that a sculpture really does cast both shadows (the user, 28 Nov).
+// Walls and floor are flat paint in the day's colours and can only be seen from inside the room.
+const GAP = 1.1;
+const look = roomFor(DAY);
+const room = new THREE.Group();
+{
+  const paint = (color) => new THREE.MeshBasicMaterial({ color });
+  const from = -(size / 2 + GAP), to = size / 2 + 0.9, span = to - from, mid = (from + to) / 2, high = size + 0.6;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span), paint(FLOOR));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(mid, 0, mid);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(span, high), paint(look.wallRight));
+  back.position.set(mid, high / 2, from);
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(span, high), paint(look.wallLeft));
+  side.rotation.y = Math.PI / 2;
+  side.position.set(from, high / 2, mid);
+  room.add(ground, back, side);
+  const deep = paint(look.deep);
+  const cell = new THREE.PlaneGeometry(1, 1);
+  for (let z = 0; z < size; z++)
+    for (let i = 0; i < size; i++) {
+      if (puzzle.front[z][i]) {
+        const m = new THREE.Mesh(cell, deep);
+        m.position.set(i + 0.5 - size / 2, z + 0.5, from + 0.004);
+        room.add(m);
+      }
+      if (puzzle.side[z][i]) {
+        const m = new THREE.Mesh(cell, deep);
+        m.rotation.y = Math.PI / 2;
+        m.position.set(from + 0.004, z + 0.5, i + 0.5 - size / 2);
+        room.add(m);
+      }
+    }
+}
+const roomFloorShadow = new THREE.Mesh(new THREE.PlaneGeometry(size + GAP + 0.9, size + GAP + 0.9), new THREE.ShadowMaterial({ color: 0x4b5246, opacity: 0.28 }));
+roomFloorShadow.rotation.x = -Math.PI / 2;
+roomFloorShadow.position.set((0.9 - GAP) / 2, 0.003, (0.9 - GAP) / 2);
+roomFloorShadow.receiveShadow = true;
+room.add(roomFloorShadow);
+/** Room and sculpture sway together, so both walls stay in view. */
+const pivot = new THREE.Group();
+turnScene.add(pivot);
+
 const turning = [];
-function turn(canvas, get) {
-  turning.push({ canvas, get, shown: -1 });
+/** `how.room`: show the sculpture in its room with the two wall shadows, swaying gently instead of turning right round. */
+function turn(canvas, get, how = {}) {
+  turning.push({ canvas, get, room: !!how.room });
 }
 
 function frame(now) {
@@ -176,13 +222,28 @@ function frame(now) {
     const g = groups[i];
     drawer.setSize(w, h, false);
     turnCamera.aspect = w / h;
-    turnCamera.position.set(0, size * 0.46, 0).add(new THREE.Vector3(1, 0.62, 1).normalize().multiplyScalar(size * 4.6));
-    turnCamera.lookAt(0, size * 0.44, 0);
-    turnCamera.updateProjectionMatrix();
-    g.rotation.y = (now / 14000) * Math.PI * 2;
-    turnScene.add(g);
-    drawer.render(turnScene, turnCamera);
-    turnScene.remove(g);
+    if (t.room) {
+      // Seen as in the game: into the corner, both walls in view. A slow sway, a quarter turn in all.
+      const span = size + GAP + 0.9;
+      turnCamera.position.set(-0.1, size * 0.5, -0.1).add(new THREE.Vector3(1, 0.8, 1).normalize().multiplyScalar(span * 3.3));
+      turnCamera.lookAt(-0.1, size * 0.42, -0.1);
+      turnCamera.updateProjectionMatrix();
+      floor.visible = false;
+      g.rotation.y = 0;
+      pivot.add(room, g);
+      pivot.rotation.y = Math.sin(now / 2600) * 0.38;
+      drawer.render(turnScene, turnCamera);
+      pivot.remove(room, g);
+      floor.visible = true;
+    } else {
+      turnCamera.position.set(0, size * 0.46, 0).add(new THREE.Vector3(1, 0.62, 1).normalize().multiplyScalar(size * 4.6));
+      turnCamera.lookAt(0, size * 0.44, 0);
+      turnCamera.updateProjectionMatrix();
+      g.rotation.y = (now / 14000) * Math.PI * 2;
+      turnScene.add(g);
+      drawer.render(turnScene, turnCamera);
+      turnScene.remove(g);
+    }
     if (t.canvas.width !== w || t.canvas.height !== h) { t.canvas.width = w; t.canvas.height = h; }
     const pen = t.canvas.getContext('2d');
     pen.clearRect(0, 0, w, h);
@@ -196,6 +257,7 @@ window.umbraBoard = {
   players: players.map(({ place, name, cubes, medal, me }) => ({ place, name, cubes, medal, me })),
   goal: info.goal,
   title: 'Umbra #' + (DAY + 1) + ' · ' + shadowNames(DAY),
+  accent: look.accent,
   thumb,
   turn,
 };

@@ -285,7 +285,7 @@ function render(): void {
     const r = today.result;
     startButton.textContent = 'See my result';
     const parts = [r.cubes + ' cubes'];
-    if (today.streak > 1) parts.push(today.streak + ' day streak');
+    if (today.streak > 1) parts.push(today.streak + '-day streak');
     status.textContent = '';
     if (r.medal !== 'none') {
       const medal = document.createElement('span');
@@ -306,14 +306,14 @@ function render(): void {
   }
   if (situation === 'begun') {
     startButton.textContent = 'Continue';
-    status.textContent = left + ' cubes left. Your sculpture is waiting.';
+    status.textContent = left + (left === 1 ? ' cube' : ' cubes') + ' left. Your sculpture is waiting.';
     return;
   }
   startButton.textContent = 'Play';
   const n = today?.players ?? 0;
   if (!today) status.textContent = '';
   // Someone who has never chipped a cube is first told, in one line, what the game is.
-  else if (!playedBefore && today.prefs?.met !== true) status.textContent = 'Chip the stone away. Keep both shadows.';
+  else if (!playedBefore && today.prefs?.met !== true) status.textContent = 'Chip cubes away. Keep both shadows whole.';
   else if (pastPuzzle) status.textContent = 'Still playable. Does not count for your streak.';
   else if (!today.loggedIn) status.textContent = 'Play now. Log in to keep your streak.';
   else if (play.custom && today.mine) status.textContent = n === 0 ? 'Your puzzle. Nobody has tried it yet.' : 'Your puzzle. ' + n + (n === 1 ? ' has' : ' have') + ' tried it.';

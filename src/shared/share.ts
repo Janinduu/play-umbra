@@ -6,7 +6,7 @@ const HEAD: Record<Medal, string> = {
   gold: 'Gold',
   silver: 'Silver',
   bronze: 'Bronze',
-  none: 'Finished',
+  none: 'Done',
 };
 
 /**
@@ -18,7 +18,7 @@ export function shareText(
   r: { cubes: number; goal: number; medal: Medal; beatGoal: boolean },
   streak: number
 ): string {
-  const parts = ['**' + (r.beatGoal ? 'New record' : HEAD[r.medal]) + '**', r.cubes + ' cubes (goal ' + r.goal + ')'];
+  const parts = ['**' + (r.beatGoal ? 'A new Perfect cut!' : HEAD[r.medal]) + '**', r.cubes + ' cubes (goal ' + r.goal + ')'];
   if (streak >= 2) parts.push(streak + '-day streak');
   return parts.join(' · ');
 }

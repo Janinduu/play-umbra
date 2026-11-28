@@ -154,7 +154,7 @@ add('all', 'glow-first', head(game, 'new', 2).replace('<head>', '<head><script>w
 // The line under the picture in its three moods (the motion itself cannot be seen in a still picture).
 const mood = (tone, words) => after(3400, 'const h=document.getElementById("hint");h.textContent=' + JSON.stringify(words) + ';h.classList.add("' + tone + '")');
 add('all', 'msg-good', tail(head(game, 'new', 2), mood('good', 'Clean cut.')), 393, 621);
-add('all', 'msg-great', tail(head(game, 'new', 2), mood('great', 'A perfect cut!')), 393, 621);
+add('all', 'msg-great', tail(head(game, 'new', 2), mood('great', 'A Perfect cut!')), 393, 621);
 add('all', 'msg-no', tail(head(game, 'new', 2), mood('no', 'A shadow needs this cube.')), 393, 621);
 // Coming back to unfinished work: chip a few cubes, start the page again, and the sculpture must be as it was.
 const CHIP_THEN_AGAIN = `<script>

@@ -20,7 +20,7 @@ export type DraftProblem =
 
 /** One short line per problem, shown under the drawing. */
 export const PROBLEM_TEXT: Record<DraftProblem, string> = {
-  'bad-data': 'That drawing did not arrive properly.',
+  'bad-data': 'That did not get through. Try again.',
   empty: 'Tap squares to paint both shadows.',
   'no-floor': 'Both shadows must touch the floor.',
   'rows-differ': 'Both shadows need squares at the same heights.',

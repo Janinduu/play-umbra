@@ -191,7 +191,7 @@ api.post('/done', async (c) => {
   try {
     body = await c.req.json<DoneRequest>();
   } catch {
-    return c.json<DoneResponse>({ ok: false, message: 'That did not arrive properly. Try again.' }, 400);
+    return c.json<DoneResponse>({ ok: false, message: 'That did not get through. Try again.' }, 400);
   }
   const play = whichPlay();
   const day = play.key;
