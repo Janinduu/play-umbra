@@ -1659,10 +1659,10 @@ function cubeFaces(cx: number, cy: number, r: number): string {
 }
 
 /**
- * My week: seven cubes on a line, Monday to Sunday. A finished day is a cube in the
- * colour of the medal won that day (gold, silver, bronze, or plain stone for a finish
- * without a medal); finished days next to each other are joined by a line. They
- * appear one after the other, so the eye is drawn along the week.
+ * My week, Monday to Sunday ("K1" of design board v14: calm, one colour). A finished day is a
+ * small marble stone, the same for every medal. An open day is a small dot, today a ring. Two
+ * finished days next to each other are joined by a line: that is what a streak is, days in a
+ * row (the user, 28 Nov). Nothing else is joined, so a gap in the line is a missed day.
  */
 function renderWeek(b: Board): void {
   const step = 48;
@@ -1670,25 +1670,20 @@ function renderWeek(b: Board): void {
   const y = 40;
   let svg = '';
   for (let i = 0; i < 6; i++) {
-    const lit = b.week[i] != null && b.week[i + 1] != null;
+    if (b.week[i] == null || b.week[i + 1] == null) continue;
     svg +=
-      '<line class="link' + (lit ? ' won' : '') + '" style="animation-delay:' + (420 + i * 110) + 'ms" x1="' +
+      '<line class="link won" style="animation-delay:' + (420 + i * 110) + 'ms" x1="' +
       x(i) + '" y1="' + y + '" x2="' + x(i + 1) + '" y2="' + y + '"/>';
   }
   ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((letter, i) => {
-    const medal = b.week[i];
-    const won = medal != null;
+    const won = b.week[i] != null;
     const now = i === b.weekday;
-    // Today is written out, so nobody has to guess which cube is today's (the user, 28 Nov).
+    // Today is written out, so nobody has to guess which place is today's (the user, 28 Nov).
     svg += '<text' + (now ? ' class="now"' : '') + ' x="' + x(i) + '" y="12" text-anchor="middle">' + (now ? 'Today' : letter) + '</text>';
-    svg +=
-      '<g class="cube ' + (won ? 'won m-' + medal : 'open') + (now ? ' now' : '') + '" style="animation-delay:' + (300 + i * 110) + 'ms">' +
-      cubeFaces(x(i), y, 11) + '</g>';
-    // Today's lit cube gets a small twinkle.
-    if (won && now) {
-      svg +=
-        '<path class="trophy-twinkle" d="M' + (x(i) + 12) + ' ' + (y - 21) +
-        'l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7-3.7-1.3 3.7-1.3z"/>';
+    if (won) {
+      svg += '<g class="cube won" style="animation-delay:' + (300 + i * 110) + 'ms">' + cubeFaces(x(i), y, 10.5) + '</g>';
+    } else {
+      svg += '<circle class="' + (now ? 'day-ring' : 'day-dot') + '" cx="' + x(i) + '" cy="' + y + '" r="' + (now ? 6 : 3.2) + '"/>';
     }
   });
   byId('board-week').innerHTML = '<svg viewBox="0 0 336 58" aria-hidden="true">' + svg + '</svg>';

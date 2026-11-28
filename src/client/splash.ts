@@ -21,7 +21,8 @@ import { loadProgress } from './progress';
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
 //
 // Its picture is the game in small: a little puzzle of five stones in a corner, with the
-// two shadows it really casts. Before the player has begun, one stone breaks off, once.
+// two shadows it really casts. Before the player has begun, one stone breaks off, comes softly
+// back, and breaks off again, every few seconds ("L1" of design board v14).
 // The day's own puzzle shows as two small signs beside its names, and in the room's colour.
 // (Chosen by the user on design boards v5 to v9, EXPERIMENTS.md E-056 to E-062.)
 
@@ -138,6 +139,17 @@ function drawSign(id: string, shadow: readonly (readonly boolean[])[]): void {
 drawRoom();
 drawSign('sign-front', puzzle.front);
 drawSign('sign-side', puzzle.side);
+// On a wide card the same two shadows hang large beside the room, each on the side of its wall:
+// in the game the side shadow is painted on the left wall, the front one on the right.
+drawSign('hung-side', puzzle.side);
+drawSign('hung-front', puzzle.front);
+if (!play.custom) {
+  // A daily puzzle's shadows have names ("House & Tree": the front one first).
+  const [frontName, sideName] = play.title.replace(/^#\d+ · /, '').split(' & ');
+  byId('hung-front-name').textContent = frontName ?? '';
+  byId('hung-side-name').textContent = sideName ?? '';
+  document.documentElement.classList.add('named');
+}
 
 const stones = byId('stones') as HTMLCanvasElement;
 stones.width = CARD_W;
@@ -219,6 +231,16 @@ function drawStones(moment: number): void {
   pen.drawImage(moments.img, (moment % strip.cols) * boxW, Math.floor(moment / strip.cols) * boxH, boxW, boxH, boxX, boxY, boxW, boxH);
 }
 
+/** The fifth stone coming softly back: the four at rest, and over them all five, `much` (0 to 1) of the way in. */
+function drawReturn(much: number): void {
+  if (!pen || !ready(rest) || !rest.img || !ready(before) || !before.img) return;
+  pen.clearRect(0, 0, CARD_W, CARD_H);
+  pen.drawImage(rest.img, 0, 0);
+  pen.globalAlpha = Math.min(1, Math.max(0, much));
+  pen.drawImage(before.img, 0, 0);
+  pen.globalAlpha = 1;
+}
+
 // ----- The button and the line under it -----
 
 const startButton = byId('start-button') as HTMLButtonElement;
@@ -263,7 +285,7 @@ function cubesLeft(p: Puzzle): number {
 
 type Situation = 'new' | 'begun' | 'done';
 let situation: Situation = 'new';
-/** The chip is shown once, and only to a player who has not begun. */
+/** The chip is shown only to a player who has not begun. True from the chip until the stone is back. */
 let chipPlayed = false;
 let chipRunning = false;
 
@@ -330,7 +352,22 @@ function render(): void {
   }
 }
 
-// ----- The chip: one stone breaks off, once -----
+// ----- The chip: one stone breaks off, comes softly back, and breaks off again -----
+//
+// A card that moves gets looked at, and this movement is the game itself (the user, 28 Nov). It
+// is slow on purpose: about seven seconds from one chip to the next. It only runs for a player
+// who has not begun, while the card is in sight, and never for "less motion".
+
+/** How long the five stones rest before the first chip, and before each later one. */
+const FIRST_REST_MS = 850;
+const LOOP_REST_MS = 2600;
+/** How long the four stones rest after a chip, and how long the fifth takes to come back. */
+const AFTER_REST_MS = 2600;
+const RETURN_MS = 860;
+let restBefore = FIRST_REST_MS;
+/** True while the four stones rest and the fifth is due back (or was due while nobody looked). */
+let returnDue = false;
+let returnTimer = 0;
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let inView = true;
@@ -345,7 +382,48 @@ function playChip(): void {
     const moment = Math.floor(((now - began) / 1000) * CARD_FPS) + 1;
     drawStones(moment);
     if (moment < strip.count) window.requestAnimationFrame(step);
-    else chipRunning = false;
+    else {
+      chipRunning = false;
+      returnDue = true;
+      window.clearTimeout(returnTimer);
+      returnTimer = window.setTimeout(maybeReturn, AFTER_REST_MS);
+    }
+  };
+  window.requestAnimationFrame(step);
+}
+
+/** The fifth stone comes back, if the card is still an invitation and someone can see it. */
+function maybeReturn(): void {
+  if (!returnDue || chipRunning) return;
+  if (situation !== 'new') {
+    returnDue = false;
+    return;
+  }
+  // Out of sight: it waits, and goes on when the card is seen again.
+  if (document.hidden || !inView) return;
+  returnDue = false;
+  chipRunning = true;
+  const began = performance.now();
+  const step = (now: number): void => {
+    // The player began or finished meanwhile: the card shows that instead.
+    if (situation !== 'new') {
+      chipRunning = false;
+      render();
+      return;
+    }
+    const much = (now - began) / RETURN_MS;
+    drawReturn(much);
+    if (much < 1) {
+      window.requestAnimationFrame(step);
+      return;
+    }
+    // All five stand again. After a rest the next chip.
+    chipRunning = false;
+    chipPlayed = false;
+    restBefore = LOOP_REST_MS;
+    seenAt = performance.now();
+    drawStones(0);
+    maybeChip();
   };
   window.requestAnimationFrame(step);
 }
@@ -361,7 +439,7 @@ function maybeChip(): void {
   if (document.hidden || !inView) return;
   if (!seenAt) seenAt = performance.now();
   // The card rests for a moment first, so the eye has seen five stones before one goes.
-  const wait = 850 - (performance.now() - seenAt);
+  const wait = restBefore - (performance.now() - seenAt);
   if (wait > 0) window.setTimeout(maybeChip, wait);
   else playChip();
 }
@@ -371,6 +449,7 @@ if ('IntersectionObserver' in window) {
     (entries) => {
       inView = entries.some((e) => e.isIntersecting);
       maybeChip();
+      maybeReturn();
     },
     { threshold: 0.5 }
   ).observe(stones);
@@ -394,6 +473,8 @@ async function loadStatus(): Promise<void> {
 // begun, or finished). Show what the phone knows at once, and ask the server again.
 function refresh(): void {
   render();
+  // The fifth stone may have been due back while nobody looked.
+  maybeReturn();
   if (Date.now() - lastAsked > 2500) void loadStatus();
 }
 document.addEventListener('visibilitychange', () => {

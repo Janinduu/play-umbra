@@ -2189,17 +2189,20 @@ div.set {
   background: var(--tint);
 }
 
-/* A small caption along the foot of the picture, like a name under a photo. */
+/* A small label on the picture's lower edge, half on it and half below, like a name tag clipped
+   to the frame ("U2" of design board v14). It uses the free space under the pictures, so the
+   strip is no taller for it. */
 .shot-you {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
   height: 14px;
-  border-radius: 0 0 8px 8px;
+  padding: 0 8px;
+  border-radius: 7px;
   background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--card);
   color: var(--on-accent);
-  text-align: center;
   font-size: 10px;
   font-weight: bold;
   line-height: 14px;
@@ -2327,62 +2330,30 @@ div.set {
   letter-spacing: 1px;
 }
 
-/* ----- The week in medals ("S2", E-087): a finished day wears what was won that day ----- */
+/* ----- The week ("K1" of design board v14, E-092): marble stones for finished days, small dots
+   for open ones, a ring for today. One colour. ----- */
 
-.cube.m-gold {
-  --top: var(--cube-gold-top);
-  --left: var(--cube-gold-left);
-  --right: var(--cube-gold-right);
-  stroke: var(--cube-gold-edge);
-}
-
-.cube.m-silver {
-  --top: var(--cube-silver-top);
-  --left: var(--cube-silver-left);
-  --right: var(--cube-silver-right);
-  stroke: var(--cube-silver-edge);
-}
-
-.cube.m-bronze {
-  --top: var(--cube-bronze-top);
-  --left: var(--cube-bronze-left);
-  --right: var(--cube-bronze-right);
-  stroke: var(--cube-bronze-edge);
-}
-
-.cube.m-none {
+.week .cube.won {
   --top: var(--cube-stone-top);
   --left: var(--cube-stone-left);
   --right: var(--cube-stone-right);
   stroke: var(--cube-stone-edge);
 }
 
-/* The line between two finished days is plain: the cubes carry the colour now. */
+/* Two finished days next to each other are joined: days in a row are what a streak is. */
 .link.won {
-  stroke: var(--cube-edge);
+  stroke: var(--cube-stone-edge);
+  stroke-width: 2.4;
 }
 
-/* A day that is not finished is an empty place: only the outline of a cube, in dashes. So
-   every solid cube is a finished day, and plain stone (a finish without a medal) can no
-   longer be taken for an open day (the user, 28 Nov). */
-.week .cube.open {
-  stroke-width: 1;
-  stroke-dasharray: 2.4 2.2;
+.day-dot {
+  fill: var(--cube-edge);
 }
 
-.week .cube.open .top,
-.week .cube.open .left,
-.week .cube.open .right {
-  fill: none;
-}
-
-/* Today, not finished yet: the same empty place in gold, standing still. It used to
-   blink, and nobody could tell why; the word "Today" above it says it now. */
-.week .cube.open.now {
-  stroke: var(--gold-ink);
-  stroke-width: 1.5;
-  stroke-dasharray: none;
-  animation: none;
+.day-ring {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 1.8;
 }
 
 /* A streak that has not begun says how one starts. */

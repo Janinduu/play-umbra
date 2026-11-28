@@ -11,6 +11,28 @@
   </head>
   <body>
     <main class="card">
+      <!-- Slow waves in the day's light tone behind everything, like a calm sea seen from far (the
+           user, 28 Nov). Plain shapes inside the page: nothing to fetch, there in the first look. Each
+           shape is twice as wide as the card and repeats after half of itself, so it can drift on
+           for ever without a seam. -->
+      <div class="waves" aria-hidden="true">
+        <svg class="wave wave-1" viewBox="0 0 1200 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 30C100 6 200 6 300 30S500 54 600 30S800 6 900 30S1100 54 1200 30V100H0Z" /></svg>
+        <svg class="wave wave-2" viewBox="0 0 1200 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 30C100 12 200 12 300 30S500 48 600 30S800 12 900 30S1100 48 1200 30V100H0Z" /></svg>
+        <svg class="wave wave-3" viewBox="0 0 1200 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 30C100 8 200 8 300 30S500 52 600 30S800 8 900 30S1100 52 1200 30V100H0Z" /></svg>
+      </div>
+      <!-- Only on a wide card (a computer): this puzzle's two shadows, large, hung left and right of
+           the room like two pictures ("F3" of design board v14). Each hangs on the side of the wall
+           it is painted on in the game. A narrow card keeps the two small signs beside the names. -->
+      <figure class="hung hung-left" aria-hidden="true">
+        <figcaption>Left wall</figcaption>
+        <svg class="hung-pic" id="hung-side" xmlns="http://www.w3.org/2000/svg"></svg>
+        <span class="hung-name" id="hung-side-name"></span>
+      </figure>
+      <figure class="hung hung-right" aria-hidden="true">
+        <figcaption>Right wall</figcaption>
+        <svg class="hung-pic" id="hung-front" xmlns="http://www.w3.org/2000/svg"></svg>
+        <span class="hung-name" id="hung-front-name"></span>
+      </figure>
       <p class="day" id="day"></p>
       <!-- The game in one picture: a little puzzle of five stones in a corner, with the two shadows
            it really casts. The room is flat paint in the day's colours; the stones are pictures. -->
@@ -32,6 +54,8 @@
         <span id="shadows"></span>
         <svg class="sign" id="sign-side" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
       </p>
+      <!-- On a wide card the names hang beside the room, so this line says the game in four words. -->
+      <p class="tagline">Two shadows. One block.</p>
       <button class="play" id="start-button" type="button">Play</button>
       <!-- Shown only while the card's code is still on its way. -->
       <p class="status" id="status">Setting out today&rsquo;s block&hellip;</p>

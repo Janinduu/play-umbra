@@ -135,6 +135,9 @@ add('cards', 'card-archive', onDay(head(splash, 'busy', 0), 4), 360, 512);
 add('cards', 'card-sunday', onDay(head(splash, 'busy', 6), 6), 360, 512);
 add('cards', 'card-narrow', onDay(head(splash, 'busy', 3), 3), 288, 512);
 add('cards', 'card-wide', onDay(head(splash, 'busy', 4), 4), 880, 512);
+// As wide as Reddit shows a card on a computer, before and after playing.
+add('cards', 'card-desk', onDay(head(splash, 'busy', 2), 2), 700, 512);
+add('cards', 'card-desk-done', onDay(head(splash, 'done', 0), 0), 700, 512);
 add('cards', 'card-short', onDay(head(splash, 'done', 5), 5), 360, 290);
 
 // The usual screens.

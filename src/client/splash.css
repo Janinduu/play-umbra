@@ -20,6 +20,9 @@ body {
 
 .card {
   position: relative;
+  /* A layer of its own, so the waves can lie behind everything on the card and above its ground. */
+  z-index: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -242,5 +245,137 @@ body {
 
   .status {
     margin-top: 5px;
+  }
+}
+
+/* ----- The waves: three slow bands in the day's wall colour, each a breath of it. They drift
+   sideways at their own pace, some one way and some the other. Out of the way of nothing: they
+   lie behind the room, the name and the button. ----- */
+
+.waves {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wave {
+  position: absolute;
+  left: 0;
+  width: 200%;
+  fill: var(--room);
+  will-change: transform;
+  animation: wave-drift 54s linear infinite;
+}
+
+.wave-1 {
+  top: 40%;
+  height: 60%;
+  opacity: var(--wave);
+}
+
+.wave-2 {
+  top: 56%;
+  height: 44%;
+  opacity: var(--wave);
+  animation-duration: 76s;
+  animation-direction: reverse;
+}
+
+.wave-3 {
+  top: 73%;
+  height: 27%;
+  opacity: var(--wave);
+  animation-duration: 42s;
+}
+
+@keyframes wave-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave {
+    animation: none;
+  }
+}
+
+/* ----- A wide card (a computer): the puzzle's two shadows hang large beside the room ----- */
+
+.hung,
+.tagline {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .hung {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    /* Each takes the free side beside the middle column; a little above the middle, level with the room. */
+    width: calc(50% - 168px);
+    padding-bottom: 56px;
+  }
+
+  .hung-left {
+    left: 0;
+  }
+
+  .hung-right {
+    right: 0;
+  }
+
+  /* They are drawn by the card's code: until it is here, the sides stay free. */
+  .starting .hung {
+    visibility: hidden;
+  }
+
+  .hung figcaption {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+
+  .hung-pic {
+    width: min(118px, 72%);
+    aspect-ratio: 1;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--line);
+    fill: var(--accent);
+  }
+
+  :root[data-gallery='night'] .hung-pic {
+    fill: var(--ink-2);
+  }
+
+  .hung-name {
+    min-height: 20px;
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--ink-2);
+  }
+
+  /* A daily puzzle's two names hang beside the room; the line under the wordmark says the game instead. */
+  .named .shadows {
+    display: none;
+  }
+
+  .named .tagline {
+    display: block;
+    min-height: 22px;
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--ink-2);
   }
 }
