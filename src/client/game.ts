@@ -1708,7 +1708,7 @@ let standsPerfect = false;
 /** The Perfect cut, once it has been fetched. */
 let perfectCells: number[] | null = null;
 
-const boardCard = byId('board-card');
+const showBox = byId('show');
 const plate = byId('plate');
 
 /** Play a short one-time motion again, also when it has just played. */
@@ -1778,10 +1778,10 @@ perfectButton.addEventListener('click', () => {
         // No connection: said below.
       }
       perfectButton.disabled = false;
-      go.textContent = '\u203a';
+      go.textContent = 'See \u203a';
       if (!perfectCells) {
         go.textContent = 'No signal';
-        window.setTimeout(() => (go.textContent = '\u203a'), 2200);
+        window.setTimeout(() => (go.textContent = 'See \u203a'), 2200);
         return;
       }
     }
@@ -1791,11 +1791,12 @@ perfectButton.addEventListener('click', () => {
     showCells(perfectCells);
     setPlate('', 'Perfect cut', perfectCells.length + ' cubes \u00b7 the fewest known', 'gold');
     markFilm();
-    // A gold ring beats twice around the stand, once the board has rolled up to it: without a
-    // sign, a player cannot tell that the stand now shows the Perfect cut (the user, 28 Nov).
+    // A dark ring beats twice around the big picture and its name plate, once the board has rolled
+    // up to it: without a sign, a player cannot tell that the stand now shows the Perfect cut. Not
+    // around the small pictures: those are the players (the user, 28 Nov, "A2" of board v13).
     const far = boardScreen.scrollTop > 30;
     boardScreen.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-    window.setTimeout(() => replay(boardCard, 'hail'), far && !reduceMotion ? 380 : 0);
+    window.setTimeout(() => replay(showBox, 'hail'), far && !reduceMotion ? 380 : 0);
   })();
 });
 

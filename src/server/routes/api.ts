@@ -158,6 +158,18 @@ api.get('/today', async (c) => {
   }
   const stats = result ? await statsFor(day, result.cubes) : null;
   const players = stats ? stats.players : await playersOn(day);
+  // For the feed card: my place once I have finished; before that, the fewest cubes anyone has left
+  // so far (the number to beat). The board keeps everyone in order, fewest cubes first.
+  let place: number | null = null;
+  let fewest: number | null = null;
+  if (userId && result) {
+    const rank = await redis.zRank(galleryKey(day), userId);
+    if (rank !== undefined) place = rank + 1;
+  } else if (players > 0) {
+    const top = await redis.zRange(galleryKey(day), 0, 0, { by: 'rank' });
+    // The score is the cubes, plus a small part for the time (see galleryScore).
+    if (top[0]) fewest = Math.floor(top[0].score);
+  }
   // The maker of a player-made puzzle may delete it. Coming here also keeps their
   // list of puzzles alive for another 30 days.
   let mine = false;
@@ -182,6 +194,8 @@ api.get('/today', async (c) => {
     players,
     streak,
     mine,
+    place,
+    fewest,
     shared: !!userId && !!(await redis.get(sharedKey(day, userId))),
   });
 });

@@ -1,5 +1,6 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { TodayResponse } from '../shared/api';
+import { ordinal } from '../shared/board';
 import { dateLabel, dayNumberAt } from '../shared/daily';
 import { puzzleMark } from '../shared/progress';
 import { countCubes, fullBlock, type Puzzle } from '../shared/puzzle';
@@ -285,6 +286,8 @@ function render(): void {
     const r = today.result;
     startButton.textContent = 'See my result';
     const parts = [r.cubes + ' cubes'];
+    // My place among everyone, once there is someone to compare with (the user, 28 Nov).
+    if (today.place && today.players > 1) parts.push(ordinal(today.place) + ' of ' + today.players);
     if (today.streak > 1) parts.push(today.streak + '-day streak');
     status.textContent = '';
     if (r.medal !== 'none') {
@@ -318,7 +321,13 @@ function render(): void {
   else if (!today.loggedIn) status.textContent = 'Play now. Log in to keep your streak.';
   else if (play.custom && today.mine) status.textContent = n === 0 ? 'Your puzzle. Nobody has tried it yet.' : 'Your puzzle. ' + n + (n === 1 ? ' has' : ' have') + ' tried it.';
   else if (play.custom) status.textContent = n === 0 ? 'Be the first to try it.' : n + (n === 1 ? ' has' : ' have') + ' tried it. Can you match the maker?';
-  else status.textContent = n === 0 ? 'Be the first sculptor today.' : n + (n === 1 ? ' sculptor' : ' sculptors') + ' today. Your turn.';
+  else if (n === 0) status.textContent = 'Be the first sculptor today.';
+  else {
+    // How many have played, and the number to beat (the user, 28 Nov).
+    const who = n + (n === 1 ? ' sculptor' : ' sculptors') + ' today. ';
+    const f = today.fewest;
+    status.textContent = who + (f ? 'Fewest so far: ' + f + (f === 1 ? ' cube.' : ' cubes.') : 'Your turn.');
+  }
 }
 
 // ----- The chip: one stone breaks off, once -----

@@ -42,6 +42,10 @@ export type TodayResponse = {
   streak: number;
   /** What this player chose in the settings. Empty for a visitor. */
   prefs?: Prefs;
+  /** This player's place on the board, 1 for the best. Null until they have finished. */
+  place?: number | null;
+  /** The fewest cubes any player has left so far. Only for a player who has not finished; null when nobody has. */
+  fewest?: number | null;
 };
 
 /** The answer to "keep this setting". */

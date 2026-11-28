@@ -37,9 +37,9 @@ function stub(mode, day) {
       if (s.includes('/api/today')) {
         if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0, prefs: window.__met ? { met: true } : undefined });
         // "prefs.met" says the player has chipped a cube before. Without it the card explains the game in one line.
-        if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0, prefs: { met: true } });
+        if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0, prefs: { met: true }, fewest: 9, place: null });
         if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0, prefs: { met: true } });
-        return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3 });
+        return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3, place: 5, fewest: null });
       }
       if (s.includes('/api/done')) {
         const sent = JSON.parse(init.body).kept;

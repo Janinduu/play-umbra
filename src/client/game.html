@@ -345,21 +345,26 @@
            picture on the stand is the game's own 3D picture; the code moves it in here when the
            board opens. -->
       <div class="card" id="board-card">
-        <div class="stand" id="stand"></div>
-        <div class="plate" id="plate">
-          <span class="plate-place" id="plate-place"></span>
-          <b class="plate-name" id="plate-name"></b>
-          <span class="plate-line" id="plate-line"></span>
-          <div class="trophy still none" id="plate-cup"></div>
+        <!-- The big picture and its name plate are one box: the sign for the Perfect cut goes around
+             this box only, never around the small pictures. -->
+        <div class="show" id="show">
+          <div class="stand" id="stand"></div>
+          <div class="plate" id="plate">
+            <span class="plate-place" id="plate-place"></span>
+            <b class="plate-name" id="plate-name"></b>
+            <span class="plate-line" id="plate-line"></span>
+            <div class="trophy still none" id="plate-cup"></div>
+          </div>
         </div>
         <div class="film" id="board-rows" hidden></div>
       </div>
       <!-- The Perfect cut stands apart from the players. -->
-      <button class="card line" id="board-perfect" type="button" hidden>
-        <svg class="line-stone" viewBox="0 0 34 34" aria-hidden="true"><polygon points="17,6 27,11 17,16 7,11" fill="#ffffff" stroke="#bdb5aa" stroke-width="0.9" stroke-linejoin="round" /><polygon points="7,11 17,16 17,27 7,22" fill="#ebe6de" stroke="#bdb5aa" stroke-width="0.9" stroke-linejoin="round" /><polygon points="27,11 17,16 17,27 27,22" fill="#d8d1c7" stroke="#bdb5aa" stroke-width="0.9" stroke-linejoin="round" /></svg>
-        <span class="line-main">Perfect cut</span>
-        <span class="line-sub" id="perfect-sub"></span>
-        <span class="line-go arrow" id="perfect-go">&rsaquo;</span>
+      <button class="card line two" id="board-perfect" type="button" hidden>
+        <span class="line-words">
+          <span class="line-top"><span class="line-main">Perfect cut</span> <span class="line-sub" id="perfect-sub"></span></span>
+          <span class="line-note">The fewest cubes anyone has found.</span>
+        </span>
+        <span class="line-go" id="perfect-go">See &rsaquo;</span>
       </button>
       <div class="card" id="board-streak" hidden>
         <div class="streak-top">
