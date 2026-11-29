@@ -345,18 +345,31 @@ body {
     color: var(--soft);
   }
 
+  /* Each shadow hangs the way it stands in the game: painted in the deep tone on a piece of its
+     own wall, with a strip of floor under it ("H1" of design board v15). By day white frames
+     melted into the card. */
   .hung-pic {
     width: min(118px, 72%);
-    aspect-ratio: 1;
-    padding: 14px;
-    border-radius: 12px;
-    background: var(--card);
-    box-shadow: 0 0 0 1px var(--line);
-    fill: var(--accent);
+    aspect-ratio: 118 / 127;
+    padding: 12px 12px 21px;
+    border-radius: 3px;
+    box-shadow: inset 0 -9px 0 var(--floor);
+    fill: var(--room-deep);
   }
 
-  :root[data-gallery='night'] .hung-pic {
-    fill: var(--ink-2);
+  .hung-left .hung-pic {
+    background: var(--room);
+  }
+
+  .hung-right .hung-pic {
+    background: var(--room-2);
+  }
+
+  /* The room in the middle keeps its walls bare on a wide card ("N1" of design board v16): its
+     five stones cast two shadows of their own, and beside this puzzle's two they were one set
+     too many. A narrow card has no pieces of wall and keeps them. */
+  #room .mark {
+    display: none;
   }
 
   .hung-name {
