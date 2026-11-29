@@ -16,7 +16,7 @@ import { FIRST_DAY_UTC, dayNumberAt } from '../shared/daily';
 import { ask, coverFailed, coverProgress, liftCover } from './ask';
 import { pagePlay } from './day';
 import { loadProgress, saveProgress } from './progress';
-import { navigateTo } from '@devvit/web/client';
+import { context, navigateTo } from '@devvit/web/client';
 import { setUpMaker } from './make';
 import { journeyForDone, trackChip, trackReady } from './track';
 import type {
@@ -1631,6 +1631,10 @@ function renderBoard(): void {
   byId('tile-gold').textContent = String(b.gold);
   byId('streak-icon').classList.toggle('lit', b.streak > 0);
   renderWeek(b);
+  // The community, offered once and never again after it was opened from here.
+  const join = byId('board-join');
+  join.hidden = !COMMUNITY || prefs.joined === true;
+  byId('join-name').textContent = 'r/' + COMMUNITY;
 
   const more = byId('more-rows');
   more.replaceChildren();
@@ -1651,6 +1655,23 @@ function renderBoard(): void {
     more.appendChild(button);
   }
 }
+
+/** The community this post lives in, for the join line. Empty outside Reddit (a preview without it). */
+const COMMUNITY = ((): string => {
+  try {
+    return context.subredditName || '';
+  } catch {
+    return '';
+  }
+})();
+
+// The join line opens the community page; Reddit's own Join button is at its top. It is a separate,
+// clear choice: nothing in the game waits for it, and nothing else happens on this tap.
+byId('board-join').addEventListener('click', () => {
+  savePrefs({ joined: true });
+  byId('board-join').hidden = true;
+  navigateTo('https://reddit.com/r/' + COMMUNITY);
+});
 
 /** A soft fade at the foot of the list while there are more rows below. */
 nextButton.addEventListener('click', () => {

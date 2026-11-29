@@ -11,6 +11,8 @@ export type Prefs = {
   sound?: boolean;
   /** True once the player has chipped their first cube ever: no more first-time help. */
   met?: boolean;
+  /** True once the player has opened the community from the board's join line: it is not offered again. */
+  joined?: boolean;
 };
 
 /** Reads stored or received settings. Anything that is not one of the known choices is dropped. */
@@ -31,6 +33,7 @@ export function readPrefs(raw: unknown): Prefs {
   if (d.gallery === 'auto' || d.gallery === 'day' || d.gallery === 'night') out.gallery = d.gallery;
   if (typeof d.sound === 'boolean') out.sound = d.sound;
   if (d.met === true) out.met = true;
+  if (d.joined === true) out.joined = true;
   return out;
 }
 

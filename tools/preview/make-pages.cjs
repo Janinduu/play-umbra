@@ -70,7 +70,7 @@ function stub(mode, day) {
     // Which day's puzzle the page shows: on Reddit the post itself says so. Here we say it in the
     // post's place. (Until 28 Nov 2026 a test-only switch inside the game did this; it is gone.)
     window.devvit = window.devvit || {};
-    window.devvit.context = Object.assign({}, window.devvit.context, { postData: { day: ${Number(day)} } });
+    window.devvit.context = Object.assign({}, window.devvit.context, { postData: { day: ${Number(day)} }, subredditName: 'play_umbra_dev' });
     const get = Storage.prototype.getItem;
     Storage.prototype.getItem = function (k) {
       // Work from an earlier preview page must not show up in the next one, unless the page is about that.

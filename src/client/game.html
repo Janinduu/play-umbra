@@ -384,6 +384,17 @@
         <!-- Only on the day a streak reaches 7, 30 or 100 days. -->
         <p class="streak-note" id="streak-note" hidden></p>
         <div class="week" id="board-week"></div>
+        <!-- Joining the community: optional and separate, as Reddit's rules for games ask. It opens
+             the community, where Reddit's own Join button is: a join from inside the game would only
+             work for the app's owner until Reddit approves the app, and for anyone else it would say
+             "joined" without joining. Offered until it has been used once. -->
+        <button class="line two join-line" id="board-join" type="button" hidden>
+          <span class="line-words">
+            <span class="line-top"><span class="line-main" id="join-name"></span></span>
+            <span class="line-note">Join to see tomorrow's block in your feed.</span>
+          </span>
+          <span class="line-go">Join &rsaquo;</span>
+        </button>
       </div>
       <p class="board-head" id="more-head" hidden>More puzzles</p>
       <div class="card" id="board-more" hidden>

@@ -13,6 +13,8 @@ test('settings keep only the known choices', () => {
   // Sound is a plain yes or no. Anything else leaves it off.
   assert.deepEqual(readPrefs({ sound: 'loud' }), {});
   assert.deepEqual(readPrefs({ sound: false }), { sound: false });
+  assert.deepEqual(readPrefs({ joined: true }), { joined: true });
+  assert.deepEqual(readPrefs({ joined: 'yes' }), {});
   // Anything else is dropped: no free text, no unknown keys.
   assert.deepEqual(readPrefs({ motion: 'wild', nudges: 'yes', gallery: 'pink', met: 'x', note: 'hello' }), {});
   assert.deepEqual(readPrefs('{"gallery":"day","extra":1}'), { gallery: 'day' });

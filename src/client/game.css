@@ -2396,3 +2396,12 @@ div.set {
 .streak-note[hidden] {
   display: none;
 }
+
+/* The join line closes the streak card: tomorrow's block is the reason to come back. */
+.join-line {
+  border-top: 1px solid var(--line);
+}
+
+.join-line[hidden] {
+  display: none;
+}

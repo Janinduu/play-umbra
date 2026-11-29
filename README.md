@@ -66,8 +66,11 @@ seconds, and "How to play" under the buttons shows the four rules with pictures.
 - **A badge next to your name** (user flair) in the community for your streak
   and medals.
 - **Share my result**: one optional, clearly labelled button. It posts a comment
-  with your result under a pinned "Results" comment. The game never asks anyone
-  to comment, post, vote or join.
+  with your result under a pinned "Results" comment.
+- **Join the community**: one quiet line on the board opens the community, where
+  Reddit's own Join button is, so tomorrow's block shows up in your feed. It is
+  offered once. Neither sharing nor joining is ever needed to play, and the game
+  never asks anyone to vote.
 - **Day and night.** The game follows a light or dark Reddit: a bright gallery
   by day, a lamp-lit one with a wooden floor by night. It can also be chosen by
   hand in the settings.
