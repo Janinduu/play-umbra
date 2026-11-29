@@ -82,6 +82,8 @@
   --cube-stone-left: #e6dfd3;
   --cube-stone-right: #cfc6b7;
   --cube-stone-edge: #aaa092;
+  /* The strong part of the week's path: days in a row. */
+  --cube-stone-deep: #8f8577;
 
   /* Something is wrong, or cannot be undone. */
   --warn: #b3412a;

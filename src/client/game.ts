@@ -1451,7 +1451,7 @@ function openBoard(): void {
   // The shining trophy of the finish moment moves up here.
   byId('board-me').prepend(setBigMedal(mine.medal));
   byId('board-title').textContent = resultTitle(mine);
-  byId('board-line').textContent = mine.cubes + ' cubes \u00b7 goal ' + mine.goal;
+  setBoardLine('');
   renderShare();
   // "Delete my puzzle" (only its maker sees it) lives at the foot of the board from here on.
   byId('board-foot').append(unmakeButton);
@@ -1472,7 +1472,8 @@ function openBoard(): void {
 async function loadBoard(): Promise<void> {
   if (!resultSaved || boardLoading) return;
   boardLoading = true;
-  if (!board) byId('board-place').textContent = 'Loading the board\u2026';
+  // While the board is on its way my own sculpture stands on the stand; no line says "loading".
+  if (!board) byId('board-place').hidden = true;
   try {
     const data = await ask<BoardResponse>('/api/board?day=' + dayNumber);
     boardRefused = !data.ok;
@@ -1542,8 +1543,25 @@ function filmButton(row: BoardRow, index: number): HTMLButtonElement {
   return button;
 }
 
+/**
+ * The line under the headline: my cubes, the goal, and my place among everyone ("R1" of design
+ * board v15: the place is read where the result is read, and the stand takes the freed height).
+ */
+function setBoardLine(place: string): void {
+  const mine = myResult;
+  const line = byId('board-line');
+  line.textContent = mine ? mine.cubes + ' cubes \u00b7 goal ' + mine.goal : '';
+  if (!place) return;
+  const mark = document.createElement('b');
+  mark.className = 'line-place';
+  mark.textContent = place;
+  line.append(' \u00b7 ', mark);
+}
+
 function renderBoard(): void {
+  // The line above the stand now only speaks when something is wrong, or to a visitor.
   const place = byId('board-place');
+  place.hidden = true;
   const b = board;
   byId('board-streak').hidden = !b;
   byId('more-head').hidden = !resultSaved;
@@ -1551,20 +1569,19 @@ function renderBoard(): void {
   perfectButton.hidden = !b;
   film.hidden = !b;
   if (!resultSaved) {
+    place.hidden = false;
     place.textContent = 'Log in to Reddit to save your result and join the board.';
     return;
   }
   if (!b) {
     // Either still loading, or the board did not arrive.
-    if (!boardLoading) place.textContent = boardRefused ? 'Could not load the board. Tap to try again.' : 'Lost the signal. Tap here to try again.';
+    if (!boardLoading) {
+      place.hidden = false;
+      place.textContent = boardRefused ? 'Could not load the board. Tap to try again.' : 'Lost the signal. Tap here to try again.';
+    }
     return;
   }
-  place.textContent =
-    b.players <= 1
-      ? TODAY_WORD
-        ? 'First one on the board today.'
-        : 'First one to finish this puzzle.'
-      : ordinal(b.place) + ' of ' + b.players + TODAY_WORD;
+  setBoardLine(b.players <= 1 ? (TODAY_WORD ? 'first today' : 'first to finish') : ordinal(b.place) + ' of ' + b.players);
 
   // Every row we were given, as a strip of small pictures. The best one stands on the stand first.
   film.replaceChildren();
@@ -1659,21 +1676,28 @@ function cubeFaces(cx: number, cy: number, r: number): string {
 }
 
 /**
- * My week, Monday to Sunday ("K1" of design board v14: calm, one colour). A finished day is a
- * small marble stone, the same for every medal. An open day is a small dot, today a ring. Two
- * finished days next to each other are joined by a line: that is what a streak is, days in a
- * row (the user, 28 Nov). Nothing else is joined, so a gap in the line is a missed day.
+ * My week, Monday to Sunday: one colour, the same on every day of the week. A finished day is
+ * a small marble stone, the same for every medal; an open day a small dot; today a ring.
+ *
+ * A pale path runs under all seven days ("C1" of design board v15). Where days in a row are
+ * finished the path is dark and strong: that is the streak, something done day after day (the
+ * user, 29 Nov). From the last finished day a dotted piece leads on to today: keep going.
  */
 function renderWeek(b: Board): void {
   const step = 48;
   const x = (i: number): number => 24 + i * step;
   const y = 40;
-  let svg = '';
+  let svg = '<line class="path" x1="' + x(0) + '" y1="' + y + '" x2="' + x(6) + '" y2="' + y + '"/>';
   for (let i = 0; i < 6; i++) {
-    if (b.week[i] == null || b.week[i + 1] == null) continue;
-    svg +=
-      '<line class="link won" style="animation-delay:' + (420 + i * 110) + 'ms" x1="' +
-      x(i) + '" y1="' + y + '" x2="' + x(i + 1) + '" y2="' + y + '"/>';
+    if (b.week[i] == null) continue;
+    if (b.week[i + 1] != null) {
+      svg +=
+        '<line class="link won" style="animation-delay:' + (420 + i * 110) + 'ms" x1="' +
+        x(i) + '" y1="' + y + '" x2="' + x(i + 1) + '" y2="' + y + '"/>';
+    } else if (i + 1 === b.weekday) {
+      // Yesterday is done, today is still open: the path leads on to today's ring.
+      svg += '<line class="link on" x1="' + (x(i) + 14) + '" y1="' + y + '" x2="' + (x(i + 1) - 9) + '" y2="' + y + '"/>';
+    }
   }
   ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((letter, i) => {
     const won = b.week[i] != null;

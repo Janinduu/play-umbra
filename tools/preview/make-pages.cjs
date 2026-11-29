@@ -153,7 +153,9 @@ const after = (ms, js) => '<script>setTimeout(()=>{' + js + '},' + ms + ')</scri
 add('all', 'board-week7', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:["gold","silver","none","bronze","gold","silver","gold"],weekday:6,streak:7}</script>'), 393, 700);
 // What the user saw on 28 Nov: one finished day without a medal early in the week, today open, the streak gone.
 add('all', 'board-broken', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,"none",null,null,null,null,null],weekday:5,streak:0}</script>'), 393, 700);
-add('all', 'board-nostreak',head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,null,null,null,null,null,null],weekday:2,streak:0}</script>'), 393, 700);
+// Four days in a row and today still open: the path leads on to today's ring.
+add('all', 'board-run', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,"gold","none","silver","bronze",null,null],weekday:5,streak:4}</script>'), 393, 700);
+add('all', 'board-nostreak', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,null,null,null,null,null,null],weekday:2,streak:0}</script>'), 393, 700);
 add('all', 'how', tail(head(game, 'new', 2), after(3200, 'document.getElementById("how-open").click()')), 393, 621);
 add('all', 'settings', tail(head(game, 'new', 2), after(3200, 'document.getElementById("settings-open").click()')), 393, 621);
 add('all', 'nudge', tail(head(game, 'new', 2), after(3200, 'document.getElementById("nudge").hidden=false')), 393, 621);
