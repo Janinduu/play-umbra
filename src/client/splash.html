@@ -11,15 +11,11 @@
   </head>
   <body>
     <main class="card">
-      <!-- Slow waves in the day's light tone behind everything, like a calm sea seen from far (the
-           user, 28 Nov). Plain shapes inside the page: nothing to fetch, there in the first look. Each
-           shape is twice as wide as the card and repeats after half of itself, so it can drift on
-           for ever without a seam. -->
-      <div class="waves" aria-hidden="true">
-        <svg class="wave wave-1" viewBox="0 0 1200 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 30C100 6 200 6 300 30S500 54 600 30S800 6 900 30S1100 54 1200 30V100H0Z" /></svg>
-        <svg class="wave wave-2" viewBox="0 0 1200 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 30C100 12 200 12 300 30S500 48 600 30S800 12 900 30S1100 48 1200 30V100H0Z" /></svg>
-        <svg class="wave wave-3" viewBox="0 0 1200 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 30C100 8 200 8 300 30S500 52 600 30S800 8 900 30S1100 52 1200 30V100H0Z" /></svg>
-      </div>
+      <!-- The card is a slab of the game's own marble, in the day's tone, gliding very slowly (the
+           user, 29 Nov, "C" of design board v17). It is the same photograph the cubes are made of,
+           fetched only after the card itself is there, and it fades in; without it the card is
+           whole all the same. -->
+      <div class="slab" id="slab" aria-hidden="true"></div>
       <!-- Only on a wide card (a computer): this puzzle's two shadows, large, hung left and right of
            the room like two pictures ("F3" of design board v14). Each hangs on the side of the wall
            it is painted on in the game. A narrow card keeps the two small signs beside the names. -->

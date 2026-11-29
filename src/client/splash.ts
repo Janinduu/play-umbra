@@ -17,6 +17,7 @@ import { CARD_FPS, CARD_H, CARD_ROOM, CARD_STRIP, CARD_W } from './cardPicture';
 import { pagePlay } from './day';
 import { medalSvg } from './medal';
 import { loadProgress } from './progress';
+import marbleUrl from './textures/marble.jpg';
 
 // The small card in the feed. It only reacts to taps; all dragging lives in the game.
 //
@@ -489,10 +490,27 @@ window.addEventListener('pageshow', (e) => {
 // game opens faster when they tap Play. If this fails, nothing is lost.
 // It waits until the card's own pictures are in (or three seconds), so the big
 // game file never holds the card up on a weak connection.
+/**
+ * The slab of marble behind the card: the same photograph the game's cubes are made of, so this
+ * also has it ready for the game. It is fetched with the other things the card can do without,
+ * and comes in softly once it is there.
+ */
+function fetchSlab(): void {
+  const slab = byId('slab');
+  const photo = new Image();
+  photo.decoding = 'async';
+  photo.addEventListener('load', () => {
+    slab.style.backgroundImage = 'url("' + marbleUrl + '")';
+    window.requestAnimationFrame(() => slab.classList.add('in'));
+  });
+  photo.src = marbleUrl;
+}
+
 let warmed = false;
 function warmUp(): void {
   if (warmed) return;
   warmed = true;
+  fetchSlab();
   // (The game's style travels inside game.html since E-076: there is no style file to fetch.)
   for (const file of ['/game.html', '/game.js']) {
     fetch(file).catch(() => undefined);

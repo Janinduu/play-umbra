@@ -20,7 +20,7 @@ body {
 
 .card {
   position: relative;
-  /* A layer of its own, so the waves can lie behind everything on the card and above its ground. */
+  /* A layer of its own, so the slab of marble can lie behind everything on the card and above its ground. */
   z-index: 0;
   overflow: hidden;
   display: flex;
@@ -248,56 +248,44 @@ body {
   }
 }
 
-/* ----- The waves: three slow bands in the day's wall colour, each a breath of it. They drift
-   sideways at their own pace, some one way and some the other. Out of the way of nothing: they
-   lie behind the room, the name and the button. ----- */
+/* ----- The slab: the game's own marble photograph, in the day's tone, behind everything -----
+   The stone and the day's tone are laid together once, inside this one layer; after that the
+   layer only slides and grows a little, a minute each way. Nothing is drawn again while it
+   moves, so it costs a phone almost nothing. */
 
-.waves {
+.slab {
   position: absolute;
-  inset: 0;
+  left: -30%;
+  top: -20%;
   z-index: -1;
-  overflow: hidden;
+  width: 160%;
+  height: 140%;
   pointer-events: none;
-}
-
-.wave {
-  position: absolute;
-  left: 0;
-  width: 200%;
-  fill: var(--room);
+  background-color: var(--tint);
+  background-size: 560px;
+  background-blend-mode: multiply;
+  /* Not there until its picture has arrived; then it comes in softly. */
+  opacity: 0;
+  transition: opacity 1.4s ease;
   will-change: transform;
-  animation: wave-drift 54s linear infinite;
+  animation: slab-glide 60s ease-in-out infinite alternate;
 }
 
-.wave-1 {
-  top: 40%;
-  height: 60%;
-  opacity: var(--wave);
+.slab.in {
+  opacity: var(--slab);
 }
 
-.wave-2 {
-  top: 56%;
-  height: 44%;
-  opacity: var(--wave);
-  animation-duration: 76s;
-  animation-direction: reverse;
-}
-
-.wave-3 {
-  top: 73%;
-  height: 27%;
-  opacity: var(--wave);
-  animation-duration: 42s;
-}
-
-@keyframes wave-drift {
+@keyframes slab-glide {
+  from {
+    transform: translate(-46px, -30px) scale(1);
+  }
   to {
-    transform: translateX(-50%);
+    transform: translate(46px, 26px) scale(1.12);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wave {
+  .slab {
     animation: none;
   }
 }

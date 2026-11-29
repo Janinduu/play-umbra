@@ -44,8 +44,8 @@
   --tint: #efede9;
   /* The floor of the room, the same on every day. (The pages set it too; this is for the moment before their code runs.) */
   --floor: #ece7df;
-  /* How strongly the feed card's waves show: a breath by day, less still by night. */
-  --wave: 0.2;
+  /* How strongly the feed card's slab of marble shows. */
+  --slab: 0.85;
 
   /* What you win. */
   --gold: #f8bd35;
@@ -116,7 +116,7 @@
     --on-accent: #241b08;
     --tint: #2f3c47;
     --floor: #7d6650;
-    --wave: 0.055;
+    --slab: 0.6;
     --gold-ink: #f0b63c;
     --gold-tint: #3a3323;
     --gold-line: #6b5a2a;
@@ -148,7 +148,7 @@
   --on-accent: #241b08;
   --tint: #2f3c47;
   --floor: #7d6650;
-  --wave: 0.055;
+  --slab: 0.6;
   --gold-ink: #f0b63c;
   --gold-tint: #3a3323;
   --gold-line: #6b5a2a;
