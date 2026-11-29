@@ -32,9 +32,12 @@ seconds, and "How to play" under the buttons shows the four rules with pictures.
 - The best possible answer is called the **Perfect cut**. If a player finds a
   smaller sculpture than ours, theirs becomes the new goal for everyone.
 - **Day streak:** finish the daily puzzle on days in a row.
-- **The board:** where you stand among today's players. Tap any row to see that
-  player's sculpture turn slowly on its stand. Many different sculptures cast
-  the same two shadows, and seeing how others did it is half the fun.
+- **The board:** where you stand among today's players. One sculpture stands in
+  its room with both shadows on the walls, and under it a strip of small
+  pictures holds everyone's sculptures. Tap a picture and that sculpture takes
+  the stand; "See" on the Perfect cut puts the best known answer there. Many
+  different sculptures cast the same two shadows, and seeing how others did it
+  is half the fun.
 
 ## What changes every day
 
@@ -49,9 +52,12 @@ seconds, and "How to play" under the buttons shows the four rules with pictures.
 ## Made for Reddit
 
 - **A card in the feed** that shows the game in small: five stones in a corner
-  and the shadows they cast. For a new player one stone breaks off, once. The
-  day's two shadows sit beside its name as small signs. The card tells a
-  returning player where they stand: "Continue", or their medal and streak.
+  and the shadows they cast, on a slab of marble in the day's colour. For a
+  player who has not started, one stone breaks off, comes softly back and breaks
+  off again. The card says how many have played today and the fewest cubes so
+  far, and tells a returning player where they stand: "Continue", or their
+  medal, place and streak. On a wide screen the day's two shadows hang beside
+  the room.
 - **Make your own puzzle.** Draw two shadows on a 3 x 3, 4 x 4 or 5 x 5 grid.
   The game checks that it can be solved and is not dull, and it becomes its own
   post with your name on it for everyone to carve. No free text: a puzzle is
