@@ -1,0 +1,58 @@
+/* "Umbra in three slides": three screens side by side; swipe, tap the arrows, or use the arrow keys. */
+:root { --page: #f7f5f0; --ink: #25282a; --ink-2: #4b4f52; --soft: #6c7074; --line: #e4dfd6; --accent: #6f5d3f; --wash: #e8dcc7; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--page); color: var(--ink); font-family: 'Figtree', 'Segoe UI', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+#deck { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#deck::-webkit-scrollbar { display: none; }
+.slide { flex: none; width: 100%; height: 100%; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always;
+  background: radial-gradient(ellipse 90% 55% at 50% 38%, var(--wash) 0%, var(--page) 74%); }
+.in { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; max-width: 760px; margin: 0 auto; padding: 22px 20px 84px; text-align: center; }
+.kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+h1 { font-size: 52px; font-weight: 800; line-height: 1.05; margin-top: 4px; }
+h2 { font-size: 32px; font-weight: 800; line-height: 1.1; margin-top: 4px; }
+.lead { font-size: 17px; line-height: 1.4; color: var(--ink-2); max-width: 30em; margin-top: 8px; }
+.say { font-size: 17px; line-height: 1.45; color: var(--ink-2); margin-top: 12px; }
+.say b, .lead b, figcaption b, .more b { color: var(--ink); }
+canvas { display: block; width: 100%; }
+canvas.big { max-width: 470px; aspect-ratio: 1 / 0.86; margin-top: 2px; }
+.count { font-size: 17px; color: var(--ink-2); min-height: 44px; }
+.count b { font-size: 36px; font-weight: 800; color: var(--ink); margin-right: 5px; }
+.count span { color: #9c6b08; font-weight: 700; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 12px; width: 100%; }
+.pair figure { background: rgba(255, 255, 255, 0.7); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px 14px; }
+.pair canvas { aspect-ratio: 1 / 0.9; }
+figcaption { font-size: 15px; line-height: 1.4; color: var(--ink-2); text-align: left; }
+figcaption b { display: block; font-size: 16.5px; margin-bottom: 2px; }
+
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; width: 100%; }
+.trio figure { background: rgba(255, 255, 255, 0.7); border: 1px solid var(--line); border-radius: 14px; padding: 2px 6px 10px; }
+.trio canvas { aspect-ratio: 1 / 1.02; }
+.trio .who { font-size: 14.5px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trio .what { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13.5px; color: var(--ink-2); margin-top: 1px; }
+.trio svg { width: 16px; height: 19px; flex: none; }
+.more { list-style: none; margin-top: 14px; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
+.more li { margin-top: 4px; }
+.hush { margin-top: 14px; font-size: 13px; color: var(--soft); }
+
+.nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(247, 245, 240, 0), var(--page) 45%); }
+.nav button { width: 46px; height: 46px; border-radius: 23px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-size: 26px; line-height: 1; padding-bottom: 4px; }
+.nav button:disabled { border-color: var(--line); color: #b9b4aa; }
+#dots { display: flex; gap: 8px; }
+#dots i { width: 8px; height: 8px; border-radius: 4px; background: #cfc8bd; transition: width 0.2s, background 0.2s; }
+#dots i.now { width: 22px; background: var(--accent); }
+
+@media (max-width: 620px) {
+  h1 { font-size: 44px; }
+  h2 { font-size: 26px; }
+  .lead, .say { font-size: 15.5px; }
+  .in { padding: 14px 16px 80px; }
+  .pair { grid-template-columns: 1fr; gap: 10px; }
+  .pair figure { display: grid; grid-template-columns: 52% 1fr; gap: 8px; align-items: center; padding: 4px 12px 4px 2px; }
+  figcaption { font-size: 13.5px; }
+  figcaption b { font-size: 15px; }
+  .trio { gap: 6px; }
+  .trio .who { font-size: 12.5px; }
+  .trio .what { font-size: 12px; }
+  .more { font-size: 14.5px; }
+}

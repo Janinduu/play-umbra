@@ -1,0 +1,53 @@
+<main id="deck">
+  <section class="slide">
+    <div class="in">
+      <p class="kicker">A daily puzzle on Reddit</p>
+      <h1>Umbra</h1>
+      <p class="lead">A block of marble stands in a corner. Two shadows are painted on the walls.</p>
+      <canvas class="big" data-scene="carve"></canvas>
+      <p class="count"><b id="count"></b> cubes<span id="count-note"></span></p>
+      <p class="say">Tap a cube to chip it away.<br><b>Leave as few cubes as you can.</b></p>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="in">
+      <p class="kicker">How it works</p>
+      <h2>Only two rules</h2>
+      <div class="pair">
+        <figure>
+          <canvas data-scene="shadow"></canvas>
+          <figcaption><b>1. Both shadows must stay whole.</b> This cube is the last one in front of that square of shadow. Tap it and the square lights up: the cube stays.</figcaption>
+        </figure>
+        <figure>
+          <canvas data-scene="piece"></canvas>
+          <figcaption><b>2. It must stay in one piece.</b> Without this cube a part would come loose. Tap it and that part drifts off to show you: the cube stays.</figcaption>
+        </figure>
+      </div>
+      <p class="say">No timer, nothing to lose. Undo as often as you like, then tap <b>Done</b>.</p>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="in">
+      <p class="kicker">After Done</p>
+      <h2>See what the others made</h2>
+      <p class="lead">Everyone gets the same block that day. No two sculptures come out the same.</p>
+      <div class="trio" id="trio">
+        <figure><canvas data-scene="show" data-who="0"></canvas><p class="who"></p><p class="what"></p></figure>
+        <figure><canvas data-scene="show" data-who="1"></canvas><p class="who"></p><p class="what"></p></figure>
+        <figure><canvas data-scene="show" data-who="2"></canvas><p class="who"></p><p class="what"></p></figure>
+      </div>
+      <ul class="more">
+        <li><b>Fewest cubes gets gold.</b> A new block every day.</li>
+        <li><b>Draw two shadows yourself</b> and it becomes a puzzle for the others.</li>
+      </ul>
+      <p class="hush">Not public yet. Please keep it to yourself for now.</p>
+    </div>
+  </section>
+</main>
+<nav class="nav">
+  <button id="back" type="button" aria-label="Back">&lsaquo;</button>
+  <span id="dots"></span>
+  <button id="on" type="button" aria-label="Next">&rsaquo;</button>
+</nav>
