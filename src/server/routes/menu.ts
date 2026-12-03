@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
 import { dayNumberAt } from '../../shared/daily';
-import { dailyPostsOn, ensureDailyPost, setDailyPosts } from '../core/post';
+import { ensureDailyPost, tapDailySwitch } from '../core/post';
 import { clearTestResults } from '../core/wipe';
 
 export const menu = new Hono();
@@ -49,13 +49,15 @@ menu.post('/post-create', async (c) => {
 // "Umbra: daily posts on / off". The timer runs every day, but only posts while this is on.
 menu.post('/daily-toggle', async (c) => {
   try {
-    const on = !(await dailyPostsOn());
-    await setDailyPosts(on);
+    const now = await tapDailySwitch();
     return c.json<UiResponse>(
       {
-        showToast: on
-          ? 'Daily posts are ON. A new Umbra post appears every day at 00:00 UTC.'
-          : 'Daily posts are OFF. No post is made until you switch them on.',
+        showToast:
+          now === 'now-on'
+            ? 'Daily posts are ON. A new Umbra post appears every day at 00:00 UTC.'
+            : now === 'still-on'
+              ? 'Daily posts are ON. Nothing was changed. To switch them off, tap this again within one minute.'
+              : 'Daily posts are OFF. No post is made until you switch them on.',
       },
       200
     );

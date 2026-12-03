@@ -60,6 +60,14 @@
       "daily-post": {
         "endpoint": "/internal/cron/daily-post",
         "cron": "0 0 * * *"
+      },
+      "daily-post-again": {
+        "endpoint": "/internal/cron/daily-post-again",
+        "cron": "20 0 * * *"
+      },
+      "daily-post-late": {
+        "endpoint": "/internal/cron/daily-post-again",
+        "cron": "0 3 * * *"
       }
     }
   },

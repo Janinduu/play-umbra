@@ -65,6 +65,9 @@ export type PostInfo =
   | { kind: 'daily'; day: number }
   | { kind: 'custom'; id: number; drawing: string; by?: string };
 
+// (The switch for the daily posts and its "asked to switch off" note, which lasts one minute,
+// are named in core/post.ts. They hold no names and no player ids.)
+
 // ----- Player-made puzzles as a whole (no names, no player ids) -----
 
 /** Counts player-made puzzles, to give each one its number. */

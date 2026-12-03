@@ -20,6 +20,27 @@ export async function setDailyPosts(on: boolean): Promise<void> {
   await redis.set(SWITCH_KEY, on ? '1' : '0');
 }
 
+/** Set by a first tap on the switch while it is on. Only a second tap within a minute switches off. */
+const OFF_ASKED_KEY = 'daily:off-asked';
+
+/**
+ * A tap on "daily posts on / off". Switching ON is one tap. Switching OFF takes two taps within
+ * a minute, so a tap made only to look at the switch can never stop the posts (E-103).
+ */
+export async function tapDailySwitch(): Promise<'now-on' | 'still-on' | 'now-off'> {
+  if (!(await dailyPostsOn())) {
+    await setDailyPosts(true);
+    return 'now-on';
+  }
+  if (await redis.get(OFF_ASKED_KEY)) {
+    await redis.del(OFF_ASKED_KEY);
+    await setDailyPosts(false);
+    return 'now-off';
+  }
+  await redis.set(OFF_ASKED_KEY, '1', { expiration: new Date(Date.now() + 60 * 1000) });
+  return 'still-on';
+}
+
 export type DailyPost = { id: string; created: boolean };
 
 /**
