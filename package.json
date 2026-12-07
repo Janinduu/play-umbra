@@ -2,7 +2,7 @@
   "private": true,
   "name": "play-umbra",
   "version": "0.0.0",
-  "license": "BSD-3-Clause",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "build": "vite build",

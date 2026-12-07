@@ -2,3 +2,6 @@ node_modules
 .DS_Store
 dist
 .env
+# The best answer of every day stays private, as it stays off the page.
+# Make it with: node --import ./tools/resolve-ts.mjs tools/build-answers.ts
+src/server/answers.ts
