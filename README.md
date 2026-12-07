@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://youtu.be/8ZN1TvRRoNg"><img src="docs/media/hero.gif" width="760" alt="Umbra's card in the Reddit feed: five marble stones in a green corner, with a chair and a cup painted as shadows on the walls. One stone breaks off, the game opens, and cubes are chipped away from the block."></a>
+<a href="https://youtu.be/8ZN1TvRRoNg"><img src="docs/media/hero.webp" width="760" alt="Umbra's card in the Reddit feed: five marble stones in a green corner, with a chair and a cup painted as shadows on the walls. One stone breaks off, the game opens, and cubes are chipped away from the block."></a>
 
 # Umbra
 
@@ -28,8 +28,8 @@ Many different sculptures cast exactly the same two shadows. So no two players e
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/media/carve.gif" width="300" alt="Cubes are tapped and break off the block with crumbs; a finger turns the room."><br><b>Tap a cube to chip it away.</b><br>Drag to turn the room.</td>
-<td width="50%" align="center"><img src="docs/media/rules.gif" width="300" alt="A tapped cube turns red and a red square lights up on the wall: a shadow needs this cube. Then a tap that would break the sculpture shows the loose part in grey."><br><b>Two rules, shown, not told.</b><br>A refused tap shows you why.</td>
+<td width="50%" align="center"><img src="docs/media/carve.webp" width="300" alt="Cubes are tapped and break off the block with crumbs; a finger turns the room."><br><b>Tap a cube to chip it away.</b><br>Drag to turn the room.</td>
+<td width="50%" align="center"><img src="docs/media/rules.webp" width="300" alt="A tapped cube turns red and a red square lights up on the wall: a shadow needs this cube. Then a tap that would break the sculpture shows the loose part in grey."><br><b>Two rules, shown, not told.</b><br>A refused tap shows you why.</td>
 </tr>
 </table>
 
@@ -44,8 +44,8 @@ There is no tutorial screen. The first tap teaches the chip, and a refused tap s
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/media/gold.gif" width="300" alt="Done is tapped, and a gold medal for the Perfect cut arrives with four bursts of paper."><br><b>Gold for the Perfect cut.</b><br>Silver one cube above, bronze two.</td>
-<td width="50%" align="center"><img src="docs/media/gallery.gif" width="300" alt="The board: tapping small pictures puts other players' sculptures on the stand, then the Perfect cut."><br><b>Same block. Everyone's own sculpture.</b><br>Tap any picture to put it on the stand.</td>
+<td width="50%" align="center"><img src="docs/media/gold.webp" width="300" alt="Done is tapped, and a gold medal for the Perfect cut arrives with four bursts of paper."><br><b>Gold for the Perfect cut.</b><br>Silver one cube above, bronze two.</td>
+<td width="50%" align="center"><img src="docs/media/gallery.webp" width="300" alt="The board: tapping small pictures puts other players' sculptures on the stand, then the Perfect cut."><br><b>Same block. Everyone's own sculpture.</b><br>Tap any picture to put it on the stand.</td>
 </tr>
 </table>
 
@@ -84,7 +84,7 @@ There is no tutorial screen. The first tap teaches the chip, and a refused tap s
 
 <table>
 <tr>
-<td width="42%" align="center"><img src="docs/media/make.gif" width="300" alt="Painting the two shadows square by square on two grids, then Post my puzzle, and the new post in the community with its maker's name."></td>
+<td width="42%" align="center"><img src="docs/media/make.webp" width="300" alt="Painting the two shadows square by square on two grids, then Post my puzzle, and the new post in the community with its maker's name."></td>
 <td width="58%">
 
 **Make your own.** Paint two shadows on a 3 × 3, 4 × 4 or 5 × 5 grid. The game checks at once that the puzzle can be carved and is not dull, and works out its goal.
@@ -122,7 +122,7 @@ There is no tutorial screen. The first tap teaches the chip, and a refused tap s
 **Play tracking** with Reddit's Journeys: ready, start, progress and finish.
 
 </td>
-<td width="42%" align="center"><img src="docs/media/night.gif" width="300" alt="The settings sheet: Night is chosen, and the board turns into the night gallery with a lamp and a wooden floor."></td>
+<td width="42%" align="center"><img src="docs/media/night.webp" width="300" alt="The settings sheet: Night is chosen, and the board turns into the night gallery with a lamp and a wooden floor."></td>
 </tr>
 </table>
 
