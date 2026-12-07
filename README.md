@@ -52,7 +52,7 @@ There is no tutorial screen. The first tap teaches the chip, and a refused tap s
 - **The goal** is the fewest cubes the puzzle can be carved down to, found and proven by our own search. Reach it for **gold**, the **Perfect cut**. One cube more is **silver**, two more is **bronze**.
 - **Every medal has its own moment**, and more means better: a burst of paper for bronze; two bursts and a second tap of a wine glass for silver; four bursts with firecrackers for gold. A finish without a medal stays quiet and kind.
 - **The board is a small gallery.** One sculpture stands in its room with both shadows on the walls, and a strip of small pictures holds every player's sculpture with their place. Tap one and it takes the stand; "See" puts the Perfect cut there.
-- **Your place** stands in the result line: "13 cubes · goal 13 · 1st of 3".
+- **Your place** stands in the result line: "14 cubes · goal 13 · 5th of 15".
 
 ## A new block every day
 
