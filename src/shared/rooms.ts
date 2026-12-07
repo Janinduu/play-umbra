@@ -81,6 +81,13 @@ export const ribbonOf = (room: Room, night: boolean): string => (night ? mixHex(
 export const wash = (room: Room): string => mixHex(room.wallLeft, '#ffffff', 0.5);
 
 /**
+ * The loading screen of the game: the page with a good breath of the day's wall on it, so the
+ * way from the feed card into the game keeps the day's colour all along (E-106).
+ */
+export const coverOf = (room: Room, night: boolean): string =>
+  night ? mixHex(room.wallLeft, NIGHT_PAGE, 0.93) : mixHex(room.wallLeft, PAGE, 0.35);
+
+/**
  * How strongly two colours differ in brightness, by the usual measure for
  * readable screens: 1 is no difference, 21 is black on white. Text wants 4.5
  * or more, shapes 3 or more.

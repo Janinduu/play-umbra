@@ -12,8 +12,17 @@
 
 import * as THREE from 'three';
 
-/** A picture is drawn this many points wide and high: three times its place in the row, sharp on every phone. */
-const PIXELS = 132;
+/** A picture is drawn this many points wide and high: well over twice its place in the strip, sharp on every phone. */
+const PIXELS = 156;
+/**
+ * How much room the picture leaves around the whole block: 0.766 would let the block touch the
+ * picture's top and bottom edge. At 0.95 no cube of any sculpture can reach the frame, the
+ * top left corner where the place number stands, or the label "You" on the lower edge
+ * (a player, 5 Dec, E-106: frame and number were overlapped).
+ * If this or the strip's picture size (`.shot` in game.css) changes, look again at the preview
+ * pages "board-full-...": they show whole blocks, the largest a sculpture can be.
+ */
+const ROOM_AROUND = 0.95;
 
 type Drawer = {
   renderer: THREE.WebGLRenderer;
@@ -78,7 +87,7 @@ export function drawSculpture(
       // Seen from the same corner as the room, and framed on the whole block: every picture of
       // one puzzle shows its sculpture in the same place and at the same size.
       const middle = new THREE.Vector3(size / 2, size / 2, size / 2);
-      const reach = size * 0.78;
+      const reach = size * ROOM_AROUND;
       d.camera.left = -reach;
       d.camera.right = reach;
       d.camera.top = reach;

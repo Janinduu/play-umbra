@@ -41,7 +41,8 @@ test('the day number follows the UTC calendar', () => {
 test('dates and post titles follow the calendar, in UTC', () => {
   assert.equal(dateLabel(0), 'Mon 16 Nov');
   assert.equal(dateLabel(15), 'Tue 1 Dec');
-  assert.equal(postTitle(1), 'Umbra #2 · House & Tree');
+  // The left wall's shadow is named first (day 1: the tree is on the left wall, the house on the right).
+  assert.equal(postTitle(1), 'Umbra #2 · Tree & House');
 });
 
 test('the first week stays exactly as it was played while testing', () => {

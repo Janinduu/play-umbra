@@ -42,6 +42,8 @@
   --on-room: #25282a;
   /* A light wash of the room's colour: "this is yours". */
   --tint: #efede9;
+  /* The game's loading screen: the page with a breath of the room's wall on it. (The game sets it for the day.) */
+  --cover: #e7e3dd;
   /* The floor of the room, the same on every day. (The pages set it too; this is for the moment before their code runs.) */
   --floor: #ece7df;
   /* How strongly the feed card's slab of marble shows. */
@@ -115,6 +117,7 @@
     --accent: #e2b356;
     --on-accent: #241b08;
     --tint: #2f3c47;
+    --cover: #2a3137;
     --floor: #7d6650;
     --slab: 0.6;
     --gold-ink: #f0b63c;
@@ -147,6 +150,7 @@
   --accent: #e2b356;
   --on-accent: #241b08;
   --tint: #2f3c47;
+  --cover: #2a3137;
   --floor: #7d6650;
   --slab: 0.6;
   --gold-ink: #f0b63c;

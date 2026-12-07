@@ -93,7 +93,7 @@ if (play.custom) {
   // day's line is longer, so it drops the two words in front to stay on one line.
   const numbered = (pastPuzzle ? '#' : 'Daily puzzle #') + ((play.day ?? 0) + 1);
   byId('day').textContent = numbered + ' \u00b7 ' + dateLabel(play.day ?? 0) + (pastPuzzle ? ' \u00b7 earlier day' : '');
-  // The title is "#2 · House & Tree": keep only the names for the line under the wordmark.
+  // The title is "#2 · Tree & House": keep only the names for the line under the wordmark.
   byId('shadows').textContent = play.title.replace(/^#\d+ · /, '');
 }
 
@@ -145,8 +145,8 @@ drawSign('sign-side', puzzle.side);
 drawSign('hung-side', puzzle.side);
 drawSign('hung-front', puzzle.front);
 if (!play.custom) {
-  // A daily puzzle's shadows have names ("House & Tree": the front one first).
-  const [frontName, sideName] = play.title.replace(/^#\d+ · /, '').split(' & ');
+  // A daily puzzle's shadows have names ("Tree & House": the left wall's first, that is the side one).
+  const [sideName, frontName] = play.title.replace(/^#\d+ · /, '').split(' & ');
   byId('hung-front-name').textContent = frontName ?? '';
   byId('hung-side-name').textContent = sideName ?? '';
   document.documentElement.classList.add('named');

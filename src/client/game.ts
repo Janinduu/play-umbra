@@ -37,7 +37,7 @@ import { playSound, setSound, vary } from './sound';
 import { drawSculpture } from './thumb';
 import { ordinal } from '../shared/board';
 import { mergePrefs, readPrefs, type Prefs } from '../shared/prefs';
-import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
+import { FLOOR, NIGHT_FLOOR, NIGHT_PAGE, PAGE, ROOMS, coverOf, nightRoom, nightWash, ribbonOf, roomFor, wash } from '../shared/rooms';
 import { shareText } from '../shared/share';
 
 // Logic space has z up; three.js has y up. Logic (x, y, z) -> three (x, z, y).
@@ -109,6 +109,8 @@ function takeGallery(): void {
   page.style.setProperty('--accent', room.accent);
   page.style.setProperty('--ribbon', ribbonOf(dayRoom, night));
   page.style.setProperty('--tint', night ? nightWash(dayRoom) : wash(dayRoom));
+  // The loading screen: a wash of the day's room (its style is in game.html).
+  page.style.setProperty('--cover', coverOf(dayRoom, night));
 }
 takeGallery();
 /** The day number we tell the server. On a player-made post the server ignores it. */
@@ -1406,7 +1408,7 @@ function openMoment(result: PlayerResult): void {
   resultSheet.hidden = false;
   // The picture ends exactly where the card begins, whatever the card's height is.
   makeRoom(resultSheet);
-  // A tapped glass for every finish. The paper bursts once, at the moment of finishing.
+  // A tapped glass for every finish. Paper for every medal, most of it for gold, once, at the moment of finishing.
   playSound('finish', { gain: 0.7 });
   celebrate(result.medal);
   turning = true;
@@ -1941,7 +1943,7 @@ function showCountdown(): void {
 // ----- Celebration: for a Perfect cut, paper bursts like small firecrackers -----
 
 /** One colour from each room of the week, and gold: the deep tones by day, the light walls by night. */
-const paperColors = (): string[] => [...ROOMS.map((r) => (night ? r.wallLeft : r.deep)), '#f8bd35', '#f8bd35'];
+const paperColors = (): string[] => [...ROOMS.map((r) => (night ? r.wallLeft : r.deep)), named('--gold'), named('--gold')];
 
 /**
  * A short buzz in the hand, where the phone lets a page do that. Android phones
@@ -1994,12 +1996,74 @@ type Paper = {
 const PAPER_DRAG = 2.4;
 const PAPER_FALL = 190;
 
-/** Paper bursts for gold only, so it stays special: four pops, the last one the biggest. */
+/** A colour by its name in theme.css, as the page wears it right now (day or night). */
+const named = (name: string): string => window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const metalPaper = (metal: 'silver' | 'bronze'): string[] => {
+  const tone = (part: string): string => named('--medal-' + metal + part);
+  return night
+    ? [tone(''), tone('-light'), tone('-deep'), tone(''), named('--room')]
+    : [tone('-deep'), tone(''), tone('-ink'), tone('-deep'), named('--room-deep')];
+};
+
+type Pop = { x: number; y: number; at: number; count: number; push: number };
+type Party = {
+  pops: Pop[];
+  colors: () => string[];
+  /** The ring of light that opens where a pop goes off. */
+  ring: () => string;
+  /** Only gold has a firecracker. The smaller medals' paper flies without a bang. */
+  bang: boolean;
+};
+
+/**
+ * Every medal has its moment, and more means better (a player, 6 Dec, E-108: a silver one cube
+ * from perfect felt like nothing at all). Bronze: one small burst in bronze tones. Silver: two
+ * small bursts in silver tones, and the glass is tapped a second time, a little higher. Gold:
+ * four bursts in the colours of all the week's rooms, the last one the biggest, each with a
+ * firecracker. A finish without a medal stays quiet. Gold must stay clearly the biggest.
+ */
+const PARTY: Record<Exclude<Medal, 'none'>, Party> = {
+  gold: {
+    // Left, right, then higher up, and the biggest one last: around the sculpture, above the card.
+    pops: [
+      { x: 0.24, y: 0.3, at: 250, count: 34, push: 1 },
+      { x: 0.78, y: 0.22, at: 560, count: 34, push: 1 },
+      { x: 0.36, y: 0.14, at: 900, count: 36, push: 1.05 },
+      { x: 0.6, y: 0.2, at: 1300, count: 52, push: 1.3 },
+    ],
+    colors: paperColors,
+    ring: () => named('--gold'),
+    bang: true,
+  },
+  silver: {
+    pops: [
+      { x: 0.27, y: 0.27, at: 280, count: 20, push: 0.8 },
+      { x: 0.74, y: 0.21, at: 640, count: 22, push: 0.85 },
+    ],
+    // The medal's own tones, and now and then a piece in the colour of the day's room.
+    // The darker tones by day and the lighter ones by night, so the paper shows on either page.
+    colors: () => metalPaper('silver'),
+    ring: () => named('--medal-silver-deep'),
+    bang: false,
+  },
+  bronze: {
+    pops: [{ x: 0.5, y: 0.22, at: 300, count: 22, push: 0.8 }],
+    colors: () => metalPaper('bronze'),
+    ring: () => named('--medal-bronze-deep'),
+    bang: false,
+  },
+};
+
 function celebrate(medal: Medal): void {
-  if (medal !== 'gold') return;
+  if (medal === 'none') return;
+  const party = PARTY[medal];
+  // Silver: the glass of every finish is tapped once more, a little higher ("ting-ting").
+  if (medal === 'silver') playSound('finish', { gain: 0.5, rate: 1.26, wait: 0.3 });
   if (reduceMotion) {
-    buzz(30);
-    playSound('gold', { gain: 0.5, wait: 0.25 });
+    // No paper for people who asked for less motion: a buzz in the hand, and gold's one bang.
+    buzz(medal === 'gold' ? 30 : 18);
+    if (party.bang) playSound('gold', { gain: 0.5, wait: 0.25 });
     return;
   }
   const paper = byId('confetti') as HTMLCanvasElement;
@@ -2012,14 +2076,9 @@ function celebrate(medal: Medal): void {
   paper.height = Math.round(h * ratio);
   paper.hidden = false;
 
-  const colors = paperColors();
-  // Left, right, then higher up, and the biggest one last: around the sculpture, above the card.
-  const pops = [
-    { x: 0.24, y: 0.3, at: 250, count: 34, push: 1 },
-    { x: 0.78, y: 0.22, at: 560, count: 34, push: 1 },
-    { x: 0.36, y: 0.14, at: 900, count: 36, push: 1.05 },
-    { x: 0.6, y: 0.2, at: 1300, count: 52, push: 1.3 },
-  ].map((p) => ({
+  const colors = party.colors();
+  const ring = party.ring();
+  const pops = party.pops.map((p) => ({
     ...p,
     x: (p.x + (Math.random() - 0.5) * 0.08) * w,
     y: (p.y + (Math.random() - 0.5) * 0.06) * h,
@@ -2044,7 +2103,7 @@ function celebrate(medal: Medal): void {
         turnSpeed: (Math.random() - 0.5) * 9,
         flip: Math.random() * Math.PI * 2,
         flipSpeed: 5 + Math.random() * 7,
-        color: colors[(i + n) % colors.length] ?? '#f8bd35',
+        color: colors[(i + n) % colors.length] || ring,
         life: 1.5 + Math.random() * 0.9,
       });
     }
@@ -2064,15 +2123,15 @@ function celebrate(medal: Medal): void {
       }
       if (!pop.heard) {
         pop.heard = true;
-        buzz(pop.push > 1.2 ? 40 : 22);
-        playSound('gold', { gain: pop.push > 1.2 ? 0.6 : 0.4, rate: vary(0.12) });
+        buzz(pop.push > 1.2 ? 40 : pop.push < 1 ? 18 : 22);
+        if (party.bang) playSound('gold', { gain: pop.push > 1.2 ? 0.6 : 0.4, rate: vary(0.12) });
       }
       // The pop itself: a ring of light that opens and is gone in a blink.
       if (t < 260) {
         busy = true;
         const k = t / 260;
         g.globalAlpha = (1 - k) * 0.7;
-        g.strokeStyle = '#f8bd35';
+        g.strokeStyle = ring;
         g.lineWidth = 3 * (1 - k) + 0.5;
         g.beginPath();
         g.arc(pop.x, pop.y, 6 + 46 * pop.push * Math.sqrt(k), 0, Math.PI * 2);
@@ -2210,9 +2269,9 @@ byId('set-gallery').addEventListener('click', (e) => {
 for (const id of ['sound-toggle', 'set-sound']) {
   byId(id).addEventListener('click', () => {
     const next = prefs.sound !== true;
+    // No knock when it goes on: a chip heard while no cube was chipped reads as a mistake
+    // (a player, 5 Dec, E-106). The button's own drawing says "on"; the next chip is heard.
     savePrefs({ sound: next });
-    // One knock, so the player hears at once what "on" sounds like (it comes a moment later the very first time).
-    if (next) window.setTimeout(() => playSound('chip'), 450);
   });
 }
 byId('set-nudges').addEventListener('click', () => {

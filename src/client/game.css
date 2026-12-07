@@ -2183,8 +2183,10 @@ div.set {
 .shot {
   position: relative;
   flex: none;
-  width: 58px;
-  height: 58px;
+  /* Larger than the sculpture needs: the picture keeps free room all around the block
+     (thumb.ts), so no cube touches the frame or stands behind the place number. */
+  width: 66px;
+  height: 66px;
   padding: 0;
   border: 1.5px solid var(--line);
   border-radius: 10px;
@@ -2324,12 +2326,14 @@ div.set {
   display: none;
 }
 
+/* The place, in the top left corner. No cube of any sculpture can stand there (thumb.ts). */
 .shot-place {
   position: absolute;
-  top: 1px;
+  top: 3px;
   left: 5px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: bold;
+  line-height: 10px;
 }
 
 .shot-gap {

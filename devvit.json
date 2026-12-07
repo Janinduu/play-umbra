@@ -40,13 +40,6 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/daily-toggle"
-      },
-      {
-        "label": "Umbra: clear test results",
-        "description": "Before the game opens to players: removes every result, streak and medal count made while testing. Posts are not touched. Does nothing while daily posts are on",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/clear-results"
       }
     ]
   },

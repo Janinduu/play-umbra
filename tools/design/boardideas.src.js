@@ -55,7 +55,7 @@ const made = NAMES.map((name, k) => {
   }
   return { name, kept: best, cubes: best.length };
 }).sort((a, b) => a.cubes - b.cubes);
-const medalFor = (cubes) => (cubes <= info.goal ? 'gold' : cubes <= info.goal + 2 ? 'silver' : cubes <= info.goal + 3 ? 'bronze' : 'none');
+const medalFor = (cubes) => (cubes <= info.goal ? 'gold' : cubes === info.goal + 1 ? 'silver' : cubes === info.goal + 2 ? 'bronze' : 'none');
 const players = made.map((p, i) => ({ ...p, place: i + 1, medal: medalFor(p.cubes), me: p.name === 'You' }));
 
 // ----- The marble -----

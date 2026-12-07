@@ -20,7 +20,7 @@ export type Difficulty = {
   above: number;
   /** The share of careless plays that reach the best answer (0 to 1). */
   reach: number;
-  /** The share of careless plays that win any trophy: the best, or up to 3 cubes above it. */
+  /** The share of careless plays that win any trophy: the best, or up to 2 cubes above it (bronze). */
   trophy: number;
   /** One number for all of it. Higher is harder. */
   score: number;
@@ -53,7 +53,7 @@ export function difficultyOf(frontRows: string[], sideRows: string[]): Difficult
   const ends = randomEnds(puzzle, PLAYS, 17);
   const above = ends.reduce((x, y) => x + y, 0) / ends.length - best;
   const reach = ends.filter((e) => e <= best).length / ends.length;
-  const trophy = ends.filter((e) => e <= best + 3).length / ends.length;
+  const trophy = ends.filter((e) => e <= best + 2).length / ends.length;
   const score = above;
   return { puzzle, start, best, above, reach, trophy, score, level: levelOf(above) };
 }

@@ -30,7 +30,7 @@ export type PagePlay = {
   goal: number;
   /** One short line that names this puzzle. */
   title: string;
-  /** The same in two parts, for the top of the play screen: "Umbra #3" and "House & Tree". */
+  /** The same in two parts, for the top of the play screen: "Umbra #2" and "Tree & House". */
   name: string;
   sub: string;
   custom: CustomPost | null;

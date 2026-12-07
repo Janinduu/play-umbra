@@ -113,6 +113,8 @@ const pressed = await read(`document.getElementById('sound-toggle').getAttribute
 const afterOn = await read('[window.__sounds, window.__files]');
 console.log('Speaker tapped: button says on = ' + pressed + ', recordings started ' + afterOn[0] + ', sound files fetched ' + afterOn[1]);
 if (pressed !== 'true') problems.push('The speaker button did not switch on.');
+// Turning sound on is silent: a chip heard while nothing was chipped reads as a mistake (E-106).
+if (afterOn[0] !== quiet[0]) problems.push('Turning the speaker on made a sound by itself.');
 if (afterOn[1] !== 6) problems.push('Expected six sound files, saw ' + afterOn[1] + '.');
 
 if (!(await chipSomething())) problems.push('Could not chip a second cube.');

@@ -41,14 +41,19 @@ export function dateLabel(day: number): string {
   return weekdayName(day) + ' ' + d.getUTCDate() + ' ' + (MONTHS[d.getUTCMonth()] ?? '');
 }
 
-/** The two shadow names of a day, like "House & Tree". */
+/**
+ * The two shadow names of a day, like "Tree & House", in the order the player sees the walls:
+ * the left wall's shadow first (that is the "side" one), then the right wall's (the "front" one).
+ * Until 5 Dec it was the other way round, and the feed card on a phone showed the two small
+ * signs in the opposite order to the walls (a player, E-106). Posts made before keep their titles.
+ */
 export function shadowNames(day: number): string {
   const { info } = puzzleForDay(day);
-  return info.frontName + ' & ' + info.sideName;
+  return info.sideName + ' & ' + info.frontName;
 }
 
 /**
- * The title of a day's post, like "Umbra #2 · House & Tree".
+ * The title of a day's post, like "Umbra #2 · Tree & House".
  * No date: the game runs on one world clock, so a date would look wrong to
  * players for whom it is already tomorrow, or still yesterday.
  */

@@ -5,12 +5,12 @@ import { beatShare, judge, medalFor } from './result.ts';
 
 const keptOf = (s: boolean[]): number[] => s.flatMap((on, i) => (on ? [i] : []));
 
-test('trophies: gold at the goal, silver one or two above, bronze three above', () => {
+test('medals: one exact step each: gold at the goal, silver one above, bronze two above', () => {
   assert.equal(medalFor(13, 13), 'gold');
   assert.equal(medalFor(12, 13), 'gold');
   assert.equal(medalFor(14, 13), 'silver');
-  assert.equal(medalFor(15, 13), 'silver');
-  assert.equal(medalFor(16, 13), 'bronze');
+  assert.equal(medalFor(15, 13), 'bronze');
+  assert.equal(medalFor(16, 13), 'none');
   assert.equal(medalFor(17, 13), 'none');
 });
 

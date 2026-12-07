@@ -25,7 +25,7 @@ function stub(mode, day) {
   const code = `
     window.__mode = ${JSON.stringify(mode)};
     const kept = [1,4,5,6,8,15,16,17,26];
-    const mine = { cubes: 11, medal: 'silver', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26,7,3] };
+    const mine = { cubes: 11, medal: 'bronze', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26,7,3] };
     const realFetch = window.fetch.bind(window);
     window.fetch = async (u, init) => {
       const j = (o) => ({ ok: true, json: async () => o });
@@ -35,7 +35,7 @@ function stub(mode, day) {
       if (!s.includes('/api/')) return realFetch(u, init);
       if (m === 'offline') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
       if (s.includes('/api/today')) {
-        if (m === 'new' || m === 'win') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0, prefs: window.__met ? { met: true } : undefined });
+        if (m === 'new' || m === 'win' || m === 'silver' || m === 'bronze') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 0, streak: 0, prefs: window.__met ? { met: true } : undefined });
         // "prefs.met" says the player has chipped a cube before. Without it the card explains the game in one line.
         if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0, prefs: { met: true }, fewest: 9, place: null });
         if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0, prefs: { met: true } });
@@ -43,16 +43,19 @@ function stub(mode, day) {
       }
       if (s.includes('/api/done')) {
         const sent = JSON.parse(init.body).kept;
-        return j({ ok: true, saved: m !== 'guest', result: { cubes: sent.length, medal: m === 'win' ? 'gold' : 'none', goal: m === 'win' ? sent.length : 9, beatGoal: false, kept: sent }, stats: { players: m === 'win' ? 7 : 0, beat: m === 'win' ? 50 : null }, streak: m === 'win' ? 3 : 0 });
+        return j({ ok: true, saved: m !== 'guest', result: { cubes: sent.length, medal: m === 'win' ? 'gold' : m === 'silver' || m === 'bronze' ? m : 'none', goal: m === 'win' ? sent.length : m === 'silver' ? sent.length - 1 : m === 'bronze' ? sent.length - 2 : 9, beatGoal: false, kept: sent }, stats: { players: m === 'win' ? 7 : 0, beat: m === 'win' ? 50 : null }, streak: m === 'win' ? 3 : 0 });
       }
       if (s.includes('/api/board')) {
         if (m === 'lost') return new Promise((_, no) => setTimeout(() => no(new Error('offline')), 200));
         // Each pretend player keeps other cubes, so the strip of small pictures shows different sculptures.
         const shapes = [[1,4,5,6,8,15,16,17,26], [0,1,4,7,8,13,16,17,26,22], [1,2,4,5,8,14,15,17,26], [1,4,5,6,8,10,15,16,19,26], [0,3,4,5,8,15,16,17,25,26], [1,4,6,7,8,12,15,17,21,26]];
-        const row = (place, name, cubes, medal, me) => ({ place, name, cubes, medal, kept: me ? mine.kept : shapes[place % shapes.length], me: !!me });
-        const rows = m === 'alone' ? [row(1, 'me', 11, 'silver', true)] : [
-          row(1, 'stone_owl', 9, 'gold'), row(2, 'pretend_player_417', 10, 'silver'), row(3, 'me', 11, 'silver', true),
-          row(4, 'a_very_long_reddit_name_indeed_x', 11, 'silver'), row(5, 'chip', 12, 'bronze'), row(6, 'dusty', 13, 'none'),
+        // "window.__full": every player kept the whole block. No sculpture can be larger, so this page shows
+        // whether a small picture can ever touch its frame or stand behind its place number (E-106).
+        const whole = Array.from({ length: 125 }, (_, i) => i);
+        const row = (place, name, cubes, medal, me) => ({ place, name, cubes, medal, kept: window.__full ? whole : me ? mine.kept : shapes[place % shapes.length], me: !!me });
+        const rows = m === 'alone' ? [row(1, 'me', 11, 'bronze', true)] : [
+          row(1, 'stone_owl', 9, 'gold'), row(2, 'pretend_player_417', 10, 'silver'), row(3, 'me', 11, 'bronze', true),
+          row(4, 'a_very_long_reddit_name_indeed_x', 11, 'bronze'), row(5, 'chip', 12, 'none'), row(6, 'dusty', 13, 'none'),
           row(7, 'marble_fox', 14, 'none'), row(38, 'far_away', 20, 'none'),
         ];
         return j({ ok: true, players: m === 'alone' ? 1 : 41, place: m === 'alone' ? 1 : 3, rows,
@@ -147,8 +150,6 @@ add('all', 'game-play', head(game, 'new', 1), 393, 621);
 // The loading cover on its own: the game's own file never runs, so the cover stays and the stones keep falling.
 add('all', 'loading', game.replace(/<script type="module"[^>]*><\/script>/, ''), 393, 621);
 
-// The play screen's extras: how to play, the settings, the nudge bar, the finish question.
-const after = (ms, js) => '<script>setTimeout(()=>{' + js + '},' + ms + ')</script>';
 // The streak block on the day a week is full, and with no streak at all.
 add('all', 'board-week7', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:["gold","silver","none","bronze","gold","silver","gold"],weekday:6,streak:7}</script>'), 393, 700);
 // What the user saw on 28 Nov: one finished day without a medal early in the week, today open, the streak gone.
@@ -156,6 +157,12 @@ add('all', 'board-broken', head(game, 'done', 0).replace('<head>', '<head><scrip
 // Four days in a row and today still open: the path leads on to today's ring.
 add('all', 'board-run', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,"gold","none","silver","bronze",null,null],weekday:5,streak:4}</script>'), 393, 700);
 add('all', 'board-nostreak', head(game, 'done', 0).replace('<head>', '<head><script>window.__week={week:[null,null,null,null,null,null,null],weekday:2,streak:0}</script>'), 393, 700);
+const after = (ms, js) => '<script>setTimeout(()=>{' + js + '},' + ms + ')</script>';
+// The strip's worst case: whole blocks, 3, 4 and 5 wide (days 0, 1 and 4 of the first week).
+for (const day of [0, 1, 4]) add('all', 'board-full-' + day, head(game, 'done', day).replace('<head>', '<head><script>window.__full=true</script>'), 393, 700);
+// The same, slid to the strip's far end: a place with two digits (38th).
+add('all', 'board-full-end', tail(head(game, 'done', 4).replace('<head>', '<head><script>window.__full=true</script>'), after(4500, 'document.getElementById("board-rows").scrollLeft=9999')), 393, 700);
+// The play screen's extras: how to play, the settings, the nudge bar, the finish question.
 add('all', 'how', tail(head(game, 'new', 2), after(3200, 'document.getElementById("how-open").click()')), 393, 621);
 add('all', 'settings', tail(head(game, 'new', 2), after(3200, 'document.getElementById("settings-open").click()')), 393, 621);
 add('all', 'nudge', tail(head(game, 'new', 2), after(3200, 'document.getElementById("nudge").hidden=false')), 393, 621);
@@ -244,6 +251,9 @@ const OPEN_MAKER = `<script>
 </script>`;
 // The finish moment right after Done (gold), and the card after tapping Continue.
 add('all', 'moment-gold', tail(head(game, 'win', 1), PLAY), 393, 621);
+// The smaller medals' moments (E-108): two small bursts for silver, one for bronze.
+add('all', 'moment-silver', tail(head(game, 'silver', 1), PLAY), 393, 621);
+add('all', 'moment-bronze', tail(head(game, 'bronze', 3), PLAY), 393, 621);
 add(
   'all',
   'moment-continue',

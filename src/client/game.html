@@ -31,7 +31,10 @@
         background: #f7f5f0;
         color: #25282a;
         font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        transition: opacity 650ms ease;
+        transition:
+          opacity 650ms ease,
+          background-color 700ms ease,
+          color 700ms ease;
       }
       .cover.gone {
         opacity: 0;
@@ -186,6 +189,66 @@
         .fall-crumb {
           display: none;
         }
+      }
+      /* The day's colour on the loading screen (a player, 5 Dec, E-106: the feed card and the
+         game wear the day's colour, the screen between them was the same every day).
+         The page cannot know its day before the game's code runs, so the cover opens plain,
+         as above. The code then marks the page (data-gallery) and names the day's colours,
+         and the cover takes them softly: a wash of the day's room behind, the bar in its tones.
+         From here on the named colours of theme.css can be used: they are in the page by then. */
+      .cover-bar {
+        transition: background-color 700ms ease;
+      }
+      .cover-bar i {
+        position: relative;
+      }
+      .cover-bar i::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 4px;
+        background: linear-gradient(90deg, var(--room-2), var(--room-deep) 45%, var(--accent));
+        background-size: 200px 100%;
+        opacity: 0;
+        transition: opacity 700ms ease;
+      }
+      :root[data-gallery] .cover {
+        background: var(--cover);
+        color: var(--ink);
+      }
+      :root[data-gallery] .cover-bar {
+        background: var(--page);
+      }
+      :root[data-gallery] .cover-bar i::after {
+        opacity: 1;
+      }
+      /* By night the buttons are brass whatever the day, so the bar runs through the room's own tones. */
+      :root[data-gallery='night'] .cover-bar i::after {
+        background-image: linear-gradient(90deg, var(--room-deep), var(--room-2) 60%, var(--room));
+      }
+      :root[data-gallery] .cover-line {
+        color: var(--ink-2);
+      }
+      :root[data-gallery] .cover-late p {
+        color: var(--ink);
+      }
+      :root[data-gallery] .cover-again {
+        border-color: var(--ink);
+        color: var(--ink);
+      }
+      /* A player who chose Day on a dark phone, or Night on a light one: the stones' shade and
+         crumbs follow the gallery the game shows, not the phone. */
+      :root[data-gallery='day'] .fall-shade {
+        background: radial-gradient(closest-side, rgba(58, 54, 48, 0.36), rgba(58, 54, 48, 0));
+      }
+      :root[data-gallery='day'] .fall-crumb {
+        background: #cfc8bd;
+      }
+      :root[data-gallery='night'] .fall-shade {
+        background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+      }
+      :root[data-gallery='night'] .fall-crumb {
+        background: #8f877b;
       }
     </style>
   </head>

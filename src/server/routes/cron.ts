@@ -36,6 +36,7 @@ cron.post('/daily-post', async (c) => {
   try {
     const tidy = await tidyPlayerPuzzles();
     if (tidy.removed > 0) console.log(`Tidy-up removed ${tidy.removed} player puzzle(s) of deleted accounts`);
+    if (tidy.outOfTime) console.log(`Tidy-up stopped at its limit of time after ${tidy.looked} puzzle(s); the rest waits for tomorrow`);
   } catch (error) {
     console.error(`Tidy-up failed: ${error}`);
   }

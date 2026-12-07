@@ -4,11 +4,15 @@ import { countCubes, fullBlock, isOnePiece, shadowsWhole, type Puzzle, type Scul
 
 export type Medal = 'gold' | 'silver' | 'bronze' | 'none';
 
-/** Gold at the goal, silver one or two cubes above, bronze three above. */
+/**
+ * One exact step for each medal: gold at the goal, silver one cube above, bronze two above.
+ * (Until 6 Dec 2026 silver was one or two above and bronze three. A teammate: two players with
+ * different scores got the same medal, and almost every careless play won one. E-106, E-107.)
+ */
 export function medalFor(cubes: number, goal: number): Medal {
   if (cubes <= goal) return 'gold';
-  if (cubes <= goal + 2) return 'silver';
-  if (cubes <= goal + 3) return 'bronze';
+  if (cubes === goal + 1) return 'silver';
+  if (cubes === goal + 2) return 'bronze';
   return 'none';
 }
 

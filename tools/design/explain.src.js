@@ -71,7 +71,7 @@ for (let t = 0; t < 60 && others.length < 2; t++) {
   if (end.length > game.end.length && !others.some((o) => same(o, end))) others.push(end);
 }
 others.sort((a, b) => a.length - b.length);
-const medalFor = (n) => (n <= info.goal ? 'gold' : n <= info.goal + 2 ? 'silver' : n <= info.goal + 3 ? 'bronze' : 'none');
+const medalFor = (n) => (n <= info.goal ? 'gold' : n === info.goal + 1 ? 'silver' : n === info.goal + 2 ? 'bronze' : 'none');
 const shows = [game.end, ...others].map((kept, i) => ({ kept, cubes: kept.length, medal: medalFor(kept.length), name: ['You', 'u/stone_owl', 'u/marble_fox'][i] }));
 
 /** A moment of the game where a tap is refused for the wanted reason, with what the rules say about it. */
