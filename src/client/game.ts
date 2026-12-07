@@ -1591,14 +1591,15 @@ function renderBoard(): void {
   let last = 0;
   for (let index = 0; index < b.rows.length; index++) {
     const row = b.rows[index] as BoardRow;
-    // A jump in the places (the top fifty, then the players around me) gets a small mark.
-    if (last > 0 && row.place > last + 1) {
+    // A jump in the list (the top fifty, then the players around me) gets a small mark. Not a jump
+    // in the places: equal cubes share one (E-130), so 1, 1, 1, 1, 5 has no gap.
+    if (last > 0 && row.at > last + 1) {
       const gap = document.createElement('span');
       gap.className = 'shot-gap';
       gap.textContent = '\u00b7\u00b7\u00b7';
       film.appendChild(gap);
     }
-    last = row.place;
+    last = row.at;
     film.appendChild(filmButton(row, index));
   }
   drawPictures();

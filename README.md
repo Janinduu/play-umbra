@@ -13,7 +13,7 @@ A new block every day at 00:00 UTC, the same for everyone.
 ![Devvit Web 0.15](https://img.shields.io/badge/Devvit_Web-0.15-dedad2?style=flat-square&labelColor=25282a)
 ![three.js 0.187](https://img.shields.io/badge/three.js-0.187-dedad2?style=flat-square&labelColor=25282a)
 ![TypeScript 6](https://img.shields.io/badge/TypeScript-6.0-dedad2?style=flat-square&labelColor=25282a)
-![58 tests passing](https://img.shields.io/badge/tests-58_passing-dedad2?style=flat-square&labelColor=25282a)
+![59 tests passing](https://img.shields.io/badge/tests-59_passing-dedad2?style=flat-square&labelColor=25282a)
 ![Reddit's Game of the Day Hackathon 2026](https://img.shields.io/badge/Reddit-Game_of_the_Day_Hackathon_2026-f8bd35?style=flat-square&labelColor=25282a)
 
 </div>
@@ -52,7 +52,7 @@ There is no tutorial screen. The first tap teaches the chip, and a refused tap s
 - **The goal** is the fewest cubes the puzzle can be carved down to, found and proven by our own search. Reach it for **gold**, the **Perfect cut**. One cube more is **silver**, two more is **bronze**.
 - **Every medal has its own moment**, and more means better: a burst of paper for bronze; two bursts and a second tap of a wine glass for silver; four bursts with firecrackers for gold. A finish without a medal stays quiet and kind.
 - **The board is a small gallery.** One sculpture stands in its room with both shadows on the walls, and a strip of small pictures holds every player's sculpture with their place. Tap one and it takes the stand; "See" puts the Perfect cut there.
-- **Your place** stands in the result line: "14 cubes · goal 13 · 5th of 15".
+- **Your place** stands in the result line: "14 cubes · goal 13 · 5th of 15". Equal cubes share a place, so nobody has to hurry.
 
 ## A new block every day
 
@@ -195,7 +195,7 @@ flowchart LR
 ## Tested like a product
 
 - **Before anyone saw a change**, our own checks ran in a hidden browser (`tools/preview/`): pictures of every screen by day and by night; a moment-by-moment film of a first opening on a slow connection (`first-look.mjs`); a check that a normal opening never blinks (`blink-check.mjs`); a check that sound only starts after the speaker button (`sound-check.mjs`); the card's speed (`speed.mjs`, Reddit asks for under a second); and every odd situation on purpose: no connection, not logged in, a phone that cannot draw 3D, an old post.
-- **58 unit tests** on the rules, the medals, the streak, the board, the stored keys and the daily list.
+- **59 unit tests** on the rules, the medals, the streak, the board, the stored keys and the daily list.
 - **On real phones after every step**, iPhone and Android, inside the Reddit app.
 - **A week of real daily posts**, 30 Nov to 7 Dec 2026, played every day by the team and by friends who had never seen the game before.
 
@@ -241,7 +241,7 @@ npm install
 # kept off the page. Our own search makes it again, exactly, in about 5 seconds:
 node --import ./tools/resolve-ts.mjs tools/build-answers.ts
 
-npm run test:unit    # the 58 tests
+npm run test:unit    # the 59 tests
 npm run test:types   # TypeScript
 npm run lint
 npm run build        # the page and the server, into dist/

@@ -38,6 +38,7 @@ import {
   type ShareResponse,
   type TodayResponse,
 } from '../../shared/api';
+import { sharedPlaces } from '../../shared/board';
 import { draftPuzzle, readCustomPost, type CustomPost } from '../../shared/custom';
 import { dayNumberAt, puzzleForDay } from '../../shared/daily';
 import { flairText, readTrophies } from '../../shared/flair';
@@ -52,6 +53,23 @@ export const api = new Hono();
 
 /** Fewest cubes first; among equal scores, whoever finished earlier comes first. */
 const galleryScore = (cubes: number): number => cubes + Date.now() / 1e13;
+
+/**
+ * The place of a result with this many cubes: one more than the players with fewer cubes, so
+ * equal cubes share a place (E-130). `fallback` stands if the list cannot say.
+ */
+async function placeOf(key: Key, cubes: number, fallback: number): Promise<number> {
+  // Everyone with these cubes has a score between cubes and cubes + 0.5 (see galleryScore),
+  // and the first of them stands right after all players with fewer cubes.
+  const first = await redis.zRange(galleryKey(key), cubes, cubes + 0.5, {
+    by: 'score',
+    limit: { offset: 0, count: 1 },
+  });
+  const member = first[0]?.member;
+  if (member === undefined) return fallback;
+  const rank = await redis.zRank(galleryKey(key), member);
+  return rank === undefined ? fallback : rank + 1;
+}
 /** How many rows from the top of the leaderboard are sent to the page. */
 const BOARD_TOP = 50;
 /** How many player-made puzzles "More puzzles" offers. */
@@ -164,7 +182,8 @@ api.get('/today', async (c) => {
   let fewest: number | null = null;
   if (userId && result) {
     const rank = await redis.zRank(galleryKey(day), userId);
-    if (rank !== undefined) place = rank + 1;
+    // Equal cubes share a place (E-130).
+    if (rank !== undefined) place = await placeOf(day, result.cubes, rank + 1);
   } else if (players > 0) {
     const top = await redis.zRange(galleryKey(day), 0, 0, { by: 'rank' });
     // The score is the cubes, plus a small part for the time (see galleryScore).
@@ -515,28 +534,43 @@ api.get('/board', async (c) => {
   }
   const myRank = rank;
   const players = await redis.zCard(galleryKey(day));
-  const at = new Map<number, string>();
+  // Who stands where (0 is the first), with their cubes: the score is the cubes plus a small
+  // part for the time (see galleryScore).
+  const at = new Map<number, { member: string; cubes: number }>();
   const top = await redis.zRange(galleryKey(day), 0, BOARD_TOP - 1, { by: 'rank' });
-  top.forEach((r, i) => at.set(i, r.member));
+  top.forEach((r, i) => at.set(i, { member: r.member, cubes: Math.floor(r.score) }));
   if (myRank >= BOARD_TOP) {
     // Further down: also the rows just above and below this player.
     const near = await redis.zRange(galleryKey(day), myRank - 1, myRank + 1, { by: 'rank' });
-    near.forEach((r, i) => at.set(myRank - 1 + i, r.member));
+    near.forEach((r, i) => at.set(myRank - 1 + i, { member: r.member, cubes: Math.floor(r.score) }));
   }
+  // Equal cubes share a place (E-130). The top of the list begins with the first player, so it
+  // knows the place of every number of cubes it holds; any other number is looked up.
+  const placeFor = new Map<number, number>();
+  const topPlaces = sharedPlaces(top.map((r) => Math.floor(r.score)));
+  top.forEach((r, i) => {
+    const cubes = Math.floor(r.score);
+    if (!placeFor.has(cubes)) placeFor.set(cubes, topPlaces[i] ?? i + 1);
+  });
+  for (const [index, entry] of at) {
+    if (!placeFor.has(entry.cubes)) placeFor.set(entry.cubes, await placeOf(day, entry.cubes, index + 1));
+  }
+  const myPlace = placeFor.get(mine.cubes) ?? (await placeOf(day, mine.cubes, myRank + 1));
   const order = [...at.entries()].sort((a, b) => a[0] - b[0]);
-  const raws = await Promise.all(order.map(([, member]) => redis.get(resultKey(day, member))));
+  const raws = await Promise.all(order.map(([, entry]) => redis.get(resultKey(day, entry.member))));
   const rows: BoardRow[] = [];
-  order.forEach(([index, member], i) => {
+  order.forEach(([index, entry], i) => {
     const r = readResult(raws[i]);
     // A result can be gone (30 days passed, or the player was removed): skip it.
     if (!r) return;
     rows.push({
-      place: index + 1,
+      place: placeFor.get(entry.cubes) ?? index + 1,
+      at: index + 1,
       name: r.name ?? 'a player',
       cubes: r.cubes,
       medal: r.medal,
       kept: r.kept,
-      me: member === userId,
+      me: entry.member === userId,
     });
   });
 
@@ -572,7 +606,7 @@ api.get('/board', async (c) => {
   return c.json<BoardResponse>({
     ok: true,
     players: Math.max(players, rows.length),
-    place: myRank + 1,
+    place: myPlace,
     rows,
     week,
     weekday: ref % 7,

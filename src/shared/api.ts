@@ -42,7 +42,7 @@ export type TodayResponse = {
   streak: number;
   /** What this player chose in the settings. Empty for a visitor. */
   prefs?: Prefs;
-  /** This player's place on the board, 1 for the best. Null until they have finished. */
+  /** This player's place on the board, 1 for the best; equal cubes share a place. Null until they have finished. */
   place?: number | null;
   /** The fewest cubes any player has left so far. Only for a player who has not finished; null when nobody has. */
   fewest?: number | null;
@@ -56,8 +56,14 @@ export type BestResponse = { ok: true; kept: number[] } | { ok: false };
 
 /** One line of the leaderboard: a player who finished this puzzle, with their sculpture. */
 export type BoardRow = {
-  /** 1 is the top. Fewest cubes first; among equals, whoever finished earlier. */
+  /** The place shown, 1 for the top. Equal cubes share a place (E-130). */
   place: number;
+  /**
+   * Where the row stands in the whole list, 1 for the first: fewest cubes first, among equals
+   * whoever finished earlier. Unlike the place it never repeats, so a jump in it means that
+   * rows were left out between (the top fifty, then the players around me).
+   */
+  at: number;
   /** Their Reddit name. */
   name: string;
   cubes: number;
@@ -86,7 +92,7 @@ export type BoardResponse =
       ok: true;
       /** How many players have finished this puzzle. */
       players: number;
-      /** This player's place. */
+      /** This player's place; equal cubes share a place. */
       place: number;
       /** The top of the list, and the rows around this player if they are further down. */
       rows: BoardRow[];

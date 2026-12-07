@@ -25,7 +25,9 @@ function stub(mode, day) {
   const code = `
     window.__mode = ${JSON.stringify(mode)};
     const kept = [1,4,5,6,8,15,16,17,26];
-    const mine = { cubes: 11, medal: 'bronze', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26,7,3] };
+    const mine = window.__ties
+      ? { cubes: 9, medal: 'gold', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26] }
+      : { cubes: 11, medal: 'bronze', goal: 9, beatGoal: false, kept: [1,4,5,6,8,15,16,17,26,7,3] };
     const realFetch = window.fetch.bind(window);
     window.fetch = async (u, init) => {
       const j = (o) => ({ ok: true, json: async () => o });
@@ -39,6 +41,7 @@ function stub(mode, day) {
         // "prefs.met" says the player has chipped a cube before. Without it the card explains the game in one line.
         if (m === 'busy') return j({ day: 0, loggedIn: true, goal: 9, result: null, stats: null, players: 14, streak: 0, prefs: { met: true }, fewest: 9, place: null });
         if (m === 'guest') return j({ day: 0, loggedIn: false, goal: 9, result: null, stats: null, players: 3, streak: 0, prefs: { met: true } });
+        if (window.__ties) return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 11, beat: 64 }, players: 11, streak: 3, place: 1, fewest: null });
         return j({ day: 0, loggedIn: true, goal: 9, result: mine, stats: { players: 6, beat: 60 }, players: 6, streak: 3, place: 5, fewest: null });
       }
       if (s.includes('/api/done')) {
@@ -52,13 +55,20 @@ function stub(mode, day) {
         // "window.__full": every player kept the whole block. No sculpture can be larger, so this page shows
         // whether a small picture can ever touch its frame or stand behind its place number (E-106).
         const whole = Array.from({ length: 125 }, (_, i) => i);
-        const row = (place, name, cubes, medal, me) => ({ place, name, cubes, medal, kept: window.__full ? whole : me ? mine.kept : shapes[place % shapes.length], me: !!me });
-        const rows = m === 'alone' ? [row(1, 'me', 11, 'bronze', true)] : [
-          row(1, 'stone_owl', 9, 'gold'), row(2, 'pretend_player_417', 10, 'silver'), row(3, 'me', 11, 'bronze', true),
-          row(4, 'a_very_long_reddit_name_indeed_x', 11, 'bronze'), row(5, 'chip', 12, 'none'), row(6, 'dusty', 13, 'none'),
-          row(7, 'marble_fox', 14, 'none'), row(38, 'far_away', 20, 'none'),
+        // "at" is the row's position in the whole list; "place" is shared by equal cubes (E-130).
+        const row = (at, place, name, cubes, medal, me) => ({ at, place, name, cubes, medal, kept: window.__full ? whole : me ? mine.kept : shapes[at % shapes.length], me: !!me });
+        // "window.__ties": the user's example of 7 Dec, four perfect cuts, three silvers, three bronzes.
+        const rows = m === 'alone' ? [row(1, 1, 'me', 11, 'bronze', true)] : window.__ties ? [
+          row(1, 1, 'stone_owl', 9, 'gold'), row(2, 1, 'pretend_player_417', 9, 'gold'), row(3, 1, 'me', 9, 'gold', true),
+          row(4, 1, 'chip', 9, 'gold'), row(5, 5, 'dusty', 10, 'silver'), row(6, 5, 'marble_fox', 10, 'silver'),
+          row(7, 5, 'a_very_long_reddit_name_indeed_x', 10, 'silver'), row(8, 8, 'pebble', 11, 'bronze'), row(9, 8, 'grit', 11, 'bronze'),
+          row(10, 8, 'quarry', 11, 'bronze'), row(11, 11, 'slab', 12, 'none'),
+        ] : [
+          row(1, 1, 'stone_owl', 9, 'gold'), row(2, 2, 'pretend_player_417', 10, 'silver'), row(3, 3, 'me', 11, 'bronze', true),
+          row(4, 3, 'a_very_long_reddit_name_indeed_x', 11, 'bronze'), row(5, 5, 'chip', 12, 'none'), row(6, 6, 'dusty', 13, 'none'),
+          row(7, 7, 'marble_fox', 14, 'none'), row(38, 38, 'far_away', 20, 'none'),
         ];
-        return j({ ok: true, players: m === 'alone' ? 1 : 41, place: m === 'alone' ? 1 : 3, rows,
+        return j({ ok: true, players: m === 'alone' ? 1 : window.__ties ? 11 : 41, place: m === 'alone' || window.__ties ? 1 : 3, rows,
           // The week in medals. "window.__week" lets a page show another week (a milestone, an empty streak).
           week: (window.__week && window.__week.week) || ['silver', 'gold', 'none', null, null, null, null], weekday: (window.__week && window.__week.weekday) ?? 2, streak: (window.__week && window.__week.streak) ?? 3, newerUrl: m === 'alone' ? null : 'x', bestStreak: 6, gold: 2, perfect: 9,
           more: m === 'alone' ? [] : [
@@ -209,6 +219,13 @@ for (const d of [7, 9, 10, 19]) add('all', 'level-' + d, head(game, 'new', d), 3
 // The board (a finished post opens here), with every row, and with nobody else yet.
 add('all', 'board', head(game, 'done', 0), 393, 900);
 add('all', 'board-alone', head(game, 'alone', 0), 393, 621);
+// Equal cubes share a place (E-130): four perfect cuts all 1st, then 5th and 8th. The second page
+// puts the first silver on the stand ("5th"); no "···" may appear in either strip.
+const TIES = '<head><script>window.__ties=true</script>';
+add('all', 'board-ties', head(game, 'done', 0).replace('<head>', TIES), 393, 700);
+add('all', 'board-ties-silver', tail(head(game, 'done', 0).replace('<head>', TIES), after(3600, 'document.querySelectorAll("#board-rows .shot")[4].click()')), 393, 700);
+// The feed card of a player who shares 1st place.
+add('cards', 'card-done-tied', onDay(head(splash, 'done', 0), 0).replace('<head>', '<head><script>window.__ties=true</script>'), 360, 512);
 add('odd', 'odd-board-lost', head(game, 'lost', 0), 393, 621);
 // The pop-up: a player's sculpture, and the Perfect cut.
 add('all', 'viewer', tail(head(game, 'done', 0), '<script>setTimeout(()=>document.querySelectorAll("#board-rows .shot")[3].click(),3200)</script>'), 393, 621);
