@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/hero.gif" width="760" alt="Umbra's card in the Reddit feed: five marble stones in a green corner, with a chair and a cup painted as shadows on the walls. One stone breaks off, the game opens, and cubes are chipped away from the block.">
+<a href="https://youtu.be/8ZN1TvRRoNg"><img src="docs/media/hero.gif" width="760" alt="Umbra's card in the Reddit feed: five marble stones in a green corner, with a chair and a cup painted as shadows on the walls. One stone breaks off, the game opens, and cubes are chipped away from the block."></a>
 
 # Umbra
 
@@ -8,7 +8,7 @@
 Chip a block of marble down to the fewest cubes that still cast both shadows.<br>
 A new block every day at 00:00 UTC, the same for everyone.
 
-[**Play it on Reddit**](https://www.reddit.com/r/play_umbra_dev/) &nbsp;·&nbsp; [The app on Reddit](https://developers.reddit.com/apps/play-umbra) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Run it yourself](#run-it-yourself)
+[**Play it on Reddit**](https://www.reddit.com/r/play_umbra_dev/) &nbsp;·&nbsp; [**Watch the video** (54 s)](https://youtu.be/8ZN1TvRRoNg) &nbsp;·&nbsp; [The app on Reddit](https://developers.reddit.com/apps/play-umbra) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Run it yourself](#run-it-yourself)
 
 ![Devvit Web 0.15](https://img.shields.io/badge/Devvit_Web-0.15-dedad2?style=flat-square&labelColor=25282a)
 ![three.js 0.187](https://img.shields.io/badge/three.js-0.187-dedad2?style=flat-square&labelColor=25282a)
@@ -294,7 +294,7 @@ devvit.json            the app's settings on Reddit
 - Marble: "Marble 021" from [ambientCG](https://ambientcg.com/a/Marble021), CC0.
 - Typeface: [Figtree](https://github.com/erikdkennedy/figtree) by the Figtree Project Authors, SIL Open Font License 1.1 (the licence text ships with the game).
 - Sounds: six recordings from [Freesound](https://freesound.org/), all CC0, by kevinklang, Sheyvan, insanity54, NistuGgner, Tairblenn and j1987.
-- Music in the video: "Pease Porridge Hot", from YouTube's Audio Library (no attribution required).
+- Music in [the video](https://youtu.be/8ZN1TvRRoNg): "Pease Porridge Hot", from YouTube's Audio Library (no attribution required).
 - Everything else in the game, the feed card, the icon, the medals and the small drawings, is drawn or rendered by our own code.
 - Started from Reddit's three.js template for Devvit Web.
 
